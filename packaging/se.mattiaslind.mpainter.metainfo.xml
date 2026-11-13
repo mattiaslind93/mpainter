@@ -11,5 +11,8 @@
   <provides><binary>mpainter</binary></provides>
   <url type="homepage">https://github.com/mattiaslind93</url>
   <content_rating type="oars-1.1"/>
-  <releases><release version="0.9.2" date="2026-11-11"/></releases>
+  <releases>
+    <release version="0.9.3" date="2026-11-13"/>
+    <release version="0.9.2" date="2026-11-11"/>
+  </releases>
 </component>

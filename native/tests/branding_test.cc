@@ -13,7 +13,7 @@ int main(int argc, char **argv)
   QApplication app(argc, argv);
   QTemporaryDir temp;
   assert(temp.isValid());
-  assert(bts::product_version() == "0.9.2");
+  assert(bts::product_version() == "0.9.3");
   assert(!bts::product_icon().isNull());
   // Bright artwork makes any accidental painting into the footer detectable.
   QImage fixture(852, 531, QImage::Format_RGB32);

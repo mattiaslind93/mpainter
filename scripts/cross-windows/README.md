@@ -1,7 +1,7 @@
 # Experimental Windows x64 build from Linux
 
 This is a local clang-cl/lld cross-build experiment, not a verified Windows release recipe.
-It targets mPainter 0.9.2 using the Microsoft C++ ABI, the pinned Blender 5.2
+It targets mPainter 0.9.3 using the Microsoft C++ ABI, the pinned Blender 5.2
 Windows libraries, and Qt 6.8.3 `win64_msvc2022_64`. See `~/mpainter-work/REPORT-win.md`
 and `~/mpainter-work/REPORT-win2.md` for the actual outcomes and logs. No script pushes, publishes, or uploads files.
 
