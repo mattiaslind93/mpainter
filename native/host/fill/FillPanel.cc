@@ -790,8 +790,6 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
     enabled->setToolTip("Layer channel. Turning off clears its authored data; Undo restores it.");
     enabled->setProperty("fillChannelToggle", true);
     enabled->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    enabled->setStyleSheet(bts::theme::qss(
-        "QCheckBox::indicator{width:16px;height:16px;}"));
     enabled->hide();
     auto *label = new QLabel(channel ? QString("Channel %1").arg(channel) : QString("Base Color"),
                              line);

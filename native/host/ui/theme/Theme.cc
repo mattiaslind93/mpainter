@@ -404,9 +404,10 @@ void apply(QApplication &app)
   QMenuBar::item:selected { background: @Selection@; }
   QToolTip { background: @Menu@; color: @Heading@; border: 1px solid @Hover@; }
   QCheckBox[fillChannelToggle="true"] {
-    spacing: 6px; padding: 4px 6px; color: @Text@; background: @Hover@; border: 1px solid @Hover@;
+    spacing: 0; padding: 4px 6px; color: @Text@; background: @Hover@; border: 1px solid @Hover@;
     border-radius: @Radius@;
   }
+  QCheckBox[fillChannelToggle="true"]::indicator { width: 0; height: 0; border: 0; image: none; }
   QCheckBox[fillChannelToggle="true"]:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
   QToolButton[artistChannelToggle="true"] { background: @Hover@; border: 1px solid @Hover@; color: @Text@; }
   QToolButton[artistChannelToggle="true"]:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
