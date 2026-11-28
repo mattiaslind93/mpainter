@@ -298,6 +298,7 @@ void apply(QApplication &app)
   QLabel#projectSection { color: @Heading@; font-weight: 600; }
   QLabel#projectValidationError { color: @Error@; }
   QLabel#uvWorkflowDescription { color: @Muted@; }
+  QLabel#minimumSizeHint, QLabel#minimumFlowHint { color: @Muted@; }
 
   QMainWindow, QWidget#workspaceRoot, QWidget#toolRail, QWidget#utilityRail,
   QWidget#materialProperties, QScrollArea#propertiesScroll {

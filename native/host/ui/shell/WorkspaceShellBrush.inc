@@ -76,6 +76,11 @@ brush_minimum_[0]->setObjectName("brushMinimumSize");
 brush_minimum_[0]->setToolTip("Used when Size is controlled by pen pressure");
 minimum_size_layout->addWidget(brush_minimum_[0]);
 brush_section->add(minimum_size_line);
+brush_minimum_hint_[0] = new QLabel("Used when Size is controlled by pen pressure", brush_controls_);
+brush_minimum_hint_[0]->setObjectName("minimumSizeHint");
+brush_minimum_hint_[0]->setWordWrap(true);
+brush_minimum_hint_[0]->hide();
+brush_section->add(brush_minimum_hint_[0]);
 connect(brush_minimum_[0], &QDoubleSpinBox::valueChanged, this, [this](double value) {
   if (callbacks_.brush_minimum_changed)
     callbacks_.brush_minimum_changed(0, value);
@@ -125,6 +130,11 @@ brush_minimum_[1]->setObjectName("brushMinimumFlow");
 brush_minimum_[1]->setToolTip("Used when Flow is controlled by pen pressure");
 minimum_flow_layout->addWidget(brush_minimum_[1]);
 brush_section->add(minimum_flow_line);
+brush_minimum_hint_[1] = new QLabel("Used when Flow is controlled by pen pressure", brush_controls_);
+brush_minimum_hint_[1]->setObjectName("minimumFlowHint");
+brush_minimum_hint_[1]->setWordWrap(true);
+brush_minimum_hint_[1]->hide();
+brush_section->add(brush_minimum_hint_[1]);
 connect(brush_minimum_[1], &QDoubleSpinBox::valueChanged, this, [this](double value) {
   if (callbacks_.brush_minimum_changed)
     callbacks_.brush_minimum_changed(1, value);

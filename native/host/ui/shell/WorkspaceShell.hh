@@ -533,6 +533,7 @@ class WorkspaceShell final : public QMainWindow {
   QDoubleSpinBox *brush_size_ = nullptr;
   std::array<QToolButton *, 2> brush_pressure_{}, toolbar_pressure_{};
   std::array<QDoubleSpinBox *, 2> brush_minimum_{};
+  std::array<QLabel *, 2> brush_minimum_hint_{};
   QToolButton *lazy_toggle_ = nullptr;
   QAction *lazy_action_ = nullptr;
   QWidget *lazy_controls_ = nullptr;

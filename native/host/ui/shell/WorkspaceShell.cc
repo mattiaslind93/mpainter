@@ -2057,6 +2057,7 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
     brush_pressure_[index]->setEnabled(painting);
     toolbar_pressure_[index]->setEnabled(painting);
     brush_minimum_[index]->setEnabled(painting && enabled);
+    brush_minimum_hint_[index]->setVisible(painting && !enabled);
     if (brush)
       brush_minimum_[index]->setValue(index == 0 ? brush->minimum_size : brush->minimum_flow);
   }
