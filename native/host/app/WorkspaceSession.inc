@@ -270,8 +270,13 @@ int WorkspaceSession::run()
             return;  // No bundled mesh: leave the viewport empty.
           ball->click();
           create->click();
-          if (const auto options = dialog.options())
+          if (const auto options = dialog.options()) {
             create_project(*options);
+            // Nothing the user made is unsaved yet, so the starting project
+            // opens clean and closing it does not ask to save.
+            dirty = false;
+            window->setWindowTitle("Untitled — mPainter");
+          }
         }
         catch (const std::exception &error) {
           workspace->append_console("Could not open the starting project: " +
