@@ -142,11 +142,17 @@ brush_toolbar_ = new QWidget(toolbar);
 brush_toolbar_->hide();
 auto *brush_toolbar_layout = row(brush_toolbar_, 0);
 toolbar_layout->addWidget(brush_toolbar_);
-for (const char *name : {"Size", "Flow", "Stroke opacity", "Spacing"}) {
+// Minimum width of a label + number field group, derived from the fonts so "100.0 %" fits.
+auto fit_group = [](QWidget *group, const QString &label, int extra) {
+  const QFontMetrics metrics = group->fontMetrics();
+  const int field = metrics.horizontalAdvance("100.0 %") + 2 * theme::SpaceLoose + theme::SpaceSection;
+  const int gaps = extra > 0 ? 3 * theme::Space : 2 * theme::Space;
+  group->setMinimumWidth(metrics.horizontalAdvance(label) + field + extra + gaps);
+};
+for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
   if (QString::fromLatin1(name) == "Size") {
     auto *group = new QWidget(toolbar);
     auto *layout = column(group);
-    group->setFixedWidth(98);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
     line_layout->addWidget(new QLabel("Size", line));
@@ -159,7 +165,7 @@ for (const char *name : {"Size", "Flow", "Stroke opacity", "Spacing"}) {
     toolbar_size_->setFixedHeight(19);
     line_layout->addWidget(toolbar_size_);
     layout->addWidget(line);
-    group->setFixedWidth(108);
+    fit_group(group, "Size", 20);
     toolbar_pressure_[0] = tool(line, Glyph::Brush, "Use pen pressure for Size", true);
     toolbar_pressure_[0]->setFixedSize(20, 19);
     toolbar_pressure_[0]->setCheckable(true);
@@ -188,7 +194,6 @@ for (const char *name : {"Size", "Flow", "Stroke opacity", "Spacing"}) {
   if (QString::fromLatin1(name) == "Flow") {
     auto *group = new QWidget(toolbar);
     auto *layout = column(group);
-    group->setFixedWidth(98);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
     line_layout->addWidget(new QLabel("Flow", line));
@@ -201,7 +206,7 @@ for (const char *name : {"Size", "Flow", "Stroke opacity", "Spacing"}) {
     toolbar_flow_->setFixedHeight(19);
     line_layout->addWidget(toolbar_flow_);
     layout->addWidget(line);
-    group->setFixedWidth(108);
+    fit_group(group, "Flow", 20);
     toolbar_pressure_[1] = tool(line, Glyph::Brush, "Use pen pressure for Flow", true);
     toolbar_pressure_[1]->setFixedSize(20, 19);
     toolbar_pressure_[1]->setCheckable(true);
@@ -225,13 +230,13 @@ for (const char *name : {"Size", "Flow", "Stroke opacity", "Spacing"}) {
     });
     continue;
   }
-  if (QString::fromLatin1(name) == "Stroke opacity") {
+  if (QString::fromLatin1(name) == "Opacity") {
     auto *group = new QWidget(toolbar);
     auto *layout = column(group);
-    group->setFixedWidth(148);
+    fit_group(group, "Opacity", 0);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
-    line_layout->addWidget(new QLabel("Stroke opacity", line));
+    line_layout->addWidget(new QLabel("Opacity", line));
     toolbar_opacity_ = new bts::NumericSpinBox(line);
     toolbar_opacity_->setRange(0, 100);
     toolbar_opacity_->setDecimals(1);
@@ -258,7 +263,7 @@ for (const char *name : {"Size", "Flow", "Stroke opacity", "Spacing"}) {
   if (QString::fromLatin1(name) == "Spacing") {
     auto *group = new QWidget(toolbar);
     auto *layout = column(group);
-    group->setFixedWidth(110);
+    fit_group(group, "Spacing", 0);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
     line_layout->addWidget(new QLabel("Spacing", line));
@@ -293,7 +298,7 @@ lazy_toggle_->setToolTip("Lazy mouse (D)");
 brush_toolbar_layout->addWidget(lazy_toggle_);
 lazy_controls_ = new QWidget(toolbar);
 auto *lazy_layout = column(lazy_controls_);
-lazy_controls_->setFixedWidth(108);
+fit_group(lazy_controls_, "Distance", 0);
 auto *lazy_line = new QWidget(lazy_controls_);
 auto *lazy_row = row(lazy_line, 0);
 lazy_row->addWidget(new QLabel("Distance", lazy_line));
