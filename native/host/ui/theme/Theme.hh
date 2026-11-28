@@ -87,6 +87,9 @@ inline constexpr int RemoveButtonPx = 20;
 // Dense control height (ui.md 6.1): the status bar's inner row is 17 px, so its
 // notice button and close button use this instead of the 20 px default.
 inline constexpr int DenseControlPx = 16;
+// Default control height (ui.md 6.1): fields, buttons and spin boxes. The theme's
+// stylesheet uses the same 20 px; a control that sets its own height uses this.
+inline constexpr int ControlPx = 20;
 inline constexpr int RowIconPx = 12;
 inline constexpr int RemoveColumnPx = 28;
 // A colour swatch states its own size: a small filled rectangle, which is how

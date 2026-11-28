@@ -153,8 +153,9 @@ polygon_toolbar_ = make_polygon_controls(0, toolbar);
 toolbar_overflow->add(polygon_toolbar_, 1);
 // Each brush field and the lazy mouse part are their own segments, so the fields that fit stay
 // in the row when the whole set does not. They are shown and hidden together (brush_segments_).
-// Size and Flow come first; Opacity, Spacing and lazy mouse rank with the view segments, after
-// Undo/Redo and Symmetry, so a narrow window keeps those in the row.
+// The tool's own settings sit on the left and leave the row last: Size and Flow (1), then
+// Opacity and Spacing (2), then lazy mouse (3). The global controls after the stretch
+// (Undo/Redo 4, Symmetry 5, view 6, Bake Mesh Maps 7) move into the "more" popup first.
 std::size_t brush_segment_count = 0;
 const auto brush_segment = [&](QWidget *segment, int priority) {
   segment->hide();
@@ -183,11 +184,11 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     toolbar_size_->setValue(10);
     toolbar_size_->setKeyboardTracking(false);
     toolbar_size_->setObjectName("toolbarBrushSize");
-    toolbar_size_->setFixedHeight(19);
+    toolbar_size_->setFixedHeight(theme::ControlPx);
     line_layout->addWidget(toolbar_size_);
     layout->addWidget(line);
     toolbar_pressure_[0] = tool(line, Glyph::Brush, "Use pen pressure for Size", true);
-    toolbar_pressure_[0]->setFixedSize(20, 19);
+    toolbar_pressure_[0]->setFixedSize(theme::ControlPx, theme::ControlPx);
     fit_group(group, "Size", toolbar_pressure_[0]);
     toolbar_pressure_[0]->setCheckable(true);
     toolbar_pressure_[0]->setObjectName("toolbarPressureSize");
@@ -224,11 +225,11 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     toolbar_flow_->setValue(100);
     toolbar_flow_->setKeyboardTracking(false);
     toolbar_flow_->setObjectName("toolbarBrushFlow");
-    toolbar_flow_->setFixedHeight(19);
+    toolbar_flow_->setFixedHeight(theme::ControlPx);
     line_layout->addWidget(toolbar_flow_);
     layout->addWidget(line);
     toolbar_pressure_[1] = tool(line, Glyph::Brush, "Use pen pressure for Flow", true);
-    toolbar_pressure_[1]->setFixedSize(20, 19);
+    toolbar_pressure_[1]->setFixedSize(theme::ControlPx, theme::ControlPx);
     fit_group(group, "Flow", toolbar_pressure_[1]);
     toolbar_pressure_[1]->setCheckable(true);
     toolbar_pressure_[1]->setObjectName("toolbarPressureFlow");
@@ -264,14 +265,14 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     toolbar_opacity_->setValue(100);
     toolbar_opacity_->setKeyboardTracking(false);
     toolbar_opacity_->setObjectName("toolbarStrokeOpacity");
-    toolbar_opacity_->setFixedHeight(19);
+    toolbar_opacity_->setFixedHeight(theme::ControlPx);
     line_layout->addWidget(toolbar_opacity_);
     layout->addWidget(line);
     toolbar_opacity_slider_ = new QSlider(Qt::Horizontal, group);
     toolbar_opacity_slider_->setRange(0, 1000);
     toolbar_opacity_slider_->setValue(1000);
     layout->addWidget(toolbar_opacity_slider_);
-    brush_segment(group, 4);
+    brush_segment(group, 2);
     connect(toolbar_opacity_slider_, &QSlider::valueChanged, this, [this](int value) {
       toolbar_opacity_->setValue(value / 10.0);
     });
@@ -294,14 +295,14 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     toolbar_spacing_->setValue(20);
     toolbar_spacing_->setKeyboardTracking(false);
     toolbar_spacing_->setObjectName("toolbarBrushSpacing");
-    toolbar_spacing_->setFixedHeight(19);
+    toolbar_spacing_->setFixedHeight(theme::ControlPx);
     line_layout->addWidget(toolbar_spacing_);
     layout->addWidget(line);
     toolbar_spacing_slider_ = new QSlider(Qt::Horizontal, group);
     toolbar_spacing_slider_->setRange(10, 5000);
     toolbar_spacing_slider_->setValue(200);
     layout->addWidget(toolbar_spacing_slider_);
-    brush_segment(group, 4);
+    brush_segment(group, 2);
     connect(toolbar_spacing_slider_, &QSlider::valueChanged, this, [this](int value) {
       toolbar_spacing_->setValue(value / 10.0);
     });
@@ -330,7 +331,7 @@ lazy_distance_->setObjectName("lazyMouseDistance");
 lazy_distance_->setRange(.1, 100);
 lazy_distance_->setDecimals(1);
 lazy_distance_->setValue(8);
-lazy_distance_->setFixedHeight(19);
+lazy_distance_->setFixedHeight(theme::ControlPx);
 lazy_distance_->setKeyboardTracking(false);
 lazy_distance_->setToolTip("Radius as a percentage of view height");
 lazy_row->addWidget(lazy_distance_);
@@ -340,7 +341,7 @@ lazy_slider_->setRange(1, 1000);
 lazy_slider_->setValue(80);
 lazy_layout->addWidget(lazy_slider_);
 lazy_segment_layout->addWidget(lazy_controls_);
-brush_segment(lazy_segment, 4);
+brush_segment(lazy_segment, 3);
 lazy_controls_->setEnabled(false);
 connect(lazy_slider_, &QSlider::valueChanged, this, [this](int v) {
   lazy_distance_->setValue(v / 10.);
@@ -373,20 +374,20 @@ update_get->setText("Get");
 update_get->setAutoRaise(true);
 update_get->setToolTip("Open the download page for this release");
 update_layout->addWidget(update_get);
-toolbar_overflow->add(update_notice_, 5);
+toolbar_overflow->add(update_notice_, 7);
 update_notice_->hide();
 connect(update_get, &QToolButton::clicked, this, [this] {
   if (update_page_.isValid())
     QDesktopServices::openUrl(update_page_);
 });
-auto *history_segment = toolbar_segment(2);
+auto *history_segment = toolbar_segment(4);
 auto *undo_toolbar = tool(toolbar, Glyph::Undo, "Undo");
 undo_toolbar->setObjectName("undoToolbar");
 history_segment->addWidget(undo_toolbar);
 auto *redo_toolbar = tool(toolbar, Glyph::Redo, "Redo");
 redo_toolbar->setObjectName("redoToolbar");
 history_segment->addWidget(redo_toolbar);
-auto *symmetry_segment = toolbar_segment(3);
+auto *symmetry_segment = toolbar_segment(5);
 auto *hide_excluded = tool(toolbar, Glyph::HideExcluded, "Hide excluded geometry", true);
 hide_excluded->setObjectName("hideExcludedGeometry");
 hide_excluded->setCheckable(true);
@@ -492,7 +493,7 @@ addAction(symmetry_shortcut);
 connect(symmetry_shortcut, &QAction::triggered, symmetry_toggle_, &QToolButton::click);
 set_symmetry(SymmetrySettings{});
 // The view controls are three segments of the same priority, so they leave one at a time.
-auto *navigation_segment = toolbar_segment(4);
+auto *navigation_segment = toolbar_segment(6);
 trackball_toggle_ = new QCheckBox("Trackball", toolbar);
 trackball_toggle_->setObjectName("trackballNavigation");
 trackball_toggle_->setToolTip(
@@ -513,7 +514,7 @@ view_layout_control_->setToolTip(callbacks_.view_layout_changed ?
                                      "F1: split  F2: 3D  F3: 2D  F4: swap split views" :
                                      "Viewport layouts are unavailable.");
 navigation_segment->addWidget(view_layout_control_);
-auto *reference_segment = toolbar_segment(4);
+auto *reference_segment = toolbar_segment(6);
 reference_image_toggle_ = new QCheckBox("Reference image", toolbar);
 reference_image_toggle_->setObjectName("referenceImageToggle");
 reference_image_toggle_->setAccessibleName("Reference image");
@@ -533,7 +534,7 @@ connect(open_reference_image_button_, &QPushButton::clicked, this, [this] {
   if (callbacks_.open_reference_image_requested)
     callbacks_.open_reference_image_requested();
 });
-auto *projection_segment = toolbar_segment(4);
+auto *projection_segment = toolbar_segment(6);
 projection_control_ = new QComboBox(toolbar);
 projection_control_->setObjectName("projectionControl");
 projection_control_->setMaximumWidth(110);
@@ -556,7 +557,7 @@ toolbar_bake->setObjectName("toolbarBakeMeshMaps");
 toolbar_bake->setText("Bake Mesh Maps");
 toolbar_bake->setToolTip("Bake mesh maps for this project");
 toolbar_bake->setEnabled(false);
-toolbar_segment(5)->addWidget(toolbar_bake);
+toolbar_segment(7)->addWidget(toolbar_bake);
 connect(toolbar_bake, &QToolButton::clicked, this, [this] {
   if (callbacks_.bake_mesh_maps)
     callbacks_.bake_mesh_maps();
