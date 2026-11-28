@@ -14,6 +14,7 @@
 #include "ExportConfiguration.hh"
 #include "ExportNaming.hh"
 #include <QTableWidget>
+#include <QToolButton>
 #include <QGroupBox>
 #include <QSpinBox>
 #include <QHeaderView>
@@ -179,11 +180,8 @@ bool choose_texture_export(QWidget *parent,
   materialx->setObjectName("exportOpenPbrMaterialX");
   materialx->setChecked(initial.openpbr_materialx);
   right->addRow(materialx);
-  auto *materialx_note = new QLabel(
-      "MaterialX embeds the ASWF 1.1.1 reference and license; a USD material library is included, plus USDC/USDZ scene geometry when available. Bump/Displacement stay signed float32. AO is exported separately; the reference BSDF has no baked-AO input. The viewport remains a Principled approximation.",
-      settings);
-  materialx_note->setWordWrap(true);
-  right->addRow(materialx_note);
+  const QString materialx_detail =
+      "MaterialX embeds the ASWF 1.1.1 reference and license; a USD material library is included, plus USDC/USDZ scene geometry when available. Bump/Displacement stay signed float32. AO is exported separately; the reference BSDF has no baked-AO input. The viewport remains a Principled approximation.";
   const auto update_precision = [&] {
     const int previous = precision->currentData().toInt();
     precision->clear();
@@ -246,10 +244,10 @@ bool choose_texture_export(QWidget *parent,
     valid = false;
 #endif
     materialx->setEnabled(valid);
-    materialx->setToolTip(
-        valid ?
-            "Self-contained MaterialX reference material plus EXR32 maps and OpenPBR-LICENSE.txt" :
-            "Choose Document channels and select only editable OpenPBR-compatibility Texture Sets.");
+    materialx->setToolTip(QString(valid ?
+                                      "Self-contained MaterialX reference material plus EXR32 maps and OpenPBR-LICENSE.txt" :
+                                      "Choose Document channels and select only editable OpenPBR-compatibility Texture Sets.") +
+                          "\n\n" + materialx_detail);
     if (!valid && materialx->isChecked()) {
       const QSignalBlocker block(materialx);
       materialx->setChecked(false);
@@ -324,7 +322,25 @@ bool choose_texture_export(QWidget *parent,
       "PNG Base Color: sRGB. EXR Base Color: scene-linear working space.\nOther channels: raw data. PNG clamps values to 0–1; EXR retains signed Bump and Displacement.\nHeight maps: grayscale Bump and grayscale Displacement, one channel each. Bump does not move the surface.\nNormal maps are not exported.\nMixed_AO: complete baked/authored result. Transparent padding adds alpha.",
       settings);
   color->setWordWrap(true);
-  right->addRow("Encoding", color);
+  color->setVisible(false);
+  auto *encoding_details = new QToolButton(settings);
+  encoding_details->setObjectName("exportEncodingDetails");
+  encoding_details->setText("Details");
+  encoding_details->setToolTip("Show how each channel is encoded.");
+  encoding_details->setCheckable(true);
+  encoding_details->setChecked(false);
+  encoding_details->setAutoRaise(true);
+  encoding_details->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  encoding_details->setArrowType(Qt::RightArrow);
+  QObject::connect(encoding_details,
+                   &QToolButton::toggled,
+                   color,
+                   [encoding_details, color](bool open) {
+                     encoding_details->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
+                     color->setVisible(open);
+                   });
+  right->addRow("Encoding", encoding_details);
+  right->addRow(color);
   auto *templates = new QWidget(tabs);
   auto *template_layout = new QVBoxLayout(templates);
   auto *template_body = new QHBoxLayout;
@@ -369,10 +385,11 @@ bool choose_texture_export(QWidget *parent,
     source_item->setFlags(source_item->flags() & ~Qt::ItemIsEditable);
     table->setItem(row, 1, source_item);
   }
-  auto *tokens = new QLabel(
-      "Tokens: $mesh, $textureSet, $channel, $udim. / creates a subfolder.\nMulti-tile outputs append a tile number if $udim is absent.\nEditing a duplicate does not select it in Settings.",
-      templates);
+  auto *tokens = new QLabel("Tokens: $mesh, $textureSet, $channel, $udim. / creates a subfolder.",
+                            templates);
   tokens->setWordWrap(true);
+  tokens->setToolTip(
+      "Multi-tile outputs append a tile number if $udim is absent.\nEditing a duplicate does not select it in Settings.");
   editor->addWidget(tokens);
   tabs->addTab(templates, "Output Templates");
   auto *packing = new QGroupBox("Independent output components", templates);
