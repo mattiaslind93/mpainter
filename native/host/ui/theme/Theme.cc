@@ -307,13 +307,18 @@ void apply(QApplication &app)
   QLabel#sectionTitle { color: @Heading@; font-weight: 600; }
   /* A section heading sits one step up the surface ladder from the panel it
      divides, so the band itself says "this is a heading". ui.md §3.1, §7.1. */
-  QLabel#propertySectionTitle, QToolButton#propertySectionTitle {
+  QLabel#propertySectionTitle, QToolButton#propertySectionTitle,
+  QToolButton[sectionTitle="true"], QToolButton[sectionTitle="true"]:checked {
     color: @SectionTitle@; font-weight: 600; letter-spacing: 0.5px;
     background: @SectionHeader@; border: none; border-radius: @Radius@;
     padding: 4px 6px; text-align: left;
   }
-  QToolButton#propertySectionTitle:hover { background: @Raised@; color: @Text@; }
-  QToolButton#propertySectionTitle:pressed { background: @Hover@; }
+  QToolButton#propertySectionTitle:hover, QToolButton[sectionTitle="true"]:hover {
+    background: @Raised@; color: @Text@;
+  }
+  QToolButton#propertySectionTitle:pressed, QToolButton[sectionTitle="true"]:pressed {
+    background: @Hover@;
+  }
   QLabel { color: @Text@; background: transparent; }
   QLabel:disabled { color: @Muted@; }
   QSplitter::handle { background: @Separator@; }

@@ -33,10 +33,6 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   root->setContentsMargins(14, 12, 14, 12);
   root->setSpacing(10);
   auto *header = new QHBoxLayout;
-  auto *title = new QLabel("BAKING", this);
-  title->setObjectName("bakingHeading");
-  title->setStyleSheet("font-size:16px;font-weight:600;");
-  header->addWidget(title);
   header->addStretch();
   auto *config = new QPushButton("Advanced setup…", this);
   config->setObjectName("configureSkewBaking");
@@ -96,14 +92,14 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   const auto section = [&](QGroupBox *content, const QString &label, const char *name, bool open) {
     auto *header = new QToolButton(details);
     header->setObjectName(name);
-    header->setText(label);
+    header->setText(label.toUpper());
     header->setCheckable(true);
     header->setChecked(open);
     header->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
     header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     header->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    header->setStyleSheet(bts::theme::qss(
-        "QToolButton{text-align:left;padding:6px 3px;font-weight:600;border:0;border-bottom:1px solid @Border@;}"));
+    // Same look as the Properties section headings; Theme.cc matches this property.
+    header->setProperty("sectionTitle", true);
     content->setTitle({});
     content->setStyleSheet("QGroupBox{border:0;margin:0;padding:4px 0;}");
     layout->addWidget(header);
