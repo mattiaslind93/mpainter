@@ -3721,17 +3721,29 @@ class Viewport final : public bts::ViewportWidget, public bts::ViewportCapture {
                          "UV TILE MASK");
       }
       painter.setPen(QColor(bts::theme::Text));
-      painter.fillRect(QRectF(rect.left() + 8, rect.top() + 8, 28, 20),
-                       bts::theme::alpha(bts::theme::Surface, 210));
-      painter.drawText(QRectF(rect.left() + 8, rect.top() + 8, 28, 20),
-                       Qt::AlignCenter,
-                       pane.kind == bts::ViewKind::Scene ? "3D" : "2D");
-      const QRectF material_label(rect.right() - 96, rect.top() + 8, 88, 20);
-      painter.fillRect(material_label, bts::theme::alpha(bts::theme::Surface, 210));
-      painter.drawText(
-          material_label,
-          Qt::AlignCenter,
-          painter.fontMetrics().elidedText(current_inspection_label(), Qt::ElideRight, 80));
+      const QFontMetrics label_metrics = painter.fontMetrics();
+      const QString view_text = pane.kind == bts::ViewKind::Scene ? "3D" : "2D";
+      const qreal label_margin = 8, label_pad = 8, label_height = 20;
+      const QRectF view_label(
+          rect.left() + label_margin,
+          rect.top() + label_margin,
+          std::max<qreal>(28, label_metrics.horizontalAdvance(view_text) + 2 * label_pad),
+          label_height);
+      painter.fillRect(view_label, bts::theme::alpha(bts::theme::Surface, 210));
+      painter.drawText(view_label, Qt::AlignCenter, view_text);
+      // The display-mode label is hidden, never elided, when it does not fit next to the view badge.
+      const QString mode_text = current_inspection_label();
+      const qreal mode_width = label_metrics.horizontalAdvance(mode_text) + 2 * label_pad;
+      if (!mode_text.isEmpty() &&
+          rect.width() - 3 * label_margin - view_label.width() >= mode_width)
+      {
+        const QRectF material_label(rect.right() - label_margin - mode_width,
+                                    rect.top() + label_margin,
+                                    mode_width,
+                                    label_height);
+        painter.fillRect(material_label, bts::theme::alpha(bts::theme::Surface, 210));
+        painter.drawText(material_label, Qt::AlignCenter, mode_text);
+      }
       if (pane.kind == bts::ViewKind::Uv && fill_projection && fill_projection->mode == 0)
         bts::paint_fill_gizmo(painter, fill_gizmo_geometry());
       if (pane.kind == bts::ViewKind::Scene && fill_projection && fill_projection->mode == 5)
