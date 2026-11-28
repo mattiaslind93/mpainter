@@ -310,6 +310,10 @@ alignment_layout->addWidget(new QLabel("Alignment", alignment_line));
 brush_alignment_ = new QComboBox(alignment_line);
 brush_alignment_->setObjectName("brushAlignment");
 brush_alignment_->addItems({"Camera", "Tangent | Wrap", "Tangent | Planar", "UV"});
+// Follow the row, not the longest item, so the row shrinks with the panel.
+brush_alignment_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+brush_alignment_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+brush_alignment_->setMinimumContentsLength(1);
 alignment_layout->addWidget(brush_alignment_);
 alignment_section->add(alignment_line);
 auto *cull_line = new QWidget(brush_controls_);

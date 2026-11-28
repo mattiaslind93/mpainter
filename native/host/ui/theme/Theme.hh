@@ -90,6 +90,10 @@ inline constexpr int DenseControlPx = 16;
 // Default control height (ui.md 6.1): fields, buttons and spin boxes. The theme's
 // stylesheet uses the same 20 px; a control that sets its own height uses this.
 inline constexpr int ControlPx = 20;
+// The floating scrollbar (OverlayScroll.hh) is this wide; Theme.cc's
+// QScrollBar#overlayScrollBar rule uses the same 10 px. A panel under it keeps
+// this much clear at its right edge so no field sits beneath the handle.
+inline constexpr int OverlayScrollPx = 10;
 inline constexpr int RowIconPx = 12;
 inline constexpr int RemoveColumnPx = 28;
 // A colour swatch states its own size: a small filled rectangle, which is how
