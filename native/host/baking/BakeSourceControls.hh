@@ -29,8 +29,8 @@ class BakeSourceControls final : public QWidget {
     layout->addRow("Source frame", frame_);
     scale_ = new NumericSpinBox(this);
     scale_->setObjectName(prefix + "SourceScale");
-    scale_->setRange(1e-6, 1e6);
-    scale_->setDecimals(6);
+    scale_->setRange(1e-3, 1e6);
+    scale_->setDecimals(3);
     scale_->setToolTip(
         "Additional uniform high-poly/cage scale in project coordinates. USD metadata units are converted by Blender first. For centimetre ABC coordinates in a metre project use 0.01.");
     layout->addRow("Source scale", scale_);

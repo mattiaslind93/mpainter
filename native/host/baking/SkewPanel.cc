@@ -37,6 +37,8 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   auto *config = new QPushButton("Advanced setup…", this);
   config->setObjectName("configureSkewBaking");
   config->setToolTip("Configure texture-set/tile selection and advanced mesh matching");
+  config->setAutoDefault(false);
+  config->setDefault(false);
   header->addWidget(config);
   root->addLayout(header);
   connect(config, &QPushButton::clicked, this, [this] {
@@ -201,9 +203,8 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   auto *file_row = new QHBoxLayout;
   high_ = new QLineEdit(common);
   high_->setObjectName("skewHighFiles");
-  auto *choose = new QPushButton("Add mesh…", common);
+  auto *choose = new QPushButton("Browse…", common);
   choose->setObjectName("chooseSkewHighFiles");
-  choose->setMaximumWidth(30);
   file_row->addWidget(high_);
   file_row->addWidget(choose);
   form->addRow("High-poly scene", file_row);
@@ -285,8 +286,13 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   common_rays_preset_->addItem("Custom", -1);
   common_rays_preset_->setCurrentIndex(common_rays_preset_->findData(64));
   auto *common_rays_row = new QHBoxLayout;
-  common_rays_row->addWidget(common_rays_);
   common_rays_row->addWidget(common_rays_preset_);
+  common_rays_row->addWidget(common_rays_);
+  // The preset combo is the main control; the exact count shows only for Custom.
+  common_rays_->setVisible(false);
+  connect(common_rays_preset_, &QComboBox::currentIndexChanged, this, [this] {
+    common_rays_->setVisible(common_rays_preset_->currentData().toInt() < 0);
+  });
   form->addRow("Baking samples", common_rays_row);
   connect(common_rays_preset_, &QComboBox::currentIndexChanged, this, [this] {
     if (updating_)
