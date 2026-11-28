@@ -30,6 +30,7 @@
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QTabWidget>
 #include <QTimer>
 #include <QPointer>
@@ -593,12 +594,21 @@ bool choose_texture_export(QWidget *parent,
 
   auto *results = new QWidget(tabs);
   auto *results_layout = new QHBoxLayout(results);
-  auto *files = new QListWidget(results);
+  auto *files_stack = new QStackedWidget(results);
+  auto *files = new QListWidget(files_stack);
   files->setObjectName("exportFileList");
-  results_layout->addWidget(files, 1);
+  auto *files_empty = new QLabel("No files to export yet. Select a Texture Set and a template.",
+                                 files_stack);
+  files_empty->setWordWrap(true);
+  files_empty->setAlignment(Qt::AlignCenter);
+  files_stack->addWidget(files_empty);
+  files_stack->addWidget(files);
+  files_stack->setCurrentWidget(files_empty);
+  results_layout->addWidget(files_stack, 1);
   auto *console = new QPlainTextEdit(results);
   console->setObjectName("exportConsole");
   console->setReadOnly(true);
+  console->setPlaceholderText("Export progress appears here.");
   results_layout->addWidget(console, 1);
   tabs->addTab(results, "List of Exports");
   auto *progress = new QProgressBar(&dialog);
@@ -685,12 +695,31 @@ bool choose_texture_export(QWidget *parent,
         files->addItem(stem + ".usdc  USD scene");
         files->addItem(stem + ".usdz  USD package");
       }
-      count->setText(
-          QString("%1 textures selected%2").arg(textures).arg(usd ? " (+ USDC and USDZ)" : ""));
+      if (files->count() == 0) {
+        QString reason;
+        if (selected.empty())
+          reason = "Select a Texture Set to export.";
+        else if (entry && entry->kind == ExportPresetKind::Studio)
+          reason = "Studio exports only channels you have painted or filled. Paint a layer, or "
+                   "choose the Document channels template.";
+        else
+          reason = "The selected template has no outputs for these Texture Sets.";
+        count->setText(reason);
+        run->setToolTip(reason);
+      }
+      else {
+        count->setText(
+            QString("%1 textures selected%2").arg(textures).arg(usd ? " (+ USDC and USDZ)" : ""));
+        run->setToolTip({});
+      }
       run->setEnabled(files->count() > 0);
+      files_stack->setCurrentWidget(files->count() > 0 ? static_cast<QWidget *>(files)
+                                                       : static_cast<QWidget *>(files_empty));
     }
     catch (const std::exception &error) {
       files->clear();
+      files_stack->setCurrentWidget(files_empty);
+      run->setToolTip({});
       count->setText(QString::fromUtf8(error.what()));
       run->setEnabled(false);
     }
