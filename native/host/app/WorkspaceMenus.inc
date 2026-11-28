@@ -176,7 +176,15 @@ if (workspace) {
   auto *redo = edit_menu->addAction("&Redo");
   redo_action = redo;
   redo->setObjectName("redoDocument");
-  redo->setShortcut(QKeySequence::Redo);
+  // macOS users expect ⌘⇧Z; keep ⌘Y / Ctrl+Y as well (P3-i). The first
+  // sequence is the one shown in the menu and the overflow tooltip.
+#ifdef Q_OS_MAC
+  redo->setShortcuts({QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z),
+                      QKeySequence(Qt::CTRL | Qt::Key_Y)});
+#else
+  redo->setShortcuts({QKeySequence::Redo,
+                      QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z)});
+#endif
   QObject::connect(redo, &QAction::triggered, workspace, [&] { history_step(true); });
   for (const auto &[name, action] :
        {std::pair{"undoToolbar", undo}, std::pair{"redoToolbar", redo}})
