@@ -462,6 +462,13 @@ void align_property_rows(const std::vector<QWidget *> &groups, int trailing_widt
     label->setFixedWidth(widest);
 }
 
+// "Name (shortcut)", the same shape for every tool button that has a shortcut.
+QString shortcut_tip(const QString &name, const QAction *action)
+{
+  const auto key = action->shortcut().toString(QKeySequence::NativeText);
+  return key.isEmpty() ? name : name + QStringLiteral(" (") + key + QStringLiteral(")");
+}
+
 QToolButton *tool(QWidget *parent, Glyph glyph, const QString &name, bool enabled = false)
 {
   auto *button = new QToolButton(parent);
@@ -472,7 +479,9 @@ QToolButton *tool(QWidget *parent, Glyph glyph, const QString &name, bool enable
   button->setFixedSize(28, 28);
   button->setAutoRaise(true);
   button->setAccessibleName(name);
-  button->setToolTip(enabled ? name : name + QStringLiteral(" is unavailable."));
+  // The tip names the button. A disabled button gets no "unavailable" text here;
+  // a caller that knows the reason sets it.
+  button->setToolTip(name);
   button->setEnabled(enabled);
   return button;
 }
