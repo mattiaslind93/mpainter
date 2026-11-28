@@ -264,7 +264,7 @@ void add_product_about(QMainWindow *window)
     dialog.setText("mPainter " + product_version());
     dialog.setInformativeText(
         "Copyright Mattias Lind\nGPL-3.0-or-later\nBuilt with Blender and Qt.\n\nNot affiliated with or endorsed by Adobe. Substance 3D is a trademark of Adobe Inc.");
-    dialog.setStandardButtons(QMessageBox::Ok);
+    dialog.setStandardButtons(QMessageBox::Close);
     dialog.exec();
   });
 }
