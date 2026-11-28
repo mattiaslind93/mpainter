@@ -515,7 +515,7 @@ connect(reference_image_toggle_, &QCheckBox::toggled, this, [this](bool enabled)
   if (callbacks_.reference_image_toggled)
     callbacks_.reference_image_toggled(enabled);
 });
-open_reference_image_button_ = new QPushButton("Open Image...", toolbar);
+open_reference_image_button_ = new QPushButton("Open Image…", toolbar);
 open_reference_image_button_->setObjectName("openReferenceImageButton");
 open_reference_image_button_->setAccessibleName("Open reference image");
 open_reference_image_button_->setToolTip("Open a reference image for the 2D view");

@@ -3557,7 +3557,7 @@ class Viewport final : public bts::ViewportWidget, public bts::ViewportCapture {
           painter.setPen(QColor(bts::theme::Text));
           painter.drawText(rect.adjusted(20, 40, -20, -40),
                            Qt::AlignCenter | Qt::TextWordWrap,
-                           "No reference image loaded — click Open Image...");
+                           "No reference image loaded — click Open Image…");
         }
         painter.setPen(QColor(bts::theme::Text));
         const QString badge =
