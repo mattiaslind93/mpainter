@@ -178,9 +178,13 @@ class ToolbarOverflow : public QObject {
                                                       : button->toolTip();
           button->setText(tip.isEmpty() ? button->text() : tip);
           button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+          button->adjustSize();
+          button->setMinimumWidth(button->sizeHint().width());
         }
-        else
+        else {
+          button->setMinimumWidth(0);
           button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        }
       }
     }
     more_->setVisible(any_out);
