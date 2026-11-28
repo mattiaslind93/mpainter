@@ -99,7 +99,7 @@ try:
                 ids = [x['id'] for x in c['artist_channels']]
                 assert 3 not in ids and 4 in ids and 14 in ids, (stage, ids)
                 assert 'No properties' not in c['properties_title']
-                assert all(0 <= int(row['opacity']) <= 100 and '.' not in row['opacity'] for row in c['rows'])
+                assert all(0 <= int(row['opacity'].removesuffix(' %')) <= 100 and '.' not in row['opacity'] for row in c['rows'])
                 assert all(row['height'] == (26 if row['effect'] else 44) for row in c['rows'])
                 assert all(card['name'] in card['tooltip'] for card in c['shelf_cards'])
                 if name in ('smart-materials', 'smart-masks'):
