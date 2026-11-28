@@ -536,9 +536,9 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
     auto *size = size_cm_[axis] = number_field(
         physical_size_,
         QString("fillPhysicalSize%1").arg(QChar::fromLatin1("XYZ"[axis])),
-        .000001,
+        .001,
         1000000000,
-        6);
+        3);
     size->setSuffix(" cm");
     physical_form->addRow(QStringList{"Width", "Height", "Depth"}[axis], size);
     connect(size, &QDoubleSpinBox::valueChanged, this, [this, axis](double value) {
