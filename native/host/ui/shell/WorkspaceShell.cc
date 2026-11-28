@@ -709,9 +709,10 @@ void WorkspaceShell::refresh_alpha_shelf()
   }
   if (asset_category_chip_) {
     asset_category_chip_->setVisible(category_name != "All");
-    const QString chip_label = fontMetrics().elidedText(category_name, Qt::ElideRight, 120) + " ×";
+    const QString chip_label = fontMetrics().elidedText(category_name, Qt::ElideRight, 120);
     asset_category_chip_->setText(chip_label);
-    const int min_w = asset_category_chip_->fontMetrics().horizontalAdvance(chip_label) + 12;
+    const int min_w = asset_category_chip_->fontMetrics().horizontalAdvance(chip_label) + 12 +
+                       bts::theme::RowIconPx + 4;
     asset_category_chip_->setMinimumWidth(min_w);
     asset_category_chip_->resize(std::max(asset_category_chip_->width(), min_w), 22);
     asset_category_chip_->setAccessibleName("Filter: " + category_name);
@@ -2310,7 +2311,10 @@ void WorkspaceShell::set_error_status(const QString &message)
     layout->addWidget(label);
     auto *dismiss = new QToolButton(area);
     dismiss->setObjectName("dismissWorkspaceError");
-    dismiss->setText("×");
+    dismiss->setIcon(icon(Glyph::Close));
+    dismiss->setIconSize(QSize(bts::theme::RowIconPx, bts::theme::RowIconPx));
+    dismiss->setFixedSize(bts::theme::RemoveButtonPx, bts::theme::RemoveButtonPx);
+    dismiss->setAutoRaise(true);
     dismiss->setToolTip("Dismiss error");
     connect(dismiss, &QToolButton::clicked, area, &QWidget::hide);
     layout->addWidget(dismiss);

@@ -58,6 +58,12 @@ QIcon icon(Glyph glyph)
         p.setBrush(Qt::NoBrush);
         break;
       }
+      case Glyph::Swap:
+        p.drawLine(QPointF(2.5, 5), QPointF(13.5, 5));
+        p.drawPolyline(QPolygonF({{10.5, 2}, {13.5, 5}, {10.5, 8}}));
+        p.drawLine(QPointF(13.5, 11), QPointF(2.5, 11));
+        p.drawPolyline(QPolygonF({{5.5, 8}, {2.5, 11}, {5.5, 14}}));
+        break;
       case Glyph::More:
         p.drawLine(QPointF(4.5, 6.5), QPointF(8, 10));
         p.drawLine(QPointF(8, 10), QPointF(11.5, 6.5));

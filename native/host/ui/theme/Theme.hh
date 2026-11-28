@@ -84,6 +84,7 @@ inline constexpr int SpaceRegion = 16;
 // button. Themed padding alone sized those as wide as the text beside them, so
 // a row button states its own size and the column it lives in matches.
 inline constexpr int RemoveButtonPx = 20;
+inline constexpr int RowIconPx = 12;
 inline constexpr int RemoveColumnPx = 28;
 // A colour swatch states its own size: a small filled rectangle, which is how
 // Krita, Substance Painter and Blender all show a brush colour. A panel-wide

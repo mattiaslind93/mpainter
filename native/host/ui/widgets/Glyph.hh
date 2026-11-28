@@ -33,6 +33,7 @@ enum class Glyph {
   HideExcluded,
   LazyMouse,
   More,
+  Swap,
 };
 
 // Draws the glyph as a 16 x 16 line icon in the theme's text colour, with a

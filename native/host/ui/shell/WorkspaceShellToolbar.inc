@@ -125,7 +125,8 @@ const auto make_polygon_controls = [&](int which, QWidget *parent) {
   polygon_values_[which] = number;
   value_layout->addWidget(number);
   auto *invert = new QToolButton(value_line);
-  invert->setText("⇄");
+  invert->setIcon(icon(Glyph::Swap));
+  invert->setIconSize(QSize(bts::theme::RowIconPx, bts::theme::RowIconPx));
   invert->setToolTip("Invert grayscale (X)");
   value_layout->addWidget(invert);
   connect(

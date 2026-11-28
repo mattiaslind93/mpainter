@@ -56,7 +56,8 @@ secondary_layout->addWidget(secondary_color_picker_);
 // colours are useless to compare while they sit in different panels.
 auto *swap_colors = new QToolButton(secondary_color_row_);
 swap_colors->setObjectName("swapBrushColors");
-swap_colors->setText("⇄");
+swap_colors->setIcon(icon(Glyph::Swap));
+swap_colors->setIconSize(QSize(bts::theme::RowIconPx, bts::theme::RowIconPx));
 swap_colors->setToolTip("Swap base and secondary colour");
 swap_colors->setFixedSize(bts::theme::RemoveButtonPx, bts::theme::SwatchHeightPx);
 secondary_layout->addWidget(swap_colors);
