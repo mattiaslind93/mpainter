@@ -63,10 +63,11 @@ connect(brush_pressure_[0], &QToolButton::toggled, this, [this](bool value) {
 });
 auto *minimum_size_line = new QWidget(brush_controls_);
 auto *minimum_size_layout = row(minimum_size_line);
-minimum_size_layout->addWidget(new QLabel("Minimum size (%)", minimum_size_line));
+minimum_size_layout->addWidget(new QLabel("Minimum size", minimum_size_line));
 brush_minimum_[0] = new bts::NumericSpinBox(minimum_size_line);
 brush_minimum_[0]->setRange(0, 100);
 brush_minimum_[0]->setDecimals(1);
+brush_minimum_[0]->setSuffix(" %");
 brush_minimum_[0]->setValue(5);
 brush_minimum_[0]->setKeyboardTracking(false);
 brush_minimum_[0]->setObjectName("brushMinimumSize");
@@ -108,10 +109,11 @@ connect(brush_pressure_[1], &QToolButton::toggled, this, [this](bool value) {
 });
 auto *minimum_flow_line = new QWidget(brush_controls_);
 auto *minimum_flow_layout = row(minimum_flow_line);
-minimum_flow_layout->addWidget(new QLabel("Minimum flow (%)", minimum_flow_line));
+minimum_flow_layout->addWidget(new QLabel("Minimum flow", minimum_flow_line));
 brush_minimum_[1] = new bts::NumericSpinBox(minimum_flow_line);
 brush_minimum_[1]->setRange(0, 100);
 brush_minimum_[1]->setDecimals(1);
+brush_minimum_[1]->setSuffix(" %");
 brush_minimum_[1]->setValue(5);
 brush_minimum_[1]->setKeyboardTracking(false);
 brush_minimum_[1]->setObjectName("brushMinimumFlow");

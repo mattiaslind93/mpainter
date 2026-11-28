@@ -235,7 +235,7 @@ void validate_material_image(const FillTexture &texture,
     if (invalid)
       throw std::invalid_argument(
           grayscale ?
-              "Scalar Image Texture Color needs a grayscale image; coloured RGB-to-float graphs are not transferred" :
+              "Scalar Image Texture Color needs a grayscale image; colored RGB-to-float graphs are not transferred" :
               "Base Color image has alpha-dependent Color output; use an opaque image or Blender Ignore/Channel Packed alpha mode");
   };
   if (texture.tiles)

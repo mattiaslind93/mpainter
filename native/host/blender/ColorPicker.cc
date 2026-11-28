@@ -647,7 +647,7 @@ void ColorPicker::synchronize()
             .arg(color.name(), color.lightnessF() > .5 ? bts::theme::Black : bts::theme::White));
   };
   swatch_->setText(compact_ ? QString() : display.name().toUpper());
-  swatch_->setToolTip(compact_ ? display.name().toUpper() + " — click to choose a colour" :
+  swatch_->setToolTip(compact_ ? display.name().toUpper() + " — click to choose a color" :
                                  QString());
   swatch_->setStyleSheet(style(display));
   new_swatch_->setStyleSheet(style(display));

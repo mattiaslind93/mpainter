@@ -197,7 +197,7 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   auto *common = new QGroupBox(details);
   common->setObjectName("bakingCommonParameters");
   auto *form = new QFormLayout(common);
-  project_ = check("skewUseProjectMesh", "Use Low Poly Mesh as High Poly Mesh", form);
+  project_ = check("skewUseProjectMesh", "Use low poly mesh as high poly mesh", form);
   auto *file_row = new QHBoxLayout;
   high_ = new QLineEdit(common);
   high_->setObjectName("skewHighFiles");

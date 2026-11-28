@@ -505,9 +505,9 @@ view_layout_control_->setToolTip(callbacks_.view_layout_changed ?
                                      "Viewport layouts are unavailable.");
 navigation_segment->addWidget(view_layout_control_);
 auto *reference_segment = toolbar_segment(4);
-reference_image_toggle_ = new QCheckBox("Reference Image", toolbar);
+reference_image_toggle_ = new QCheckBox("Reference image", toolbar);
 reference_image_toggle_->setObjectName("referenceImageToggle");
-reference_image_toggle_->setAccessibleName("Reference Image");
+reference_image_toggle_->setAccessibleName("Reference image");
 reference_image_toggle_->setToolTip(
     "Show a 2D reference image in the 2D view instead of the UV layout and pick colors from it");
 reference_segment->addWidget(reference_image_toggle_);
@@ -517,7 +517,7 @@ connect(reference_image_toggle_, &QCheckBox::toggled, this, [this](bool enabled)
 });
 open_reference_image_button_ = new QPushButton("Open Image...", toolbar);
 open_reference_image_button_->setObjectName("openReferenceImageButton");
-open_reference_image_button_->setAccessibleName("Open Reference Image");
+open_reference_image_button_->setAccessibleName("Open reference image");
 open_reference_image_button_->setToolTip("Open a reference image for the 2D view");
 reference_segment->addWidget(open_reference_image_button_);
 connect(open_reference_image_button_, &QPushButton::clicked, this, [this] {

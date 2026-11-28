@@ -112,7 +112,7 @@ try:
                     assert selected[0]['mask_effect'], stage
                 if name == 'baking':
                     assert c['low_poly_visible'] and c['low_poly_checked']
-                    assert c['low_poly_text'] == 'Use Low Poly Mesh as High Poly Mesh'
+                    assert c['low_poly_text'] == 'Use low poly mesh as high poly mesh'
                     assert c['low_poly_common_parent'] == 'bakingCommonParameters'
                 if name == 'layer-stack':
                     assert c['layer_list_height'] >= 200, stage

@@ -42,7 +42,7 @@ int main(int argc, char **argv)
   auto *scroll = panel->findChild<QScrollArea *>("bakingSettingsScroll");
   assert(scroll && scroll->horizontalScrollBar()->maximum() == 0);
   auto *project = panel->findChild<QCheckBox *>("skewUseProjectMesh");
-  assert(project && project->text() == "Use Low Poly Mesh as High Poly Mesh");
+  assert(project && project->text() == "Use low poly mesh as high poly mesh");
   assert(project->parentWidget()->objectName() == "bakingCommonParameters" &&
          !project->isHidden());
   const auto source_choice = [&](QJsonObject choice, bool expected) {

@@ -150,7 +150,7 @@ bool choose_texture_export(QWidget *parent,
     preset->addItem(entry.name, entry.id);
   preset->setCurrentIndex(std::max(0, preset->findData(initial.preset)));
   right->addRow("Output template", preset);
-  auto *mesh_displacement = new QCheckBox("Export Mesh With Displacement/Tessellation", settings);
+  auto *mesh_displacement = new QCheckBox("Export mesh with displacement/tessellation", settings);
   mesh_displacement->setObjectName("exportUsdDisplacement");
   mesh_displacement->setChecked(initial.mesh_displacement && displacement_available);
   mesh_displacement->setToolTip(
@@ -391,7 +391,7 @@ bool choose_texture_export(QWidget *parent,
   tokens->setToolTip(
       "Multi-tile outputs append a tile number if $udim is absent.\nEditing a duplicate does not select it in Settings.");
   editor->addWidget(tokens);
-  tabs->addTab(templates, "Output Templates");
+  tabs->addTab(templates, "Output templates");
   auto *packing = new QGroupBox("Independent output components", templates);
   auto *pack_layout = new QFormLayout(packing);
   auto *packed_name = new QLineEdit(packing);
@@ -627,7 +627,7 @@ bool choose_texture_export(QWidget *parent,
   console->setReadOnly(true);
   console->setPlaceholderText("Export progress appears here.");
   results_layout->addWidget(console, 1);
-  tabs->addTab(results, "List of Exports");
+  tabs->addTab(results, "List of exports");
   auto *progress = new QProgressBar(&dialog);
   progress->setObjectName("exportProgress");
   progress->hide();
