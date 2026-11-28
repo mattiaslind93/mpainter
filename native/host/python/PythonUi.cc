@@ -278,8 +278,16 @@ QJsonValue PythonUi::call(const QString &operation, const QJsonObject &data)
       s.name(menu.get(), data);
       if (auto *outer = qobject_cast<QMenu *>(container))
         outer->addMenu(menu.get());
-      else if (container == s.window)
-        s.window->menuBar()->addMenu(menu.get());
+      else if (container == s.window) {
+        auto *bar = s.window->menuBar();
+        QAction *help = nullptr;
+        for (auto *a : bar->actions())
+          if (a->menu() && a->menu()->objectName() == "helpMenu") {
+            help = a;
+            break;
+          }
+        bar->insertMenu(help, menu.get());
+      }
       else
         throw std::invalid_argument("Menu parent must be main window or menu");
       pending = std::move(menu);

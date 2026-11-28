@@ -197,7 +197,13 @@ PythonConsole::PythonConsole(QMainWindow *window, PythonHooks hooks)
       menu->addAction(action);
       break;
     }
-  auto *menu = window->menuBar()->addMenu("Python");
+  QMenu *window_menu = nullptr;
+  for (auto *a : window->menuBar()->actions())
+    if (a->menu() && a->menu()->title() == "&Window") {
+      window_menu = a->menu();
+      break;
+    }
+  auto *menu = window_menu ? window_menu->addMenu("Python") : window->menuBar()->addMenu("Python");
   menu->setObjectName("pythonMenu");
   auto *folder = menu->addAction("Plugins Folder");
   folder->setObjectName("pythonPluginsFolder");

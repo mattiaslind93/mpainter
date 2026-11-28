@@ -15,6 +15,7 @@
 #include <QListWidget>
 #include <QPushButton>
 #include <QMainWindow>
+#include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPainter>
@@ -241,7 +242,12 @@ void BrandingStartup::ready(QMainWindow *window)
 }
 void add_product_about(QMainWindow *window)
 {
-  auto *menu = window->menuBar()->addMenu("&Help");
+  auto *menu = window->menuBar()->findChild<QMenu *>("helpMenu");
+  if (!menu) {
+    menu = new QMenu("&Help", window->menuBar());
+    menu->setObjectName("helpMenu");
+    window->menuBar()->addMenu(menu);
+  }
   auto *download = menu->addAction("Download free materials");
   download->setObjectName("downloadFreeMaterialsHelp");
   QObject::connect(download, &QAction::triggered, window, [] {
