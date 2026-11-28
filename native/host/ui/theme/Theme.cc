@@ -322,7 +322,7 @@ void apply(QApplication &app)
   QToolButton:hover { background: @Hover@; border-color: @Hover@; }
   QToolButton:checked { background: @Selection@; color: @Heading@; border-color: @Accent@; }
   QWidget#assetShelf, QWidget#textureSetPanel { background: @Canvas@; }
-  QListWidget#shelfCategories { background: @Canvas@; border-bottom: 1px solid @Separator@; padding: 2px; }
+  QListWidget#shelfCategories { background: @Canvas@; padding: 2px 0; }
   QListWidget#shelfCategories::item { background: transparent; border: none; padding: 0; }
   QListWidget#shelfAssets { background: @Canvas@; padding: 2px; }
   QListWidget#shelfAssets::item { padding: 0; border: 0; }
@@ -355,7 +355,7 @@ void apply(QApplication &app)
   QListWidget::item:selected { background: @ListSelection@; border-color: @Accent@; color: @Heading@; }
   QListWidget::item:hover { background: @Hover@; }
   QListWidget#layerStack::item { padding: 0; }
-  QListWidget#shelfCategories { border-right: 1px solid @Separator@; font-size: 10px; }
+  QListWidget#shelfCategories { border: none; border-right: 1px solid @Separator@; font-size: 10px; }
   QListWidget#shelfCategories::item { min-height: 18px; }
   QPlainTextEdit { background: @Canvas@; color: @Text@; border: 1px solid @Border@; }
   QSlider::groove:horizontal { height: 2px; background: @Border@; }

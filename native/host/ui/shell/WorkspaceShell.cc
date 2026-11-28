@@ -151,6 +151,10 @@ constexpr int header_height = 34;
 constexpr int handle_width = 4;
 constexpr int inspector_width = 374;
 constexpr int shelf_minimum_height = 180;
+// A compact list row (docs/design/ui.md §6.1) and where its name starts after the icon.
+constexpr int shelf_category_row_px = 18;
+constexpr int shelf_category_font_px = 10;
+constexpr int shelf_category_text_left = 21;  // Inset, 10 px icon and a gap.
 constexpr int properties_minimum_height = 130;
 
 // The published documentation. One constant so the menu, and anything else that
@@ -308,38 +312,47 @@ QSplitter *splitter(Qt::Orientation orientation, QWidget *parent, const char *na
   return widget;
 }
 
+// The shelf's categories as a narrow column beside the asset grid. It is as wide as
+// its longest visible name, so no category is cut off and the grid keeps the rest.
 class ShelfCategoryList final : public QListWidget {
  public:
   explicit ShelfCategoryList(QWidget *parent = nullptr) : QListWidget(parent)
   {
     setFrameShape(QFrame::NoFrame);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
   }
-  void update_grid()
+  void fit_width()
   {
-    const int avail = std::max(272, (viewport() ? viewport()->width() : width()) - 4);
-    const int cols = 4;
-    const int cell_w = std::max(66, avail / cols);
-    const int cell_h = 24;
-    if (gridSize() != QSize(cell_w, cell_h))
-      setGridSize(QSize(cell_w, cell_h));
-    const int rows = (std::max(1, count()) + cols - 1) / cols;
-    const int target_h = rows * cell_h + 6;
-    if (height() != target_h)
-      setFixedHeight(target_h);
+    QFont f = font();
+    f.setPixelSize(shelf_category_font_px);
+    f.setWeight(QFont::DemiBold);
+    const QFontMetrics fm(f);
+    int text_w = 0, rows = 0;
+    for (int row = 0; row < count(); ++row) {
+      if (isRowHidden(row))
+        continue;
+      ++rows;
+      text_w = std::max(text_w, fm.horizontalAdvance(item(row)->text()));
+    }
+    int target_w = shelf_category_text_left + text_w + bts::theme::SpaceLoose;
+    if (rows * shelf_category_row_px > viewport()->height())
+      target_w += verticalScrollBar()->sizeHint().width();
+    if (width() != target_w)
+      setFixedWidth(target_w);
   }
 
  protected:
   void resizeEvent(QResizeEvent *event) override
   {
     QListWidget::resizeEvent(event);
-    update_grid();
+    fit_width();
   }
   void showEvent(QShowEvent *event) override
   {
     QListWidget::showEvent(event);
-    update_grid();
+    fit_width();
   }
 };
 
@@ -348,12 +361,7 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
   using QStyledItemDelegate::QStyledItemDelegate;
   QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &) const override
   {
-    if (const auto *list = qobject_cast<const QListWidget *>(option.widget)) {
-      const QSize g = list->gridSize();
-      if (g.isValid())
-        return QSize(std::max(64, g.width() - 2), std::max(22, g.height() - 2));
-    }
-    return QSize(86, 22);
+    return QSize(option.rect.width(), shelf_category_row_px);
   }
   void paint(QPainter *painter,
              const QStyleOptionViewItem &option,
@@ -366,17 +374,13 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
     const bool enabled = option.state & QStyle::State_Enabled;
     const bool selected = enabled && (option.state & QStyle::State_Selected);
     const bool hovered = enabled && (option.state & QStyle::State_MouseOver);
-    const QRectF cell = QRectF(option.rect).adjusted(1.5, 1.5, -1.5, -1.5);
-    const QColor bg = selected ? QColor(bts::theme::Selection) :
-                                 (hovered ? QColor(bts::theme::Raised) :
-                                  enabled ? QColor(bts::theme::Surface) :
-                                            QColor(bts::theme::Canvas));
-    const QColor border = selected ? QColor(bts::theme::Accent) :
-                                     (hovered ? QColor(bts::theme::Border) :
-                                                QColor(bts::theme::Separator));
-    painter->setPen(QPen(border, 1.0));
-    painter->setBrush(bg);
-    painter->drawRoundedRect(cell, bts::theme::RadiusPx, bts::theme::RadiusPx);
+    // A list row, not a chip: only the selected and hovered rows get a fill.
+    const QRectF cell = QRectF(option.rect).adjusted(1.5, 0.5, -1.5, -0.5);
+    if (selected || hovered) {
+      painter->setPen(selected ? QPen(QColor(bts::theme::Accent), 1.0) : Qt::NoPen);
+      painter->setBrush(selected ? QColor(bts::theme::Selection) : QColor(bts::theme::Raised));
+      painter->drawRoundedRect(cell, bts::theme::RadiusPx, bts::theme::RadiusPx);
+    }
 
     const QString text = index.data(Qt::DisplayRole).toString();
     const QColor fg = selected ? QColor(bts::theme::Heading) :
@@ -470,12 +474,13 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
     }
 
     QFont f = option.font;
-    f.setPixelSize(10);
+    f.setPixelSize(shelf_category_font_px);
     f.setWeight(selected ? QFont::DemiBold : QFont::Normal);
     painter->setFont(f);
     painter->setPen(fg);
+    const qreal text_left = option.rect.left() + shelf_category_text_left;
     const QRectF text_rect(
-        ix + 13.0, cell.top(), std::max(10.0, cell.right() - (ix + 15.0)), cell.height());
+        text_left, cell.top(), std::max(10.0, cell.right() - text_left), cell.height());
     const QFontMetrics fm(f);
     painter->drawText(text_rect,
                       Qt::AlignLeft | Qt::AlignVCenter,
@@ -701,12 +706,9 @@ void WorkspaceShell::refresh_alpha_shelf()
   alpha_assets_->setIconSize(QSize(84, 84));
   alpha_assets_->setWordWrap(baked_category);
   alpha_assets_->setTextElideMode(baked_category ? Qt::ElideNone : Qt::ElideRight);
-  if (auto *hdr = findChild<QLabel *>("assetLibraryHeader")) {
-    const QString scope_text = asset_scope_control_ ? asset_scope_control_->currentText() :
-                                                      QStringLiteral("All libraries");
-    hdr->setText(scope_text + "  /  " +
-                 (category_name == "All" ? QStringLiteral("Your assets") : category_name));
-  }
+  // The header names the category only; the library is shown once, in shelfLibraryScope.
+  if (auto *hdr = findChild<QLabel *>("assetLibraryHeader"))
+    hdr->setText(category_name == "All" ? QStringLiteral("All assets") : category_name);
   if (asset_category_chip_) {
     asset_category_chip_->setVisible(category_name != "All");
     const QString chip_label = fontMetrics().elidedText(category_name, Qt::ElideRight, 120);
