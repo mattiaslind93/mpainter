@@ -67,7 +67,12 @@ class PainterLayerDelegate final : public InlineNameDelegate {
       painter->drawText(layer_effect_blend_rect(style.rect),
                         Qt::AlignCenter,
                         compact_layer_blend(index.data(Qt::UserRole + 5).toInt()));
-      painter->drawText(layer_effect_opacity_rect(style.rect),
+      const auto opacity_box = layer_effect_opacity_rect(style.rect);
+      const auto delete_box = layer_effect_delete_rect(style.rect);
+      painter->drawText(QRect(opacity_box.left(),
+                              opacity_box.top(),
+                              qMax(0, delete_box.left() - opacity_box.left()),
+                              opacity_box.height()),
                         Qt::AlignCenter,
                         compact_layer_opacity(index.data(Qt::UserRole + 1).toDouble()));
       painter->setPen(text_color);

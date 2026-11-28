@@ -238,6 +238,7 @@ connect(image_layer, &QToolButton::clicked, this, [this] {
 layers_layout->addWidget(layer_actions);
 auto *material_count = new QLabel(layers);
 material_count->setObjectName("layerMaterialLibraryCount");
+material_count->setContentsMargins(bts::theme::SpaceLoose, 0, bts::theme::SpaceLoose, 0);
 material_count->hide();
 layers_layout->addWidget(material_count);
 auto *empty = new QFrame(layers);

@@ -121,8 +121,8 @@ int main(int argc, char **argv)
   QApplication app(argc, argv);
   app.setStyle("Fusion");
   verify_name_shortcuts();
-  assert(compact_layer_opacity(37.49) == "37" && compact_layer_opacity(37.51) == "38" &&
-         compact_layer_opacity(101) == "100");
+  assert(compact_layer_opacity(37.49) == "37 %" && compact_layer_opacity(37.51) == "38 %" &&
+         compact_layer_opacity(101) == "100 %");
   assert(compact_layer_blend(int(LayerBlend::Normal)) == "Norm" &&
          compact_layer_blend(int(LayerBlend::Overlay)) == "Ovrl" &&
          compact_layer_blend(int(LayerBlend::Multiply)) == "Mult" &&
