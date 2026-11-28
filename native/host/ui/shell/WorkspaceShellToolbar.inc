@@ -537,9 +537,10 @@ connect(open_reference_image_button_, &QPushButton::clicked, this, [this] {
 auto *projection_segment = toolbar_segment(6);
 projection_control_ = new QComboBox(toolbar);
 projection_control_->setObjectName("projectionControl");
-projection_control_->setMaximumWidth(110);
+projection_control_->setMaximumWidth(128);
 projection_control_->setAccessibleName("Camera projection");
-projection_control_->addItems({"Perspective view", "Orthographic view"});
+// Short labels so the combo stays readable in the overflow popup (P3-h).
+projection_control_->addItems({"Perspective", "Orthographic"});
 projection_control_->setEnabled(bool(callbacks_.projection_changed));
 projection_control_->setToolTip(callbacks_.projection_changed ?
                                     "F5: Perspective view  F6: Orthographic view" :
