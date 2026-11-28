@@ -44,13 +44,10 @@ class PainterLayerDelegate final : public InlineNameDelegate {
         style.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text);
     painter->setPen(text_color);
     const auto eye = layer_eye_rect(style.rect, effect ? indent : 0);
-    QStyleOption check;
-    check.rect = QRect(eye.center() - QPoint(8, 8), QSize(16, 16));
-    check.state = style.state;
-    check.state &= ~(QStyle::State_On | QStyle::State_Off);
-    check.state |= enabled ? QStyle::State_On : QStyle::State_Off;
-    (widget ? widget->style() : QApplication::style())
-        ->drawPrimitive(QStyle::PE_IndicatorCheckBox, &check, painter, widget);
+    paint_workflow_glyph(*painter,
+                         QRect(eye.center() - QPoint(8, 8), QSize(16, 16)),
+                         enabled ? PainterGlyph::Eye : PainterGlyph::Hidden,
+                         enabled ? text_color : QColor(bts::theme::Muted));
     if (effect) {
       const QRect glyph(eye.right() + 7, y - 8, 16, 16);
       paint_workflow_glyph(*painter, glyph, PainterGlyph(index.data(Qt::UserRole + 23).toInt()));
