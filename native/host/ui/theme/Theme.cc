@@ -54,6 +54,25 @@ class OptionStyle final : public QProxyStyle {
                      QPainter *painter,
                      const QWidget *widget = nullptr) const override
   {
+    if (element == PE_IndicatorArrowDown && qobject_cast<const QComboBox *>(widget)) {
+      // Rules on ::drop-down or ::down-arrow stop Qt from calling this, so leave them out.
+      const bool enabled = option->state & State_Enabled;
+      const QPointF center = QRectF(option->rect).center();
+      painter->save();
+      painter->setRenderHint(QPainter::Antialiasing);
+      painter->setPen(QPen(QColor(enabled ? ButtonText : Disabled),
+                           1.5,
+                           Qt::SolidLine,
+                           Qt::RoundCap,
+                           Qt::RoundJoin));
+      QPainterPath chevron;
+      chevron.moveTo(center.x() - 3.5, center.y() - 1.5);
+      chevron.lineTo(center.x(), center.y() + 2);
+      chevron.lineTo(center.x() + 3.5, center.y() - 1.5);
+      painter->drawPath(chevron);
+      painter->restore();
+      return;
+    }
     if (element != PE_IndicatorCheckBox && element != PE_IndicatorItemViewItemCheck &&
         element != PE_IndicatorRadioButton && element != PE_IndicatorMenuCheckMark)
     {
@@ -320,7 +339,6 @@ void apply(QApplication &app)
   }
   QLineEdit:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: @Accent@; }
   QLineEdit:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { color: @Muted@; }
-  QComboBox::drop-down { width: 14px; border: none; }
   QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width: 12px; border: none; }
   QTabWidget::pane { background: @Surface@; border: none; border-top: 1px solid @Separator@; }
   QTabBar::tab {
