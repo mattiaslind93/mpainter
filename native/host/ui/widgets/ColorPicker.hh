@@ -20,6 +20,8 @@ class ColorPicker final : public QWidget {
   ~ColorPicker() override;
   void retire_callbacks() noexcept;
   void set_color(const PickerColor &);
+  // Window title of the popup, e.g. "Base color" or "Secondary color".
+  void set_title(const QString &);
   // UI label only; conversion continues to use the existing native working space.
   void set_working_space_label(const QString &);
   // Show the colour as a small filled rectangle beside its label rather than as

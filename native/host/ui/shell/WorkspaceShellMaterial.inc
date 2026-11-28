@@ -19,6 +19,7 @@ color_row_layout->addStretch();
 color_picker_ = new ColorPicker(color_line);
 color_picker_->setObjectName("materialColorPicker");
 color_picker_->set_compact();
+color_picker_->set_title("Base color");
 color_controls_ = color_picker_->linear_fields();
 color_row_layout->addWidget(color_picker_);
 color_row_layout->addSpacing(bts::theme::RemoveButtonPx + bts::theme::Space);
@@ -49,6 +50,7 @@ secondary_layout->addStretch();
 secondary_color_picker_ = new ColorPicker(secondary_color_row_);
 secondary_color_picker_->setObjectName("secondaryColorPicker");
 secondary_color_picker_->set_compact();
+secondary_color_picker_->set_title("Secondary color");
 for (int i = 0; i < 3; ++i)
   secondary_color_picker_->linear_fields()[i]->setObjectName(QString("secondaryColor%1").arg(i));
 secondary_layout->addWidget(secondary_color_picker_);
