@@ -289,7 +289,7 @@ void apply(QApplication &app)
   /* A section heading sits one step up the surface ladder from the panel it
      divides, so the band itself says "this is a heading". ui.md §3.1, §7.1. */
   QLabel#propertySectionTitle, QToolButton#propertySectionTitle {
-    color: @Muted@; font-weight: 600; letter-spacing: 0.5px;
+    color: @SectionTitle@; font-weight: 600; letter-spacing: 0.5px;
     background: @SectionHeader@; border: none; border-radius: @Radius@;
     padding: 4px 6px; text-align: left;
   }
@@ -325,7 +325,7 @@ void apply(QApplication &app)
   QTabWidget::pane { background: @Surface@; border: none; border-top: 1px solid @Separator@; }
   QTabBar::tab {
     color: @TabText@; background: @Tab@; border: 1px solid transparent;
-    padding: 0 8px; height: 32px; font-size: 10px; font-weight: 600;
+    padding: 0 8px; height: 32px; font-size: 11px; font-weight: 600;
   }
   QTabBar::tab:selected { background: @Surface@; border-top-color: @Accent@; color: @Heading@; }
   QTabBar::tab:hover { background: @Hover@; }

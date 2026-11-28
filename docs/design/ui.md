@@ -94,7 +94,7 @@ Pixel sizes, because the application sets pixel sizes.
 |---|---|---|---|---|---|
 | Body | 11 | Regular | Sentence | `Text` | Labels, field contents, list rows, menu items. The default. |
 | Body strong | 11 | SemiBold | Sentence | `Heading` | The one value in a row that matters most; the active item in a list. |
-| Section title | 11 | SemiBold | UPPER, +0.5 px tracking | `Muted` | Every section heading in a panel: MESH MAPS, CHANNELS, SYMMETRY. |
+| Section title | 11 | SemiBold | UPPER, +0.5 px tracking | `SectionTitle` | Every section heading in a panel: MESH MAPS, CHANNELS, SYMMETRY. |
 | Caption | 10 | Regular | Sentence | `Muted` | Axis labels, units, tile counts, helper text under a control. |
 | Dialog title | 13 | SemiBold | Sentence | `Heading` | Dialog and window titles only. |
 | Splash | 34 / 14 | DemiBold / Regular | Sentence | `Heading` / `Text` | The splash screen alone. Not a scale anyone else may use. |
@@ -171,7 +171,8 @@ is not enough.
 | `Heading` | `#FFFFFF` | Dialog titles, the active item in a list, the one emphasized value in a row. Used sparingly; white is the loudest thing in this palette. |
 | `Text` | `#E6E6E6` | All ordinary text. The default. |
 | `ButtonText` | `#D9D9D9` | Text on a `Raised` control, which is lighter than a panel and so needs slightly less contrast. |
-| `Muted` | `#A6A6A6` | Section titles, captions, units, helper text. Information that is true but secondary. |
+| `Muted` | `#A6A6A6` | Captions, units, helper text. Information that is true but secondary. |
+| `SectionTitle` | `#C4C4C4` | Section titles on the `SectionHeader` band (§7.1). `Muted` there is 3.5:1, too low for 11 px text. |
 | `TabText` | `#989898` | Inactive tab labels. |
 | `Disabled` | `#838383` | A control that cannot be used right now. Never used to make something merely quiet — that is `Muted`. |
 

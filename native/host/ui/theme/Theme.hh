@@ -44,6 +44,9 @@ inline constexpr auto Header = "#424242";
 // it divides, the way a Blender panel header does. The old token was the same
 // value as the panel, so the band could not be seen at all.
 inline constexpr auto SectionHeader = "#4C4C4C";
+// Text on a SectionHeader band. Muted (#A6A6A6) on that band is 3.5:1, below the
+// 4.5:1 that 11 px text needs. Contrast is checked in the commit that adds it.
+inline constexpr auto SectionTitle = "#C4C4C4";
 inline constexpr auto Input = "#1F1F1F";
 inline constexpr auto Number = "#595959";
 inline constexpr auto ButtonText = "#D9D9D9";
@@ -125,6 +128,7 @@ inline QString qss(QString source)
   source.replace("@White@", QLatin1String(White));
   source.replace("@Panel@", QLatin1String(Panel));
   source.replace("@SectionHeader@", QLatin1String(SectionHeader));
+  source.replace("@SectionTitle@", QLatin1String(SectionTitle));
   source.replace("@Header@", QLatin1String(Header));
   source.replace("@Input@", QLatin1String(Input));
   source.replace("@Number@", QLatin1String(Number));
