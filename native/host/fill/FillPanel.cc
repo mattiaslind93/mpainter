@@ -496,12 +496,12 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
   physical_size_ = new QWidget(transforms);
   auto *physical_form = new QFormLayout(physical_size_);
   physical_form->setContentsMargins(0, 0, 0, 0);
+  custom_size_ = new QCheckBox("Custom size", physical_size_);
+  custom_size_->setObjectName("fillCustomSize");
+  physical_form->addRow(custom_size_);
   asset_size_ = new QLabel(physical_size_);
   asset_size_->setObjectName("fillEmbeddedSize");
   physical_form->addRow(asset_size_);
-  custom_size_ = new QCheckBox("Custom Size", physical_size_);
-  custom_size_->setObjectName("fillCustomSize");
-  physical_form->addRow(custom_size_);
   for (int axis = 0; axis < 3; ++axis) {
     auto *size = size_cm_[axis] = number_field(
         physical_size_,
@@ -1280,12 +1280,16 @@ void FillPanel::synchronize(const FillProjection &p)
                                         .arg(p.asset_size_cm[0])
                                         .arg(p.asset_size_cm[1])
                                         .arg(p.asset_size_cm[2]) :
-                                    "No embedded size — set custom dimensions");
+                                    p.custom_size ?
+                                    "No embedded size. Using the custom dimensions below." :
+                                    "No embedded size. Turn on Custom size to set dimensions.");
     physical_size_->setVisible(!match);
     for (int axis = 0; axis < 3; ++axis) {
       const QSignalBlocker size(size_cm_[axis]);
       size_cm_[axis]->setValue(p.custom_size ? p.custom_size_cm[axis] : p.asset_size_cm[axis]);
       size_cm_[axis]->setEnabled(p.physical && p.custom_size);
+      size_cm_[axis]->setToolTip(p.custom_size ? QString() :
+                                                 QString("Turn on Custom size to set dimensions."));
     }
   }
   const QSignalBlocker projection_block(projection_), hardness_block(hardness_),
