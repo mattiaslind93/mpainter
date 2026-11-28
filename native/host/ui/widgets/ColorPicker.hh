@@ -35,7 +35,12 @@ class ColorPicker final : public QWidget {
     return linear_;
   }
   void accept_sample(const PickerColor &);
-  std::function<void()> started, finished, pick_requested;
+  // Opens the same popup as a click on the swatch, so a second view of the colour
+  // (the tool rail colour pair) edits through this picker.
+  void open_popup();
+  // Runs after every redraw of the swatch, whatever changed the colour: the wheel,
+  // set_color, accept_sample or the popup fields.
+  std::function<void()> started, finished, pick_requested, shown;
   std::function<void(const PickerColor &)> changed;
 
  private:

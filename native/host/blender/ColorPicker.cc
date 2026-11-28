@@ -491,12 +491,7 @@ ColorPicker::ColorPicker(QWidget *parent) : QWidget(parent)
     publish();
   };
   wheel_->finished = [this] { end(); };
-  connect(swatch_, &QPushButton::clicked, this, [this] {
-    old_ = color_;
-    synchronize();
-    popup_->show();
-    popup_->raise();
-  });
+  connect(swatch_, &QPushButton::clicked, this, &ColorPicker::open_popup);
   connect(old_swatch_, &QPushButton::clicked, this, [this] { edit(old_); });
   connect(new_swatch_, &QPushButton::clicked, popup_, &QDialog::hide);
   connect(hex_, &QLineEdit::editingFinished, this, [this] {
@@ -534,6 +529,7 @@ void ColorPicker::retire_callbacks() noexcept
   started = {};
   finished = {};
   pick_requested = {};
+  shown = {};
   changed = {};
   wheel_->started = {};
   wheel_->changed = {};
@@ -542,6 +538,13 @@ void ColorPicker::retire_callbacks() noexcept
 ColorPicker::~ColorPicker()
 {
   retire_callbacks();
+}
+void ColorPicker::open_popup()
+{
+  old_ = color_;
+  synchronize();
+  popup_->show();
+  popup_->raise();
 }
 void ColorPicker::set_working_space_label(const QString &space)
 {
@@ -676,5 +679,7 @@ void ColorPicker::synchronize()
       recent_buttons_[i]->setToolTip(picker_to_srgb(recent_[i]).name());
     }
   updating_ = false;
+  if (shown)
+    shown();
 }
 }  // namespace bts

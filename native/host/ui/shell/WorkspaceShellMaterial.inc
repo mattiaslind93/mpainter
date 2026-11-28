@@ -60,11 +60,12 @@ swap_colors->setText("⇄");
 swap_colors->setToolTip("Swap base and secondary colour");
 swap_colors->setFixedSize(bts::theme::RemoveButtonPx, bts::theme::SwatchHeightPx);
 secondary_layout->addWidget(swap_colors);
-connect(swap_colors, &QToolButton::clicked, this, [this] {
+const auto swap_brush_colors = [this] {
   const auto base = color_picker_->color(), other = secondary_color_picker_->color();
   color_picker_->accept_sample(other);
   secondary_color_picker_->accept_sample(base);
-});
+};
+connect(swap_colors, &QToolButton::clicked, this, swap_brush_colors);
 color_layout->addWidget(secondary_color_row_);
 std::array<float, 4> secondary{1, 1, 1, 1};
 {
@@ -97,6 +98,21 @@ secondary_color_picker_->pick_requested = [this] {
 };
 material_layout->addWidget(color_row_);
 color_row_->hide();
+// The tool rail pair (WorkspaceShellToolRail.inc) shows the same two colours and opens the same
+// popups, so there is one colour state and one editor.
+// The rail and Properties are siblings, so the pair may be destroyed before the pickers.
+const auto show_color_pair = [this, pair = QPointer<ColorPairWidget>(tool_rail_color_pair_)] {
+  if (pair)
+    pair->set_colors(picker_to_srgb(color_picker_->color()),
+                     picker_to_srgb(secondary_color_picker_->color()));
+};
+color_picker_->shown = show_color_pair;
+secondary_color_picker_->shown = show_color_pair;
+show_color_pair();
+tool_rail_color_pair_->primary_clicked = [this] { color_picker_->open_popup(); };
+tool_rail_color_pair_->secondary_clicked = [this] { secondary_color_picker_->open_popup(); };
+tool_rail_color_pair_->swap_clicked = swap_brush_colors;
+tool_rail_color_pair_->follow(color_row_);
 metallic_row_ = new QWidget(material);
 auto *metallic_layout = new QVBoxLayout(metallic_row_);
 metallic_layout->setContentsMargins(0, 0, 0, 0);

@@ -10,6 +10,7 @@
 #include "Symmetry.hh"
 #include "AssetCatalog.hh"
 #include "OrbitCamera.hh"
+#include "ColorPairWidget.hh"
 
 #include <functional>
 
@@ -460,6 +461,7 @@ class WorkspaceShell final : public QMainWindow {
   QDoubleSpinBox *metallic_control_ = nullptr;
   std::array<QDoubleSpinBox *, 3> color_controls_{};
   ColorPicker *color_picker_, *secondary_color_picker_;
+  ColorPairWidget *tool_rail_color_pair_ = nullptr;
   QWidget *secondary_color_row_;
   std::array<QWidget *, 5> channel_rows_{};
   std::array<QAction *, 5> channel_add_actions_{};

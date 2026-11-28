@@ -152,6 +152,11 @@ for (const auto &[glyph, name] : {std::pair{Glyph::Brush, "Paint"},
   }
 }
 left_layout->addStretch();
+// The brush colours stay in view whichever panel is open. WorkspaceShellMaterial.inc connects
+// them to the Base Color and Secondary pickers in Properties.
+tool_rail_color_pair_ = new ColorPairWidget(rail_width - 2 * bts::theme::Space, left);
+tool_rail_color_pair_->setObjectName("toolRailColorPair");
+left_layout->addWidget(tool_rail_color_pair_);
 auto *workspace_button = tool(left, Glyph::Settings, "Workspace layout", true);
 workspace_button->setObjectName("workspaceMenu");
 workspace_button->setMenu(workspace_menu);
