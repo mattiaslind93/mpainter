@@ -4623,7 +4623,8 @@ if (use_workspace) {
           undo_history.erase(undo_history.begin());
         redo_history.clear();
       }
-      refresh_document_ui(false, uid);
+      // Entering or leaving Baking mode is view state, not a project edit.
+      refresh_document_ui(false, uid, label != "Switch baking mode");
     };
     hooks.install = [&](std::uint32_t uid, int role, bts::MeshMap map) {
       if (!document)
