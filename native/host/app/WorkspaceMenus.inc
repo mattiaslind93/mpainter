@@ -389,8 +389,11 @@ if (workspace) {
       return;
     begin_open_document(path, true);
   });
-  if (!recovery.entries().empty())
+  if (!recovery.entries().empty()) {
     workspace->append_console("Recovery snapshots available: File → Recover snapshot…");
+    workspace->show_notice(
+        "Recovery snapshots available.", "Recover…", [recover] { recover->trigger(); });
+  }
   menu->addSeparator();
   auto *save = menu->addAction("&Save");
   save->setShortcut(QKeySequence::Save);

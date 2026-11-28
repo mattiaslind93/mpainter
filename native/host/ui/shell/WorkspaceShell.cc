@@ -2549,6 +2549,41 @@ void WorkspaceShell::set_error_status(const QString &message)
   });
 }
 
+void WorkspaceShell::show_notice(const QString &text,
+                                 const QString &action_text,
+                                 std::function<void()> action)
+{
+  auto *area = statusBar()->findChild<QWidget *>("workspaceNotice");
+  if (!area) {
+    area = new QWidget(statusBar());
+    area->setObjectName("workspaceNotice");
+    auto *layout = new QHBoxLayout(area);
+    layout->setContentsMargins(6, 0, 0, 0);
+    auto *label = new QLabel(area);
+    label->setObjectName("workspaceNoticeText");
+    label->setStyleSheet(bts::theme::qss("color:@Text@"));
+    layout->addWidget(label);
+    auto *button = new QPushButton(area);
+    button->setObjectName("workspaceNoticeAction");
+    layout->addWidget(button);
+    auto *dismiss = tool(area, Glyph::Close, QStringLiteral("Dismiss notice"), true);
+    dismiss->setObjectName("dismissWorkspaceNotice");
+    connect(dismiss, &QToolButton::clicked, area, &QWidget::hide);
+    layout->addWidget(dismiss);
+    statusBar()->addPermanentWidget(area);
+  }
+  area->findChild<QLabel *>("workspaceNoticeText")->setText(text);
+  auto *button = area->findChild<QPushButton *>("workspaceNoticeAction");
+  button->setText(action_text);
+  button->setVisible(!action_text.isEmpty());
+  button->disconnect();
+  connect(button, &QPushButton::clicked, area, [action = std::move(action)] {
+    if (action)
+      action();
+  });
+  area->show();
+}
+
 void WorkspaceShell::append_console(const QString &message)
 {
   console_text_->appendPlainText(message);

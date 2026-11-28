@@ -318,6 +318,9 @@ class WorkspaceShell final : public QMainWindow {
   }
   void set_status(const QString &message);
   void set_error_status(const QString &message);
+  void show_notice(const QString &text,
+                   const QString &action_text,
+                   std::function<void()> action);
   void append_console(const QString &message);
 
   void set_shelf_visible(bool visible);
