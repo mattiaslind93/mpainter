@@ -476,6 +476,7 @@ class WorkspaceShell final : public QMainWindow {
   bool quick_mask_edit_ = false;
   QAction *quick_mask_enable_ = nullptr, *quick_mask_edit_action_ = nullptr,
           *quick_mask_invert_ = nullptr, *quick_mask_clear_ = nullptr;
+  QAction *viewport_bake_mesh_maps_ = nullptr;
   QLabel *material_label_ = nullptr;
   QToolButton *fill_button_ = nullptr;
   QToolButton *paint_button_ = nullptr;

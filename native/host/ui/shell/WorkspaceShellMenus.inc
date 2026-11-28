@@ -69,6 +69,14 @@ connect(quick_mask_clear_, &QAction::triggered, this, [this] {
     callbacks_.quick_mask_action(3);
 });
 set_quick_mask_state(false, false);
+viewport_menu->addSeparator();
+viewport_bake_mesh_maps_ = viewport_menu->addAction("Bake mesh maps…");
+viewport_bake_mesh_maps_->setObjectName("viewportBakeMeshMaps");
+viewport_bake_mesh_maps_->setEnabled(false);
+connect(viewport_bake_mesh_maps_, &QAction::triggered, this, [this] {
+  if (callbacks_.bake_mesh_maps)
+    callbacks_.bake_mesh_maps();
+});
 
 auto *window_menu = menuBar()->addMenu("&Window");
 auto *views_menu = window_menu->addMenu("Views");

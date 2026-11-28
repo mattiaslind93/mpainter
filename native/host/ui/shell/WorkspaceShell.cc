@@ -1538,8 +1538,9 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
   }
   findChild<QWidget *>("materialProperties")
       ->setEnabled(!set || !layer_is_cached(*set, set->selected_layer));
-  findChild<QToolButton *>("toolbarBakeMeshMaps")
-      ->setEnabled(set && !set->disabled && bool(callbacks_.bake_mesh_maps));
+  const bool can_bake_mesh_maps = set && !set->disabled && bool(callbacks_.bake_mesh_maps);
+  findChild<QToolButton *>("toolbarBakeMeshMaps")->setEnabled(can_bake_mesh_maps);
+  viewport_bake_mesh_maps_->setEnabled(can_bake_mesh_maps);
   findChild<QWidget *>("emptyLayersView")->setVisible(!set);
   layers_->setVisible(set);
   const QString unavailable =
