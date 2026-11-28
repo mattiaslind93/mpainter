@@ -338,7 +338,10 @@ void apply(QApplication &app)
     border-radius: @Radius@; min-height: 20px; padding: 0 4px;
   }
   QLineEdit:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: @Accent@; }
-  QLineEdit:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { color: @Muted@; }
+  QLineEdit:disabled, QComboBox:disabled { color: @Muted@; }
+  QAbstractSpinBox:disabled, QAbstractSpinBox:disabled QLineEdit {
+    color: @Disabled@; background: transparent;
+  }
   QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width: 12px; border: none; }
   QTabWidget::pane { background: @Surface@; border: none; border-top: 1px solid @Separator@; }
   QTabBar::tab {
