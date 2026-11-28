@@ -424,6 +424,9 @@ void apply(QApplication &app)
   QComboBox { background: @MenuButton@; }
   QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: @ToolbarItem@; }
   QWidget#toolRail QToolButton:checked, QWidget#utilityRail QToolButton:checked { background: @Selection@; }
+  QWidget#utilityRail QToolButton[panelOpen="true"] { background: @Selection@; }
+  QWidget#utilityRail QToolButton[toggleButton="true"], QWidget#utilityRail QToolButton[toggleButton="true"]:checked { background: transparent; border-color: transparent; }
+  QFrame#utilityRailDivider { background: @Separator@; border: none; }
   QScrollBar::handle:hover { background: @ScrollHover@; }
 )")));
 }

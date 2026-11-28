@@ -38,6 +38,7 @@
 #include "PropertySection.hh"
 #include "Glyph.hh"
 #include "ToolbarOverflow.hh"
+#include "ToggleToolButton.hh"
 #include <QProgressBar>
 #include <QTreeWidget>
 #include <QColorDialog>
@@ -269,6 +270,38 @@ QToolButton *tool(QWidget *parent, Glyph glyph, const QString &name, bool enable
   // a caller that knows the reason sets it.
   button->setToolTip(name);
   button->setEnabled(enabled);
+  return button;
+}
+
+// An on/off button for the right rail. The checked icon is the normal one tinted with the accent;
+// the theme gives it no fill and ToggleToolButton adds the dot. The tip carries the state.
+ToggleToolButton *toggle_tool(QWidget *parent, Glyph glyph, const QString &name, QAction *action)
+{
+  auto *button = new ToggleToolButton(parent);
+  button->setIconSize(QSize(18, 18));
+  button->setFixedSize(28, 28);
+  button->setAutoRaise(true);
+  button->setAccessibleName(name);
+  button->setProperty("toggleButton", true);
+  button->setDefaultAction(action);
+  QIcon icon_on = icon(glyph);
+  const QPixmap plain = icon_on.pixmap(QSize(18, 18), 2.0, QIcon::Normal, QIcon::Off);
+  QPixmap tinted = plain;
+  QPainter p(&tinted);
+  p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+  p.fillRect(tinted.rect(), QColor(bts::theme::Accent));
+  p.end();
+  icon_on.addPixmap(tinted, QIcon::Normal, QIcon::On);
+  button->setIcon(icon_on);
+  // The button follows the action's tip, so set it there.
+  const auto update_tip = [action, name](bool on) {
+    action->setToolTip(name + (on ? QStringLiteral(": on") : QStringLiteral(": off")) +
+                       QStringLiteral(". Show or hide ") + name);
+  };
+  update_tip(action->isChecked());
+  QObject::connect(action, &QAction::toggled, button, update_tip);
+  // A change to the action makes the button take the action's icon again; put the tinted one back.
+  QObject::connect(action, &QAction::changed, button, [button, icon_on] { button->setIcon(icon_on); });
   return button;
 }
 

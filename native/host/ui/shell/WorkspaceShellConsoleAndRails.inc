@@ -77,13 +77,31 @@ connect(shader_dialog, &QDialog::finished, this, [=, this] {
   displacement_panel_->show();
 });
 right_layout->addWidget(tool(right, Glyph::History, "History"));
-auto *console_button = tool(right, Glyph::Console, "Console", true);
-console_button->setDefaultAction(console_action_);
-console_button->setToolTip("Show or hide Console");
+// Panel buttons are filled while their panel is open. The two switches below sit in their own
+// group under a divider and show on/off with an accent icon and a dot instead of a fill.
+for (auto *panel_button : {display_button, shader_settings}) {
+  auto *panel = panel_button == display_button ? static_cast<QDialog *>(environment_panel_) :
+                                                 shader_dialog;
+  connect(panel_button, &QToolButton::clicked, panel_button, [panel_button] {
+    panel_button->setProperty("panelOpen", true);
+    panel_button->style()->unpolish(panel_button);
+    panel_button->style()->polish(panel_button);
+  });
+  connect(panel, &QDialog::finished, panel_button, [panel_button] {
+    panel_button->setProperty("panelOpen", false);
+    panel_button->style()->unpolish(panel_button);
+    panel_button->style()->polish(panel_button);
+  });
+}
+auto *rail_divider = new QFrame(right);
+rail_divider->setObjectName("utilityRailDivider");
+rail_divider->setFixedHeight(1);
+right_layout->addSpacing(bts::theme::Space);
+right_layout->addWidget(rail_divider);
+right_layout->addSpacing(bts::theme::Space);
+auto *console_button = toggle_tool(right, Glyph::Console, "Console", console_action_);
 right_layout->addWidget(console_button);
-auto *shelf_button = tool(right, Glyph::Shelf, "Assets", true);
-shelf_button->setDefaultAction(shelf_action_);
-shelf_button->setToolTip("Show or hide Assets");
+auto *shelf_button = toggle_tool(right, Glyph::Shelf, "Assets", shelf_action_);
 right_layout->addWidget(shelf_button);
 right_layout->addStretch();
 auto *reset_button = tool(right, Glyph::Reset, "Reset reference layout", true);
