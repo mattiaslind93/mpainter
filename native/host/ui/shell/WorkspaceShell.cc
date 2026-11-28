@@ -449,9 +449,7 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
     else if (text == "Materials" || text == "Material presets") {
       painter->drawEllipse(ir.adjusted(0.5, 0.5, -0.5, -0.5));
       if (text == "Material presets") {
-        painter->setBrush(ic);
-        painter->drawEllipse(QPointF(ix + 8.2, iy + 2.0), 1.6, 1.6);
-        painter->setBrush(Qt::NoBrush);
+        painter->drawEllipse(ir.center(), 1.5, 1.5);
       }
       else {
         painter->drawArc(ir.adjusted(2.2, 2.2, -2.2, -2.2), 40 * 16, 110 * 16);
@@ -459,22 +457,16 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
     }
     else if (text == "Mask generators") {
       painter->drawRect(ir.adjusted(0.5, 1.0, -0.5, -1.0));
-      painter->setBrush(ic);
       painter->drawEllipse(ir.center(), 2.2, 2.2);
-      painter->setBrush(Qt::NoBrush);
     }
     else if (text == "Alphas" || text == "Shape") {
-      painter->setBrush(ic);
-      painter->drawEllipse(ir.adjusted(1.5, 1.5, -1.5, -1.5));
-      painter->setBrush(Qt::NoBrush);
+      painter->drawEllipse(ir.adjusted(0.5, 0.5, -0.5, -0.5));
     }
     else if (text == "Grunges" || text == "Particles") {
-      painter->setBrush(ic);
-      painter->drawEllipse(QPointF(ix + 2.5, iy + 3.0), 1.1, 1.1);
-      painter->drawEllipse(QPointF(ix + 7.2, iy + 2.5), 0.9, 0.9);
-      painter->drawEllipse(QPointF(ix + 5.0, iy + 6.5), 1.3, 1.3);
-      painter->drawEllipse(QPointF(ix + 8.0, iy + 7.5), 1.0, 1.0);
-      painter->setBrush(Qt::NoBrush);
+      painter->drawEllipse(QPointF(ix + 2.5, iy + 2.5), 1.5, 1.5);
+      painter->drawEllipse(QPointF(ix + 7.5, iy + 2.5), 1.5, 1.5);
+      painter->drawEllipse(QPointF(ix + 2.5, iy + 7.5), 1.5, 1.5);
+      painter->drawEllipse(QPointF(ix + 7.5, iy + 7.5), 1.5, 1.5);
     }
     else if (text == "Procedurals") {
       QPainterPath wave;
