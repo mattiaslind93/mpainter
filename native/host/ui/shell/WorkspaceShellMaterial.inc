@@ -11,7 +11,7 @@ auto *color_layout = column(color_row_);
 // caption line of its own. docs/design/ui.md §7.5.
 auto *color_line = color_line_ = new QWidget(color_row_);
 auto *color_row_layout = row(color_line);
-auto *color_caption = new QLabel("Base Color", color_line);
+auto *color_caption = new QLabel("Material base color", color_line);
 color_caption->setProperty("fillCaption", true);
 color_caption->setToolTip("Scene-linear ACEScg");
 color_row_layout->addWidget(color_caption);

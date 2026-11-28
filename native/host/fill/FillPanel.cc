@@ -759,7 +759,7 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
     enabled->setProperty("fillChannelToggle", true);
     enabled->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     enabled->setStyleSheet(bts::theme::qss(
-        "QCheckBox{spacing:5px;padding:3px 6px;background:@Raised@;border:1px solid @Border@;color:@Text@;} QCheckBox::indicator{width:16px;height:16px;} QCheckBox:checked{background:@Selection@;border:1px solid @Accent@;color:@Heading@;}"));
+        "QCheckBox::indicator{width:16px;height:16px;}"));
     enabled->hide();
     auto *label = new QLabel(channel ? QString("Channel %1").arg(channel) : QString("Base Color"),
                              line);
