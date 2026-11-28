@@ -268,7 +268,10 @@ void apply(QApplication &app)
   QPushButton { background: @Raised@; color: @ButtonText@; border: 1px solid @Border@;
     border-radius: @Radius@; padding: 4px 8px; min-height: 20px; }
   QPushButton:hover { background: @Hover@; }
-  QPushButton:pressed, QPushButton:checked { background: @Selection@; color: @Heading@; }
+  QPushButton:pressed { background: @Selection@; color: @Heading@; }
+  /* A toggle that is on is not the selected thing: neutral gray with a 1 px
+     accent edge and Heading text (Accent text on Raised is 1.9:1). ui.md §3.4. */
+  QPushButton:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
   QPushButton:default, QPushButton:focus { border-color: @Accent@; }
   QPushButton:disabled { background: @Surface@; color: @Disabled@; }
   QAbstractItemView { background: @Canvas@; alternate-background-color: @ListAlternate@;
@@ -308,15 +311,21 @@ void apply(QApplication &app)
   /* A section heading sits one step up the surface ladder from the panel it
      divides, so the band itself says "this is a heading". ui.md §3.1, §7.1. */
   QLabel#propertySectionTitle, QToolButton#propertySectionTitle,
-  QToolButton[sectionTitle="true"], QToolButton[sectionTitle="true"]:checked {
+  QToolButton[sectionTitle="true"], QToolButton[sectionTitle="true"]:checked,
+  QToolButton#fillTransformDisclosure, QToolButton#fill3dDisclosure,
+  QToolButton#fillWarpDisclosure {
     color: @SectionTitle@; font-weight: 600; letter-spacing: 0.5px;
     background: @SectionHeader@; border: none; border-radius: @Radius@;
     padding: 4px 6px; text-align: left;
   }
-  QToolButton#propertySectionTitle:hover, QToolButton[sectionTitle="true"]:hover {
+  QToolButton#propertySectionTitle:hover, QToolButton[sectionTitle="true"]:hover,
+  QToolButton#fillTransformDisclosure:hover, QToolButton#fill3dDisclosure:hover,
+  QToolButton#fillWarpDisclosure:hover {
     background: @Raised@; color: @Text@;
   }
-  QToolButton#propertySectionTitle:pressed, QToolButton[sectionTitle="true"]:pressed {
+  QToolButton#propertySectionTitle:pressed, QToolButton[sectionTitle="true"]:pressed,
+  QToolButton#fillTransformDisclosure:pressed, QToolButton#fill3dDisclosure:pressed,
+  QToolButton#fillWarpDisclosure:pressed {
     background: @Hover@;
   }
   QLabel { color: @Text@; background: transparent; }
@@ -325,7 +334,7 @@ void apply(QApplication &app)
   QSplitter::handle:hover { background: @Accent@; }
   QToolButton { background: @Tool@; border: 1px solid transparent; border-radius: @Radius@; color: @Text@; }
   QToolButton:hover { background: @Hover@; border-color: @Hover@; }
-  QToolButton:checked { background: @Selection@; color: @Heading@; border-color: @Accent@; }
+  QToolButton:checked { background: @Raised@; color: @Heading@; border-color: @Accent@; }
   QWidget#assetShelf, QWidget#textureSetPanel { background: @Canvas@; }
   QListWidget#shelfCategories { background: @Canvas@; padding: 2px 0; }
   QListWidget#shelfCategories::item { background: transparent; border: none; padding: 0; }
@@ -334,7 +343,7 @@ void apply(QApplication &app)
   QToolButton:disabled { color: @Muted@; background: transparent; border-color: transparent; }
   QToolButton:checked:disabled, QPushButton:checked:disabled,
   QCheckBox[fillChannelToggle="true"]:checked:disabled {
-    background: @ListSelection@; border-color: @Accent@; color: @Disabled@;
+    background: @Surface@; border-color: @Hover@; color: @Disabled@;
   }
   QToolButton::menu-indicator { image: none; }
   QToolButton#shelfCategoryChip { background: @Canvas@; border: 1px solid @Hover@; padding: 2px 4px; }
@@ -398,9 +407,9 @@ void apply(QApplication &app)
     spacing: 6px; padding: 4px 6px; color: @Text@; background: @Hover@; border: 1px solid @Hover@;
     border-radius: @Radius@;
   }
-  QCheckBox[fillChannelToggle="true"]:checked { background: @Selection@; border-color: @Accent@; color: @Heading@; }
+  QCheckBox[fillChannelToggle="true"]:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
   QToolButton[artistChannelToggle="true"] { background: @Hover@; border: 1px solid @Hover@; color: @Text@; }
-  QToolButton[artistChannelToggle="true"]:checked { background: @Selection@; border-color: @Accent@; color: @Heading@; }
+  QToolButton[artistChannelToggle="true"]:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
   QToolButton#fillMaterialMode, QToolButton[fillChannelHeader="true"] {
     background: @Hover@; border: 1px solid @Hover@; padding: 4px 8px; text-align: left;
   }

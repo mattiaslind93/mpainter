@@ -184,7 +184,7 @@ If a user might try to click it, it is not `Disabled`.
 
 | Token | Hex | Where |
 |---|---|---|
-| `Accent` | `#22947D` | The one thing on screen that is active or being acted on: a checked toggle, a focused field's border, a progress fill, the drop target highlight. |
+| `Accent` | `#22947D` | The one thing on screen that is active or being acted on: the selected tool, a focused field's border, a progress fill, the drop target highlight. |
 | `Selection` | `#22947D` | Selected text and selected items. Alias of `Accent`. |
 | `ListActive` | `#186858` | The active row in a list — the one with focus. |
 | `ListSelection` | `#33524B` | Selected but not active rows. |
@@ -192,6 +192,12 @@ If a user might try to click it, it is not `Disabled`.
 
 Accent is a budget, not a decoration. If more than one region of the screen is
 carrying accent at the same time, one of them is wrong.
+
+A turquoise fill means selected or active: the selected tool in the tool rail,
+the selected row or object, and at most one primary button per dialog. A toggle
+that is on (channel chips, UV frame, mode chips) is not selected: it takes a
+neutral `Raised` fill, a 1 px `Accent` edge and `Heading` text. `Accent` text on
+`Raised` is 1.9:1, so the accent goes on the edge, not on the text.
 
 ### 3.5 Meaning
 
