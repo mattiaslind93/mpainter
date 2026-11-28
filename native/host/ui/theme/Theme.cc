@@ -278,6 +278,7 @@ void apply(QApplication &app)
     background: @Surface@; color: @Heading@;
   }
   QWidget#contextToolbar, QWidget#shelfFilter { background: @Header@; }
+  QFrame#contextToolbarOverflow { background: @Header@; border: 1px solid @Separator@; }
   QWidget#dockHeader { background: @Surface@; border-bottom: 1px solid @Separator@; }
   QLabel#dockTitle { color: @Heading@; font-size: 11px; font-weight: 600; }
   QLabel#sectionTitle { color: @Heading@; font-weight: 600; }

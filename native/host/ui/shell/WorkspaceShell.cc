@@ -36,6 +36,7 @@
 #include "BugReportDialog.hh"
 #include "ImageDropFilter.hh"
 #include "PropertySection.hh"
+#include "ToolbarOverflow.hh"
 #include <QProgressBar>
 #include <QTreeWidget>
 #include <QColorDialog>

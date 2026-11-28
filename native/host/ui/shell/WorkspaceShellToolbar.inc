@@ -10,10 +10,22 @@ auto *toolbar = new QWidget(center);
 toolbar->setObjectName("contextToolbar");
 toolbar->setFixedHeight(36);
 auto *toolbar_layout = row(toolbar);
+// The toolbar takes the column's width and never widens it; what does not fit moves, in
+// priority order, behind the "more" button at the end of the row (ToolbarOverflow.hh).
+toolbar->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+auto *toolbar_more = tool(toolbar, Glyph::More, "More tools", true);
+toolbar_more->setObjectName("contextToolbarMore");
+auto *toolbar_overflow = new bts::ToolbarOverflow(toolbar, toolbar_layout, toolbar_more);
+const auto toolbar_segment = [&](int priority) {
+  auto *segment = new QWidget(toolbar);
+  auto *layout = row(segment, 0);
+  toolbar_overflow->add(segment, priority);
+  return layout;
+};
 fill_toolbar_ = new QWidget(toolbar);
 auto *fill_toolbar_layout = row(fill_toolbar_, 0);
 fill_toolbar_->hide();
-toolbar_layout->addWidget(fill_toolbar_);
+toolbar_overflow->add(fill_toolbar_, 1);
 fill_manipulator_ = new QToolButton(fill_toolbar_);
 fill_manipulator_->setObjectName("fillToolbarManipulator");
 fill_manipulator_->setText("UV frame");
@@ -137,11 +149,11 @@ const auto make_polygon_controls = [&](int which, QWidget *parent) {
   return panel;
 };
 polygon_toolbar_ = make_polygon_controls(0, toolbar);
-toolbar_layout->addWidget(polygon_toolbar_);
+toolbar_overflow->add(polygon_toolbar_, 1);
 brush_toolbar_ = new QWidget(toolbar);
 brush_toolbar_->hide();
 auto *brush_toolbar_layout = row(brush_toolbar_, 0);
-toolbar_layout->addWidget(brush_toolbar_);
+toolbar_overflow->add(brush_toolbar_, 1);
 // Minimum width of a label + number field group, derived from the fonts so "100.0 %" fits.
 // The field adds its frame and padding; a pen-pressure button adds its own width and one gap.
 auto fit_group = [](QWidget *group, const QString &label, const QWidget *button) {
@@ -336,7 +348,7 @@ lazy_action_->setObjectName("toggleLazyMouse");
 lazy_action_->setShortcut(QKeySequence(Qt::Key_D));
 addAction(lazy_action_);
 connect(lazy_action_, &QAction::triggered, lazy_toggle_, &QToolButton::click);
-toolbar_layout->addStretch();
+toolbar_overflow->add_stretch();
 // A quiet line at the end of the toolbar. It carries no space of its own until
 // a newer release has been confirmed, so nothing is shown when nothing is new.
 update_notice_ = new QWidget(toolbar);
@@ -351,24 +363,26 @@ update_get->setText("Get");
 update_get->setAutoRaise(true);
 update_get->setToolTip("Open the download page for this release");
 update_layout->addWidget(update_get);
-toolbar_layout->addWidget(update_notice_);
+toolbar_overflow->add(update_notice_, 5);
 update_notice_->hide();
 connect(update_get, &QToolButton::clicked, this, [this] {
   if (update_page_.isValid())
     QDesktopServices::openUrl(update_page_);
 });
+auto *history_segment = toolbar_segment(2);
 auto *undo_toolbar = tool(toolbar, Glyph::Undo, "Undo");
 undo_toolbar->setObjectName("undoToolbar");
-toolbar_layout->addWidget(undo_toolbar);
+history_segment->addWidget(undo_toolbar);
 auto *redo_toolbar = tool(toolbar, Glyph::Redo, "Redo");
 redo_toolbar->setObjectName("redoToolbar");
-toolbar_layout->addWidget(redo_toolbar);
+history_segment->addWidget(redo_toolbar);
+auto *symmetry_segment = toolbar_segment(3);
 auto *hide_excluded = tool(toolbar, Glyph::HideExcluded, "Hide excluded geometry", true);
 hide_excluded->setObjectName("hideExcludedGeometry");
 hide_excluded->setCheckable(true);
 hide_excluded->setAccessibleName("Paint strokes ignore masked UV Tiles");
 hide_excluded->setToolTip("Hide/Ignore excluded geometry (Alt+H)");
-toolbar_layout->addWidget(hide_excluded);
+symmetry_segment->addWidget(hide_excluded);
 connect(hide_excluded, &QToolButton::toggled, this, [this](bool enabled) {
   if (callbacks_.hide_excluded_changed)
     callbacks_.hide_excluded_changed(enabled);
@@ -382,12 +396,12 @@ symmetry_toggle_ = tool(toolbar, Glyph::Symmetry, "Symmetry", true);
 symmetry_toggle_->setCheckable(true);
 symmetry_toggle_->setObjectName("symmetryToggle");
 symmetry_toggle_->setToolTip("3D mirror / radial symmetry (L)");
-toolbar_layout->addWidget(symmetry_toggle_);
+symmetry_segment->addWidget(symmetry_toggle_);
 auto *symmetry_menu_button = tool(toolbar, Glyph::More, "Symmetry settings", true);
 symmetry_menu_button->setObjectName("symmetryMenuButton");
 symmetry_menu_button->setToolTip("Symmetry settings");
 symmetry_menu_button->setPopupMode(QToolButton::InstantPopup);
-toolbar_layout->addWidget(symmetry_menu_button);
+symmetry_segment->addWidget(symmetry_menu_button);
 auto *symmetry_menu = new QMenu(symmetry_menu_button);
 symmetry_menu_button->setMenu(symmetry_menu);
 auto *symmetry_action = new QWidgetAction(symmetry_menu);
@@ -437,7 +451,7 @@ symmetry_manipulator_ = tool(toolbar, Glyph::SymmetryManipulator, "Symmetry mani
 symmetry_manipulator_->setCheckable(true);
 symmetry_manipulator_->setObjectName("symmetryManipulator");
 symmetry_manipulator_->setToolTip("Show/Hide symmetry manipulator");
-toolbar_layout->addWidget(symmetry_manipulator_);
+symmetry_segment->addWidget(symmetry_manipulator_);
 const auto change_symmetry = [this] {
   auto s = symmetry_;
   s.enabled = symmetry_toggle_->isChecked();
@@ -467,11 +481,13 @@ symmetry_shortcut->setShortcut(QKeySequence(Qt::Key_L));
 addAction(symmetry_shortcut);
 connect(symmetry_shortcut, &QAction::triggered, symmetry_toggle_, &QToolButton::click);
 set_symmetry(SymmetrySettings{});
+// The view controls are three segments of the same priority, so they leave one at a time.
+auto *navigation_segment = toolbar_segment(4);
 trackball_toggle_ = new QCheckBox("Trackball", toolbar);
 trackball_toggle_->setObjectName("trackballNavigation");
 trackball_toggle_->setToolTip(
     "Free orbit with roll (Alt + left drag). Shift retains turntable snap.");
-toolbar_layout->addWidget(trackball_toggle_);
+navigation_segment->addWidget(trackball_toggle_);
 connect(trackball_toggle_, &QCheckBox::toggled, this, [this](bool enabled) {
   if (callbacks_.trackball_changed)
     callbacks_.trackball_changed(enabled);
@@ -486,13 +502,14 @@ view_layout_control_->setEnabled(bool(callbacks_.view_layout_changed));
 view_layout_control_->setToolTip(callbacks_.view_layout_changed ?
                                      "F1: split  F2: 3D  F3: 2D  F4: swap split views" :
                                      "Viewport layouts are unavailable.");
-toolbar_layout->addWidget(view_layout_control_);
+navigation_segment->addWidget(view_layout_control_);
+auto *reference_segment = toolbar_segment(4);
 reference_image_toggle_ = new QCheckBox("Reference Image", toolbar);
 reference_image_toggle_->setObjectName("referenceImageToggle");
 reference_image_toggle_->setAccessibleName("Reference Image");
 reference_image_toggle_->setToolTip(
     "Show a 2D reference image in the 2D view instead of the UV layout and pick colors from it");
-toolbar_layout->addWidget(reference_image_toggle_);
+reference_segment->addWidget(reference_image_toggle_);
 connect(reference_image_toggle_, &QCheckBox::toggled, this, [this](bool enabled) {
   if (callbacks_.reference_image_toggled)
     callbacks_.reference_image_toggled(enabled);
@@ -501,11 +518,12 @@ open_reference_image_button_ = new QPushButton("Open Image...", toolbar);
 open_reference_image_button_->setObjectName("openReferenceImageButton");
 open_reference_image_button_->setAccessibleName("Open Reference Image");
 open_reference_image_button_->setToolTip("Open a reference image for the 2D view");
-toolbar_layout->addWidget(open_reference_image_button_);
+reference_segment->addWidget(open_reference_image_button_);
 connect(open_reference_image_button_, &QPushButton::clicked, this, [this] {
   if (callbacks_.open_reference_image_requested)
     callbacks_.open_reference_image_requested();
 });
+auto *projection_segment = toolbar_segment(4);
 projection_control_ = new QComboBox(toolbar);
 projection_control_->setObjectName("projectionControl");
 projection_control_->setMaximumWidth(110);
@@ -515,20 +533,20 @@ projection_control_->setEnabled(bool(callbacks_.projection_changed));
 projection_control_->setToolTip(callbacks_.projection_changed ?
                                     "F5: Perspective view  F6: Orthographic view" :
                                     "Camera projection is unavailable.");
-toolbar_layout->addWidget(projection_control_);
+projection_segment->addWidget(projection_control_);
 display_control_ = new QComboBox(toolbar);
 display_control_->setObjectName("displayTransform");
 display_control_->setAccessibleName("Display transform");
 display_control_->setToolTip(
     "Display transform; authored texture values stay in the working space");
 display_control_->setMaximumWidth(88);
-toolbar_layout->addWidget(display_control_);
+projection_segment->addWidget(display_control_);
 auto *toolbar_bake = new QToolButton(toolbar);
 toolbar_bake->setObjectName("toolbarBakeMeshMaps");
 toolbar_bake->setText("Bake Mesh Maps");
 toolbar_bake->setToolTip("Bake mesh maps for this project");
 toolbar_bake->setEnabled(false);
-toolbar_layout->addWidget(toolbar_bake);
+toolbar_segment(5)->addWidget(toolbar_bake);
 connect(toolbar_bake, &QToolButton::clicked, this, [this] {
   if (callbacks_.bake_mesh_maps)
     callbacks_.bake_mesh_maps();
@@ -537,17 +555,7 @@ connect(display_control_, &QComboBox::currentTextChanged, this, [this](const QSt
   if (callbacks_.display_transform_changed)
     callbacks_.display_transform_changed(name);
 });
-// Preserve control widths when the viewport is narrower than the context tools.
-toolbar_layout->setSizeConstraint(QLayout::SetMinAndMaxSize);
-auto *toolbar_scroll = new QScrollArea(center);
-toolbar_scroll->setObjectName("contextToolbarScroll");
-toolbar_scroll->setWidgetResizable(true);
-toolbar_scroll->setFrameShape(QFrame::NoFrame);
-toolbar_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-toolbar_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-toolbar_scroll->setFixedHeight(56);
-toolbar_scroll->setWidget(toolbar);
-center_layout->addWidget(toolbar_scroll);
+center_layout->addWidget(toolbar);
 viewport_shelf_splitter_ = splitter(Qt::Horizontal, center, "viewportShelfSplitter");
 center_layout->addWidget(viewport_shelf_splitter_, 1);
 viewport_shelf_splitter_->addWidget(viewport);
