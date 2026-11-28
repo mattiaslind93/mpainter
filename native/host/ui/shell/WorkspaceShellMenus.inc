@@ -20,7 +20,7 @@ setCentralWidget(root);
 auto *root_layout = row(root, 0);
 root_layout->setSpacing(0);
 
-shelf_action_ = new QAction("Shelf", this);
+shelf_action_ = new QAction("Assets", this);
 shelf_action_->setIcon(icon(Glyph::Shelf));
 shelf_action_->setObjectName("toggleShelf");
 shelf_action_->setCheckable(true);

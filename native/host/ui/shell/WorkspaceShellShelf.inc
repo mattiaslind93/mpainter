@@ -10,7 +10,7 @@ shelf_->setMinimumWidth(280);
 shelf_->setMaximumWidth(420);
 auto *shelf_layout = column(shelf_);
 QToolButton *close_shelf;
-shelf_layout->addWidget(header(shelf_, "ASSETS", &close_shelf));
+shelf_layout->addWidget(header(shelf_, "Assets", &close_shelf));
 auto *library_header = new QLabel("All assets", shelf_);
 library_header->setObjectName("assetLibraryHeader");
 library_header->setContentsMargins(8, 4, 8, 4);
@@ -32,7 +32,7 @@ connect(import_resources, &QToolButton::clicked, this, [this] {
   if (callbacks_.resource_import_requested)
     callbacks_.resource_import_requested();
 });
-auto *shelf_preferences = tool(filter, Glyph::Settings, "Preferences — Shelf and Viewport", true);
+auto *shelf_preferences = tool(filter, Glyph::Settings, "Preferences — Assets and Viewport", true);
 shelf_preferences->setObjectName("shelfPreferences");
 shelf_preferences->setFixedSize(24, 24);
 filter_layout->addWidget(shelf_preferences);

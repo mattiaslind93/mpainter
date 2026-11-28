@@ -772,14 +772,14 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
       resource_ = choice;
       color_resource_label_ = label;
       choice->setObjectName("fillBaseColorResource");
-      choice->addItems({"Uniform color", "Atom", "Load image…", "From Shelf…", "Texture"});
+      choice->addItems({"Uniform color", "Atom", "Load image…", "From Assets…", "Texture"});
     }
     else {
       channel_resources_[channel - 1] = choice;
       resource_rows_[channel - 1] = line;
       resource_labels_[channel - 1] = label;
       choice->setObjectName(QString("fillChannelResource%1").arg(channel));
-      choice->addItems({"Uniform value", "Load image…", "From Shelf…", "Texture"});
+      choice->addItems({"Uniform value", "Load image…", "From Assets…", "Texture"});
     }
     auto *header_button = channel_headers_[channel] = new QToolButton(line);
     header_button->setObjectName(channel ? QString("fillChannelHeader%1").arg(channel) :

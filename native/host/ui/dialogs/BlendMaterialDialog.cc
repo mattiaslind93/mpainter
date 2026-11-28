@@ -44,7 +44,7 @@ void choose_blend_material(
       dialog);
   if (native)
     info->setText(
-        "Import the top shader group and its artist parameters. Images decode in the background; GPU channels prepare before the material appears in Shelf. UV mapping is supported. Unsupported channels are reported explicitly; source libraries are never modified.");
+        "Import the top shader group and its artist parameters. Images decode in the background; GPU channels prepare before the material appears in Assets. UV mapping is supported. Unsupported channels are reported explicitly; source libraries are never modified.");
   info->setWordWrap(true);
   layout->addWidget(info);
   auto *list = new QListWidget(dialog);
@@ -58,7 +58,7 @@ void choose_blend_material(
   layout->addWidget(status);
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
   auto *accept = buttons->button(QDialogButtonBox::Ok);
-  accept->setText("Import to Shelf");
+  accept->setText("Import to Assets");
   accept->setObjectName("importBlendMaterial");
   accept->setEnabled(false);
   layout->addWidget(buttons);

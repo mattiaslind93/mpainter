@@ -31,7 +31,7 @@ if (workspace) {
                                 (asset.fill_preset && asset.fill_preset->native_material &&
                                          !asset.fill_preset->native_material->warnings.isEmpty() ?
                                      " with warnings — see Console" :
-                                     " — select it in Shelf to add a fill layer"));
+                                     " — select it in Assets to add a fill layer"));
         },
         [&](const QString &error) {
           workspace->set_status("Native material import failed: " + error);
@@ -54,7 +54,7 @@ if (workspace) {
         workspace->append_console("Imported Principled channel preset: " + name +
                                   " (Color → ACEScg; scalar images → Non-Color/raw)");
         workspace->statusBar()->showMessage(
-            "Imported " + name + " — select it in Shelf to add a fill layer", 8000);
+            "Imported " + name + " — select it in Assets to add a fill layer", 8000);
       };
   QObject::connect(
       native_material_action, &QAction::triggered, workspace, [&, install_native_blend_material] {

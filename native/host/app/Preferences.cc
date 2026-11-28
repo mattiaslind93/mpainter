@@ -81,13 +81,13 @@ void show_preferences(QWidget *parent,
   layout->addWidget(tabs);
   auto *shelf_page = new QWidget(tabs);
   auto *shelf_layout = new QFormLayout(shelf_page);
-  tabs->addTab(shelf_page, "Shelf");
-  shelf_layout->addRow(new QLabel("Shelf Locations", shelf_page));
+  tabs->addTab(shelf_page, "Assets");
+  shelf_layout->addRow(new QLabel("Asset locations", shelf_page));
   if (project_open)
     shelf_layout->addRow(
-        new QLabel("Shelf locations cannot be changed while a project is open.", shelf_page));
+        new QLabel("Asset locations cannot be changed while a project is open.", shelf_page));
   for (const auto &location :
-       {std::pair{QString("User shelf"), shelf},
+       {std::pair{QString("User assets"), shelf},
         std::pair{QString("Built-in"), QString("Application generators and material presets")}})
   {
     auto *path = new QLineEdit(location.second, shelf_page);

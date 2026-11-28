@@ -188,7 +188,7 @@ int verify_shelf_navigation(WorkspaceShell &shell,
     if (!dialog || dialog->objectName() != "shelfPreferencesDialog")
       qFatal("Shelf Preferences did not open");
     auto *tabs = dialog->findChild<QTabWidget *>("preferencesSections");
-    if (!tabs || tabs->tabText(0) != "Shelf")
+    if (!tabs || tabs->tabText(0) != "Assets")
       qFatal("Shelf Preferences section missing");
     const auto paths = tabs->widget(0)->findChildren<QLineEdit *>();
     if (paths.size() != 2 ||

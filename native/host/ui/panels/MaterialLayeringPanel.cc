@@ -94,7 +94,7 @@ MaterialLayeringPanel::MaterialLayeringPanel(QWidget *parent) : QDialog(parent)
   edit->addWidget(space_);
   auto *sources = new QHBoxLayout;
   for (const auto &[label, name] : {std::pair{"File…", "materialInputFile"},
-                                    {"Shelf…", "materialInputShelf"},
+                                    {"Assets…", "materialInputShelf"},
                                     {"Clear", "materialInputClear"}})
   {
     auto *button = new QPushButton(label, this);
