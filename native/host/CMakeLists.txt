@@ -97,6 +97,7 @@ add_executable(bts-host ${BTS_CREATOR_SOURCES}
   ${BTS_HOST_SOURCE_DIR}/../harness/FilledPathDemo.cc
   ${BTS_HOST_SOURCE_DIR}/../harness/RibbonDemo.cc
   ${BTS_HOST_SOURCE_DIR}/ui/panels/RibbonPanel.cc
+  ${BTS_HOST_SOURCE_DIR}/ui/widgets/Glyph.cc
   ${BTS_HOST_SOURCE_DIR}/ui/widgets/OverlayScroll.cc
   ${BTS_HOST_SOURCE_DIR}/ui/widgets/PanelScrolling.cc
   ${BTS_HOST_SOURCE_DIR}/../harness/ScrollDemo.cc
