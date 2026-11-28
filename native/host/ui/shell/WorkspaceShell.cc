@@ -90,6 +90,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMouseEvent>
+#include <QResizeEvent>
 #include <QStyledItemDelegate>
 #include <QWidgetAction>
 #include <QMenuBar>
@@ -150,6 +151,8 @@ constexpr int rail_width = 38;
 constexpr int header_height = 34;
 constexpr int handle_width = 4;
 constexpr int inspector_width = 374;
+// Wide enough for the category column and two asset cards side by side.
+constexpr int shelf_reference_width = 320;
 constexpr int shelf_minimum_height = 180;
 // A compact list row (docs/design/ui.md §6.1) and where its name starts after the icon.
 constexpr int shelf_category_row_px = 18;
@@ -702,7 +705,7 @@ void WorkspaceShell::refresh_alpha_shelf()
     return;
   const auto category_name = shelf_categories_->currentItem()->text();
   const bool baked_category = category_name == "Baked";
-  alpha_assets_->setGridSize(baked_category ? QSize(144, 116) : QSize(90, 114));
+  alpha_assets_->setGridSize(baked_category ? QSize(144, 116) : QSize(90, 104));
   alpha_assets_->setIconSize(QSize(84, 84));
   alpha_assets_->setWordWrap(baked_category);
   alpha_assets_->setTextElideMode(baked_category ? Qt::ElideNone : Qt::ElideRight);
@@ -2417,6 +2420,8 @@ NativeMaterialPanel *WorkspaceShell::native_material_panel() const
 }
 void WorkspaceShell::show_texture_shelf()
 {
+  shelf_user_choice_ = true;
+  shelf_auto_hidden_ = false;
   set_shelf_visible(true);
   asset_scope_control_->setCurrentIndex(0);
   shelf_categories_->setCurrentRow(0);
@@ -2446,6 +2451,8 @@ void WorkspaceShell::reset_reference_layout()
     const QSignalBlocker block(properties_action_);
     properties_action_->setChecked(true);
   }
+  shelf_user_choice_ = false;
+  shelf_auto_hidden_ = false;
   set_shelf_visible(true);
   set_console_visible(false);
   layer_settings_tabs_->setCurrentIndex(0);
@@ -2456,11 +2463,13 @@ void WorkspaceShell::reset_reference_layout()
   const int shelf_height = std::max(shelf_minimum_height,
                                     qRound(centralWidget()->height() * 0.314017));
   viewport_shelf_splitter_->setSizes(
-      {292, std::max(350, viewport_shelf_splitter_->width() - 292)});
+      {shelf_reference_width,
+       std::max(350, viewport_shelf_splitter_->width() - shelf_reference_width)});
   const int height = std::max(600, inspector_splitter_->height() - 2 * handle_width);
   const int layers = qRound(height * 0.53);
   const int console_height = 0;
   inspector_splitter_->setSizes({layers, height - layers - console_height, console_height});
+  fit_panels_to_window();
 }
 
 void WorkspaceShell::float_properties()
@@ -2606,6 +2615,8 @@ bool WorkspaceShell::restore_layout(const QByteArray &state)
   }
   layer_settings_tabs_->setCurrentIndex(tab);
   reference_layout_pending_ = false;
+  shelf_user_choice_ = true;
+  shelf_auto_hidden_ = false;
   return true;
 }
 
@@ -2623,8 +2634,69 @@ void WorkspaceShell::showEvent(QShowEvent *event)
         set_shelf_visible(shelf_visible);
         set_console_visible(console_visible);
         layer_settings_tabs_->setCurrentIndex(tab);
+        fit_panels_to_window();
       }
     });
+  }
+}
+
+void WorkspaceShell::resizeEvent(QResizeEvent *event)
+{
+  QMainWindow::resizeEvent(event);
+  if (fit_panels_pending_)
+    return;
+  fit_panels_pending_ = true;
+  QTimer::singleShot(0, this, [this] {
+    fit_panels_pending_ = false;
+    fit_panels_to_window();
+  });
+}
+
+// The 3D view keeps at least half the window. Assets are hidden while they cannot fit beside it
+// with Properties at their narrowest (below about 1300 px), and shown again when the window
+// widens, unless the user or a saved layout has shown or hidden them.
+void WorkspaceShell::fit_panels_to_window()
+{
+  if (!isVisible() || reference_layout_pending_)
+    return;
+  const int room = workspace_splitter_->width() - 2 * workspace_splitter_->handleWidth() -
+                   inspector_splitter_->minimumWidth() - shelf_->minimumWidth();
+  const bool shelf_fits = room >= width() / 2;
+  if (!shelf_user_choice_ && !shelf_fits && !shelf_->isHidden()) {
+    set_shelf_visible(false);
+    shelf_auto_hidden_ = true;
+  }
+  else if (!shelf_user_choice_ && shelf_fits && shelf_auto_hidden_) {
+    set_shelf_visible(true);
+    shelf_auto_hidden_ = false;
+  }
+  // The splitters lay out a shown or hidden panel later; measure after that.
+  QTimer::singleShot(0, this, [this] { keep_viewport_half(); });
+}
+
+// Narrow Properties first, then Assets, down to their minimum widths.
+void WorkspaceShell::keep_viewport_half()
+{
+  QWidget *view = viewport_shelf_splitter_->widget(1);
+  int short_by = width() / 2 - view->width();
+  if (short_by <= 0)
+    return;
+  QList<int> outer = workspace_splitter_->sizes();
+  const int inspector_cut = std::clamp(outer[1] - inspector_splitter_->minimumWidth(), 0, short_by);
+  if (inspector_cut > 0) {
+    outer[0] += inspector_cut;
+    outer[1] -= inspector_cut;
+    workspace_splitter_->setSizes(outer);
+    short_by -= inspector_cut;
+  }
+  if (short_by <= 0 || shelf_->isHidden())
+    return;
+  QList<int> inner = viewport_shelf_splitter_->sizes();
+  const int shelf_cut = std::clamp(inner[0] - shelf_->minimumWidth(), 0, short_by);
+  if (shelf_cut > 0) {
+    inner[0] -= shelf_cut;
+    inner[1] += shelf_cut;
+    viewport_shelf_splitter_->setSizes(inner);
   }
 }
 

@@ -413,8 +413,11 @@ class WorkspaceShell final : public QMainWindow {
 
  protected:
   void showEvent(QShowEvent *event) override;
+  void resizeEvent(QResizeEvent *event) override;
 
  private:
+  void fit_panels_to_window();
+  void keep_viewport_half();
   std::unique_ptr<LayerThumbnailJobs> thumbnails_;
   Callbacks callbacks_;
   bool mask_clipboard_available_ = false, geometry_clipboard_available_ = false;
@@ -616,6 +619,9 @@ class WorkspaceShell final : public QMainWindow {
   QAction *console_action_ = nullptr;
   DisplacementPanel *displacement_panel_ = nullptr;
   bool reference_layout_pending_ = true;
+  // Assets hidden because the window is too narrow, and whether the user (or a saved layout)
+  // has chosen to show or hide them, which turns the automatic hiding off.
+  bool shelf_auto_hidden_ = false, shelf_user_choice_ = false, fit_panels_pending_ = false;
 };
 
 }  // namespace bts

@@ -11,6 +11,13 @@ shelf_->setMaximumWidth(420);
 auto *shelf_layout = column(shelf_);
 QToolButton *close_shelf;
 shelf_layout->addWidget(header(shelf_, "Assets", &close_shelf));
+// Showing or hiding Assets by hand turns off hiding them for a narrow window.
+const auto choose_shelf = [this] {
+  shelf_user_choice_ = true;
+  shelf_auto_hidden_ = false;
+};
+connect(shelf_action_, &QAction::triggered, this, choose_shelf);
+connect(close_shelf, &QToolButton::clicked, this, choose_shelf);
 auto *library_header = new QLabel("All assets", shelf_);
 library_header->setObjectName("assetLibraryHeader");
 library_header->setContentsMargins(8, 4, 8, 4);
@@ -160,7 +167,7 @@ assets->setDragEnabled(true);
 assets->setDragDropMode(QAbstractItemView::DragOnly);
 assets->setDefaultDropAction(Qt::CopyAction);
 assets->setIconSize(QSize(84, 84));
-assets->setGridSize(QSize(90, 114));
+assets->setGridSize(QSize(90, 104));
 assets->setSpacing(bts::theme::SpaceTight);
 shelf_body_layout->addWidget(assets, 1);
 {
