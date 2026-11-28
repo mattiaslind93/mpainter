@@ -89,13 +89,23 @@ viewport->frame_done = [&](double ms) {
   }
   if (composite_error_timer.isValid() && composite_error_timer.elapsed() < 15000)
     return;
-  window->statusBar()->showMessage(
-      QString(
-          "%1  |  %2  |  %3 ms  |  Alt+Left: orbit   Alt+Middle: pan   Alt+Right: dolly   F: frame")
+  auto *project_info = window->statusBar()->findChild<QLabel *>("statusProjectInfo");
+  if (!project_info) {
+    project_info = new QLabel(window->statusBar());
+    project_info->setObjectName("statusProjectInfo");
+    window->statusBar()->addPermanentWidget(project_info);
+  }
+  auto texture_info = host.viewport_texture_status();
+  if (texture_info.startsWith("  |  "))
+    texture_info.remove(0, 5);
+  project_info->setText(texture_info);
+  window->statusBar()->setToolTip(
+      QString("%1  |  %2  |  %3 ms")
           .arg(render_controller && render_controller->active() ? "Cycles" : "EEVEE")
           .arg(QString::fromStdString(host.renderer()))
-          .arg(ms, 0, 'f', 1) +
-      host.viewport_texture_status());
+          .arg(ms, 0, 'f', 1));
+  window->statusBar()->showMessage(
+      "Alt+Left: orbit   Alt+Middle: pan   Alt+Right: dolly   F: frame");
 };
 window->resize(use_workspace ? QSize(1440, 900) : QSize(1100, 760));
 bts::add_product_about(window.get());
