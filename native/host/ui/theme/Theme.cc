@@ -3,11 +3,13 @@
 #include "SliderHitArea.hh"
 #include <QApplication>
 #include <QComboBox>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QTabletEvent>
 #include <QPointer>
 #include <QProxyStyle>
 #include <QStyleFactory>
+#include <QStyleHints>
 #include <QStyleOption>
 #include <QPainter>
 #include <QPainterPath>
@@ -224,6 +226,8 @@ QPalette palette()
 }
 void apply(QApplication &app)
 {
+  // Title bars and system dialogs follow the app's dark theme, not the OS setting.
+  QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Dark);
   app.installEventFilter(new SliderHitFilter(&app));
   app.setStyle(new OptionStyle);
   app.setPalette(palette());
