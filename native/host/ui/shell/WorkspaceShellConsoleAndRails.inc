@@ -6,6 +6,8 @@ console_ = new QWidget(inspector_splitter_);
 inspector_splitter_->addWidget(console_);
 console_->setObjectName("console");
 console_->setMinimumHeight(90);
+// Closed from the start. Messages still go to console_text_ and Window > Views > Console opens it.
+console_->setVisible(false);
 auto *console_layout = column(console_);
 QToolButton *close_console;
 console_layout->addWidget(header(console_, "Console", &close_console));

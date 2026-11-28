@@ -29,7 +29,7 @@ console_action_ = new QAction("Console", this);
 console_action_->setIcon(icon(Glyph::Console));
 console_action_->setObjectName("toggleConsole");
 console_action_->setCheckable(true);
-console_action_->setChecked(true);
+console_action_->setChecked(false);
 auto *reset_action = new QAction("Reset UI", this);
 reset_action->setIcon(icon(Glyph::Reset));
 reset_action->setObjectName("resetReferenceLayout");
