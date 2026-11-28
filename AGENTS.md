@@ -59,6 +59,17 @@ This file is the context for every agent and new contributor. The restructure pl
 - Coder manages the work and starts Claude and Codex workers. A worker gets one task, on one platform, in one worktree, on one branch.
 - Commits, branches, pull requests and comments follow `docs/contributing.md`.
 
+## Language
+
+mPainter is open source, so anyone must be able to read the project. Write all of the following in English:
+
+- GitHub text: issues, pull request titles and descriptions, commit messages, review comments, releases and release notes
+- Code and in-repo docs: comments, identifiers, documentation, README files, log messages, and UI strings that are not translations
+
+Reports and chat to Mattias or the project owner may be in Swedish.
+
+Do not mass-rewrite existing Swedish text. When you already touch a file, rewrite any Swedish in that file to English, except reports and chat meant for Mattias.
+
 ## Known stale docs
 
 `docs/building.md` still names an old version and says `bts-cpu-check` runs the focused release tests. Trust `pyproject.toml` and `native/host/CMakeLists.txt` over it until it is split per platform.
