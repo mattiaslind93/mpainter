@@ -23,6 +23,7 @@
 #include <QDropEvent>
 #include <QPushButton>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QThreadPool>
 #include <QVBoxLayout>
 #include <functional>
@@ -195,15 +196,23 @@ class FolderList : public QListWidget {
     }
   }
 };
-void populate(QListWidget *list, const QStringList &paths, bool keep_missing)
+QString folder_label(const QString &path, bool with_parent)
+{
+  const QFileInfo info(path);
+  const QString name = info.fileName().isEmpty() ? path : info.fileName();
+  if (!with_parent)
+    return name;
+  const QString parent = QFileInfo(info.absolutePath()).fileName();
+  return parent.isEmpty() || info.fileName().isEmpty() ? name : parent + " / " + name;
+}
+void populate(QListWidget *list, const QStringList &paths, bool keep_missing, bool with_parent = false)
 {
   list->clear();
   for (const auto &path : paths) {
     const bool exists = QFileInfo(path).isDir();
     if (!exists && !keep_missing)
       continue;
-    auto *item = new QListWidgetItem(
-        QFileInfo(path).fileName().isEmpty() ? path : QFileInfo(path).fileName(), list);
+    auto *item = new QListWidgetItem(folder_label(path, with_parent), list);
     item->setData(Qt::UserRole, path);
     item->setToolTip(path + (exists ? QString() : "\nFolder unavailable; pin retained"));
     if (!exists) {
@@ -335,6 +344,12 @@ FileDialog::FileDialog(QWidget *parent,
     }
     else if (QFileInfo(state.directory).isDir())
       setDirectory(state.directory);
+  }
+  if (directory.isEmpty() && !QFileInfo(state.directory).isDir()) {
+    // No caller directory and no saved folder: never start in "/".
+    const QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    if (QFileInfo(documents).isDir())
+      setDirectory(documents);
   }
   auto *pane = new QWidget(this);
   pane->setObjectName("fileBrowserFolders");
@@ -534,7 +549,7 @@ void FileDialog::relax_model()
 void FileDialog::refresh_folders()
 {
   populate(pinned_, pinned_folders(), true);
-  populate(recent_, recent_folders(), false);
+  populate(recent_, recent_folders(), false, true);
   QList<QUrl> urls{QUrl::fromLocalFile(QDir::homePath())};
   for (const auto &path : pinned_folders())
     if (QFileInfo(path).isDir())
