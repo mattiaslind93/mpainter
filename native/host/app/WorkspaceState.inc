@@ -223,6 +223,17 @@ const auto refresh_history_actions = [&] {
     redo_action->setEnabled(!stroke_before && !path_drag_before && !redo_history.empty());
     redo_action->setText(redo_history.empty() ? "Redo" : "Redo " + redo_history.back().label);
   }
+  // The toolbar buttons show the action's tooltip, also inside the overflow popup, so the
+  // shortcut goes there.
+  for (QAction *action : {undo_action, redo_action}) {
+    if (!action)
+      continue;
+    QKeySequence shortcut = action->shortcut();
+    if (shortcut.isEmpty())
+      shortcut = QKeySequence(action == undo_action ? QKeySequence::Undo : QKeySequence::Redo);
+    action->setToolTip(
+        QString("%1 (%2)").arg(action->text(), shortcut.toString(QKeySequence::NativeText)));
+  }
 };
 std::function<void(std::function<void(bts::TextureSet &)>)> edit_material;
 bts::WorkspaceShell *workspace = nullptr;
