@@ -163,7 +163,7 @@ void show_preferences(QWidget *parent,
     auto *spin = new bts::NumericSpinBox(viewport_page);
     spin->setObjectName(name);
     spin->setLocale(QLocale::c());
-    spin->setDecimals(2);
+    spin->setDecimals(6);
     spin->setSuffix(" m");
     spin->setRange(ViewportClipping::minimum_near, ViewportClipping::maximum_plane);
     spin->setValue(value);
