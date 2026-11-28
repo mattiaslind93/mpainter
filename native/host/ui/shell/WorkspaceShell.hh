@@ -498,7 +498,9 @@ class WorkspaceShell final : public QMainWindow {
   bool polygon_active_ = false;
   QToolButton *polygon_tool_ = nullptr;
   QAction *polygon_action_ = nullptr;
-  QWidget *brush_toolbar_ = nullptr, *polygon_toolbar_ = nullptr, *polygon_controls_ = nullptr;
+  // Size, Flow, Opacity, Spacing and the lazy mouse part of the context toolbar.
+  std::array<QWidget *, 5> brush_segments_{};
+  QWidget *polygon_toolbar_ = nullptr, *polygon_controls_ = nullptr;
   std::array<std::array<QToolButton *, 5>, 2> polygon_modes_{};
   std::array<QDoubleSpinBox *, 2> polygon_values_{};
   std::array<QSlider *, 2> polygon_sliders_{};

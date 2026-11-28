@@ -151,10 +151,16 @@ const auto make_polygon_controls = [&](int which, QWidget *parent) {
 };
 polygon_toolbar_ = make_polygon_controls(0, toolbar);
 toolbar_overflow->add(polygon_toolbar_, 1);
-brush_toolbar_ = new QWidget(toolbar);
-brush_toolbar_->hide();
-auto *brush_toolbar_layout = row(brush_toolbar_, 0);
-toolbar_overflow->add(brush_toolbar_, 1);
+// Each brush field and the lazy mouse part are their own segments, so the fields that fit stay
+// in the row when the whole set does not. They are shown and hidden together (brush_segments_).
+// Size and Flow come first; Opacity, Spacing and lazy mouse rank with the view segments, after
+// Undo/Redo and Symmetry, so a narrow window keeps those in the row.
+std::size_t brush_segment_count = 0;
+const auto brush_segment = [&](QWidget *segment, int priority) {
+  segment->hide();
+  toolbar_overflow->add(segment, priority);
+  brush_segments_[brush_segment_count++] = segment;
+};
 // Minimum width of a label + number field group, derived from the fonts so "100.0 %" fits.
 // The field adds its frame and padding; a pen-pressure button adds its own width and one gap.
 auto fit_group = [](QWidget *group, const QString &label, const QWidget *button) {
@@ -194,7 +200,7 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     toolbar_size_slider_->setRange(1, 1000);
     toolbar_size_slider_->setValue(100);
     layout->addWidget(toolbar_size_slider_);
-    brush_toolbar_layout->addWidget(group);
+    brush_segment(group, 1);
     connect(toolbar_size_slider_, &QSlider::valueChanged, this, [this](int value) {
       toolbar_size_->setValue(value / 10.0);
     });
@@ -235,7 +241,7 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     toolbar_flow_slider_->setRange(0, 1000);
     toolbar_flow_slider_->setValue(1000);
     layout->addWidget(toolbar_flow_slider_);
-    brush_toolbar_layout->addWidget(group);
+    brush_segment(group, 1);
     connect(toolbar_flow_slider_, &QSlider::valueChanged, this, [this](int value) {
       toolbar_flow_->setValue(value / 10.0);
     });
@@ -265,7 +271,7 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     toolbar_opacity_slider_->setRange(0, 1000);
     toolbar_opacity_slider_->setValue(1000);
     layout->addWidget(toolbar_opacity_slider_);
-    brush_toolbar_layout->addWidget(group);
+    brush_segment(group, 4);
     connect(toolbar_opacity_slider_, &QSlider::valueChanged, this, [this](int value) {
       toolbar_opacity_->setValue(value / 10.0);
     });
@@ -295,7 +301,7 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     toolbar_spacing_slider_->setRange(10, 5000);
     toolbar_spacing_slider_->setValue(200);
     layout->addWidget(toolbar_spacing_slider_);
-    brush_toolbar_layout->addWidget(group);
+    brush_segment(group, 4);
     connect(toolbar_spacing_slider_, &QSlider::valueChanged, this, [this](int value) {
       toolbar_spacing_->setValue(value / 10.0);
     });
@@ -306,12 +312,14 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     continue;
   }
 }
-lazy_toggle_ = tool(toolbar, Glyph::LazyMouse, "Lazy mouse", true);
+auto *lazy_segment = new QWidget(toolbar);
+auto *lazy_segment_layout = row(lazy_segment, 0);
+lazy_toggle_ = tool(lazy_segment, Glyph::LazyMouse, "Lazy mouse", true);
 lazy_toggle_->setCheckable(true);
 lazy_toggle_->setObjectName("lazyMouseToggle");
 lazy_toggle_->setToolTip("Lazy mouse (D)");
-brush_toolbar_layout->addWidget(lazy_toggle_);
-lazy_controls_ = new QWidget(toolbar);
+lazy_segment_layout->addWidget(lazy_toggle_);
+lazy_controls_ = new QWidget(lazy_segment);
 auto *lazy_layout = column(lazy_controls_);
 fit_group(lazy_controls_, "Distance", nullptr);
 auto *lazy_line = new QWidget(lazy_controls_);
@@ -331,7 +339,8 @@ lazy_slider_ = new QSlider(Qt::Horizontal, lazy_controls_);
 lazy_slider_->setRange(1, 1000);
 lazy_slider_->setValue(80);
 lazy_layout->addWidget(lazy_slider_);
-brush_toolbar_layout->addWidget(lazy_controls_);
+lazy_segment_layout->addWidget(lazy_controls_);
+brush_segment(lazy_segment, 4);
 lazy_controls_->setEnabled(false);
 connect(lazy_slider_, &QSlider::valueChanged, this, [this](int v) {
   lazy_distance_->setValue(v / 10.);

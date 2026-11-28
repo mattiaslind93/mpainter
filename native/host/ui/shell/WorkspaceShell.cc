@@ -1908,8 +1908,9 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
   if (changed_asset_context)
     QTimer::singleShot(0, this, [this] { refresh_alpha_shelf(); });
   brush_controls_->setVisible(painting && !polygon_active_);
-  brush_toolbar_->setVisible(!geometry_target && !instance_target && !hierarchy_target &&
-                             !polygon_active_ && !filling && !mask_filling);
+  for (QWidget *segment : brush_segments_)
+    segment->setVisible(!geometry_target && !instance_target && !hierarchy_target &&
+                        !polygon_active_ && !filling && !mask_filling);
   polygon_toolbar_->setVisible(painting && polygon_active_);
   polygon_controls_->setVisible(painting && polygon_active_);
   for (int which = 0; which < 2; ++which) {
@@ -2656,7 +2657,8 @@ void WorkspaceShell::set_baking_tools(bool baking, bool editing, const BrushSett
 {
   if (!baking)
     return;
-  brush_toolbar_->setVisible(editing && !polygon_active_);
+  for (QWidget *segment : brush_segments_)
+    segment->setVisible(editing && !polygon_active_);
   polygon_toolbar_->setVisible(editing && polygon_active_);
   paint_tool_->setEnabled(editing);
   eraser_tool_->setEnabled(editing);

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 // Keeps a toolbar row inside the toolbar's width without a scroll area. The row is made of
-// segments, each with a priority. When the row is too wide, segments move into a popup opened
-// from a "more" button at the end of the row, lowest priority (highest number) first, and move
-// back when there is room again. The widgets themselves move, so their object names, signals
+// segments, each with a priority. When the row is too wide, segments keep their place in the row
+// in priority order while they fit; the rest move into a popup opened from a "more" button at
+// the end of the row, and move back when there is room again. The widgets themselves move, so their object names, signals
 // and state stay the same, and the popup is a child of the toolbar, so findChild() on any
 // ancestor still finds them. The row is recomputed when the toolbar is resized or shown and
 // when a segment is shown, hidden or changes its own layout.
@@ -120,37 +120,34 @@ class ToolbarOverflow : public QObject {
     for (std::size_t i = 0; i < entries_.size(); ++i)
       if (entries_[i].widget && wanted(entries_[i].widget))
         widths[i] = width_of(entries_[i].widget);
-    std::vector<bool> out(entries_.size(), false);
-    const auto need = [&](bool with_more) {
-      int total = 0, count = 0;
-      for (std::size_t i = 0; i < entries_.size(); ++i)
-        if (widths[i] > 0 && !out[i]) {
-          total += widths[i];
-          ++count;
-        }
-      if (with_more) {
-        total += width_of(more_);
+    // Everything stays in the row when it all fits. Otherwise the row also holds the "more"
+    // button, and segments take the room left in priority order (lowest number first; within
+    // one priority, left to right). A segment that does not fit moves to the popup and the next
+    // one is tried, so a wide segment never pushes out narrower ones that fit.
+    int total = 0, count = 0;
+    for (const int width : widths)
+      if (width > 0) {
+        total += width;
         ++count;
       }
-      return total + gap * std::max(0, count - 1);
-    };
+    std::vector<bool> out(entries_.size(), false);
     bool any_out = false;
-    if (need(false) > available) {
-      // Lowest priority first; within one priority, the segment furthest right first.
+    if (total + gap * std::max(0, count - 1) > available) {
       std::vector<std::size_t> order;
       for (std::size_t i = 0; i < entries_.size(); ++i)
         if (widths[i] > 0)
           order.push_back(i);
-      std::sort(order.begin(), order.end(), [this](std::size_t a, std::size_t b) {
-        if (entries_[a].priority != entries_[b].priority)
-          return entries_[a].priority > entries_[b].priority;
-        return a > b;
+      std::stable_sort(order.begin(), order.end(), [this](std::size_t a, std::size_t b) {
+        return entries_[a].priority < entries_[b].priority;
       });
+      int used = width_of(more_);
       for (const std::size_t i : order) {
-        if (need(true) <= available)
-          break;
-        out[i] = true;
-        any_out = true;
+        if (used + gap + widths[i] <= available)
+          used += gap + widths[i];
+        else {
+          out[i] = true;
+          any_out = true;
+        }
       }
     }
     // Entries before i are already in their new place, so counting them gives the position.
