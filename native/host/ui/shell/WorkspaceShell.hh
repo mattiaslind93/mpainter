@@ -470,6 +470,7 @@ class WorkspaceShell final : public QMainWindow {
   ColorPicker *color_picker_, *secondary_color_picker_;
   ColorPairWidget *tool_rail_color_pair_ = nullptr;
   QWidget *secondary_color_row_;
+  QWidget *color_line_ = nullptr;
   std::array<QWidget *, 5> channel_rows_{};
   std::array<QAction *, 5> channel_add_actions_{};
   QWidget *roughness_row_ = nullptr;

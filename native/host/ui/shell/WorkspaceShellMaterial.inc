@@ -9,7 +9,7 @@ auto *color_layout = column(color_row_);
 // all show a brush colour as a swatch and keep the numbers inside the picker;
 // a panel-wide button with the hex printed on it read as a button and cost a
 // caption line of its own. docs/design/ui.md §7.5.
-auto *color_line = new QWidget(color_row_);
+auto *color_line = color_line_ = new QWidget(color_row_);
 auto *color_row_layout = row(color_line);
 auto *color_caption = new QLabel("Base Color", color_line);
 color_caption->setProperty("fillCaption", true);
@@ -70,6 +70,9 @@ const auto swap_brush_colors = [this] {
 };
 connect(swap_colors, &QToolButton::clicked, this, swap_brush_colors);
 color_layout->addWidget(secondary_color_row_);
+// The secondary colour is a brush colour only, and the tool rail pair shows it, opens its popup
+// and swaps it, so the row stays as the picker's home and is never shown in Properties.
+secondary_color_row_->hide();
 std::array<float, 4> secondary{1, 1, 1, 1};
 {
   QSettings settings("mPainter", "Preferences");

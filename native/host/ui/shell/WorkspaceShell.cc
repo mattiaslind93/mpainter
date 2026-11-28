@@ -2104,7 +2104,12 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
     brush_ao_->setEnabled(set && set->uniform_editable && !multiple && !mask_target);
   }
   color_row_->setVisible(visible(0));
-  secondary_color_row_->setVisible(painting && !mask_target && !folder);
+  // While painting, the Base Color picker sets the brush colour (WorkspaceCallbacks.inc
+  // color_changed, UniformKind::ColorBrush), the colour the tool rail pair shows and opens, so
+  // Properties does not repeat it. color_row_ keeps its state because the pair follows it, and
+  // with its lines hidden the zero-spacing column takes no height. Fill context edits the layer's
+  // own base colour and keeps the row.
+  color_line_->setVisible(!painting);
   metallic_row_->setVisible(visible(1));
   roughness_row_->setVisible(!set || visible(2));
   // The roughness field is its own slider now, and the fill ramp takes over in
