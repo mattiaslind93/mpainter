@@ -79,6 +79,7 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   footer->addStretch();
   bake_selected_ = new QPushButton("Bake selected", this);
   bake_selected_->setObjectName("bakeSelectedMaps");
+  bake_selected_->setDefault(true);
   bake_selected_->setStyleSheet(bts::theme::qss(
       "QPushButton{background:@Selection@;color:@Heading@;padding:7px 18px;}QPushButton:disabled{background:@Hover@;color:@Muted@;}"));
   footer->addWidget(bake_selected_);

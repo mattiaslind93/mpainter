@@ -168,6 +168,20 @@ class ToolbarOverflow : public QObject {
         popup_layout_->removeWidget(entry.widget);
         layout_->insertWidget(position, entry.widget);
       }
+      // Undo/Redo stay icon-only in the row; in the popup they show the shortcut
+      // that refresh_history_actions put on the action tooltip.
+      for (auto *button : entry.widget->findChildren<QToolButton *>()) {
+        if (button->objectName() != "undoToolbar" && button->objectName() != "redoToolbar")
+          continue;
+        if (entry.overflowed) {
+          const QString tip = button->defaultAction() ? button->defaultAction()->toolTip()
+                                                      : button->toolTip();
+          button->setText(tip.isEmpty() ? button->text() : tip);
+          button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        }
+        else
+          button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+      }
     }
     more_->setVisible(any_out);
     if (!any_out)

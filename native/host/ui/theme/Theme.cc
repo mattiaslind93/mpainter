@@ -273,6 +273,11 @@ void apply(QApplication &app)
      accent edge and Heading text (Accent text on Raised is 1.9:1). ui.md §3.4. */
   QPushButton:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
   QPushButton:default, QPushButton:focus { border-color: @Accent@; }
+  /* Advanced setup is a secondary action; a focus or auto-default ring in
+     Accent made it look like the selected or primary button (P3-g). */
+  QPushButton#configureSkewBaking:focus, QPushButton#configureSkewBaking:default {
+    border-color: @Border@;
+  }
   QPushButton:disabled { background: @Surface@; color: @Disabled@; }
   QAbstractItemView { background: @Canvas@; alternate-background-color: @ListAlternate@;
     color: @Text@; border: 1px solid @Border@; selection-background-color: @Selection@;
