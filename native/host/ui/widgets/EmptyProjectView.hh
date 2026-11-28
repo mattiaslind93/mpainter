@@ -2,6 +2,7 @@
 #include "Theme.hh"
 #pragma once
 #include <QFrame>
+#include <QKeySequence>
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -16,7 +17,9 @@ class EmptyProjectView final : public QFrame {
     setStyleSheet(
         bts::theme::qss("#emptyProjectView{background:@Surface@;border:1px solid @Border@}"));
     auto *layout = new QVBoxLayout(this);
-    auto *label = new QLabel("No project – File → New (Ctrl+N) / File → Open", this);
+    const QString new_shortcut = QKeySequence(QKeySequence::New).toString(QKeySequence::NativeText);
+    auto *label = new QLabel(
+        QStringLiteral("No project – File → New (%1) / File → Open").arg(new_shortcut), this);
     label->setObjectName("emptyProjectMessage");
     label->setWordWrap(true);
     label->setAlignment(Qt::AlignCenter);

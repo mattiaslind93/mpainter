@@ -33,14 +33,12 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   root->setContentsMargins(14, 12, 14, 12);
   root->setSpacing(10);
   auto *header = new QHBoxLayout;
-  auto *title = new QLabel("BAKING", this);
-  title->setObjectName("bakingHeading");
-  title->setStyleSheet("font-size:16px;font-weight:600;");
-  header->addWidget(title);
   header->addStretch();
   auto *config = new QPushButton("Advanced setup…", this);
   config->setObjectName("configureSkewBaking");
   config->setToolTip("Configure texture-set/tile selection and advanced mesh matching");
+  config->setAutoDefault(false);
+  config->setDefault(false);
   header->addWidget(config);
   root->addLayout(header);
   connect(config, &QPushButton::clicked, this, [this] {
@@ -81,6 +79,7 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   footer->addStretch();
   bake_selected_ = new QPushButton("Bake selected", this);
   bake_selected_->setObjectName("bakeSelectedMaps");
+  bake_selected_->setDefault(true);
   bake_selected_->setStyleSheet(bts::theme::qss(
       "QPushButton{background:@Selection@;color:@Heading@;padding:7px 18px;}QPushButton:disabled{background:@Hover@;color:@Muted@;}"));
   footer->addWidget(bake_selected_);
@@ -96,14 +95,14 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   const auto section = [&](QGroupBox *content, const QString &label, const char *name, bool open) {
     auto *header = new QToolButton(details);
     header->setObjectName(name);
-    header->setText(label);
+    header->setText(label.toUpper());
     header->setCheckable(true);
     header->setChecked(open);
     header->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
     header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     header->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    header->setStyleSheet(bts::theme::qss(
-        "QToolButton{text-align:left;padding:6px 3px;font-weight:600;border:0;border-bottom:1px solid @Border@;}"));
+    // Same look as the Properties section headings; Theme.cc matches this property.
+    header->setProperty("sectionTitle", true);
     content->setTitle({});
     content->setStyleSheet("QGroupBox{border:0;margin:0;padding:4px 0;}");
     layout->addWidget(header);
@@ -201,13 +200,12 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   auto *common = new QGroupBox(details);
   common->setObjectName("bakingCommonParameters");
   auto *form = new QFormLayout(common);
-  project_ = check("skewUseProjectMesh", "Use Low Poly Mesh as High Poly Mesh", form);
+  project_ = check("skewUseProjectMesh", "Use low poly mesh as high poly mesh", form);
   auto *file_row = new QHBoxLayout;
   high_ = new QLineEdit(common);
   high_->setObjectName("skewHighFiles");
-  auto *choose = new QPushButton("Add mesh…", common);
+  auto *choose = new QPushButton("Browse…", common);
   choose->setObjectName("chooseSkewHighFiles");
-  choose->setMaximumWidth(30);
   file_row->addWidget(high_);
   file_row->addWidget(choose);
   form->addRow("High-poly scene", file_row);
@@ -289,8 +287,13 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   common_rays_preset_->addItem("Custom", -1);
   common_rays_preset_->setCurrentIndex(common_rays_preset_->findData(64));
   auto *common_rays_row = new QHBoxLayout;
-  common_rays_row->addWidget(common_rays_);
   common_rays_row->addWidget(common_rays_preset_);
+  common_rays_row->addWidget(common_rays_);
+  // The preset combo is the main control; the exact count shows only for Custom.
+  common_rays_->setVisible(false);
+  connect(common_rays_preset_, &QComboBox::currentIndexChanged, this, [this] {
+    common_rays_->setVisible(common_rays_preset_->currentData().toInt() < 0);
+  });
   form->addRow("Baking samples", common_rays_row);
   connect(common_rays_preset_, &QComboBox::currentIndexChanged, this, [this] {
     if (updating_)

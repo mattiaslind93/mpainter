@@ -94,7 +94,7 @@ Pixel sizes, because the application sets pixel sizes.
 |---|---|---|---|---|---|
 | Body | 11 | Regular | Sentence | `Text` | Labels, field contents, list rows, menu items. The default. |
 | Body strong | 11 | SemiBold | Sentence | `Heading` | The one value in a row that matters most; the active item in a list. |
-| Section title | 11 | SemiBold | UPPER, +0.5 px tracking | `Muted` | Every section heading in a panel: MESH MAPS, CHANNELS, SYMMETRY. |
+| Section title | 11 | SemiBold | UPPER, +0.5 px tracking | `SectionTitle` | Every section heading in a panel: MESH MAPS, CHANNELS, SYMMETRY. |
 | Caption | 10 | Regular | Sentence | `Muted` | Axis labels, units, tile counts, helper text under a control. |
 | Dialog title | 13 | SemiBold | Sentence | `Heading` | Dialog and window titles only. |
 | Splash | 34 / 14 | DemiBold / Regular | Sentence | `Heading` / `Text` | The splash screen alone. Not a scale anyone else may use. |
@@ -171,7 +171,8 @@ is not enough.
 | `Heading` | `#FFFFFF` | Dialog titles, the active item in a list, the one emphasized value in a row. Used sparingly; white is the loudest thing in this palette. |
 | `Text` | `#E6E6E6` | All ordinary text. The default. |
 | `ButtonText` | `#D9D9D9` | Text on a `Raised` control, which is lighter than a panel and so needs slightly less contrast. |
-| `Muted` | `#A6A6A6` | Section titles, captions, units, helper text. Information that is true but secondary. |
+| `Muted` | `#A6A6A6` | Captions, units, helper text. Information that is true but secondary. |
+| `SectionTitle` | `#C4C4C4` | Section titles on the `SectionHeader` band (§7.1). `Muted` there is 3.5:1, too low for 11 px text. |
 | `TabText` | `#989898` | Inactive tab labels. |
 | `Disabled` | `#838383` | A control that cannot be used right now. Never used to make something merely quiet — that is `Muted`. |
 
@@ -183,7 +184,7 @@ If a user might try to click it, it is not `Disabled`.
 
 | Token | Hex | Where |
 |---|---|---|
-| `Accent` | `#22947D` | The one thing on screen that is active or being acted on: a checked toggle, a focused field's border, a progress fill, the drop target highlight. |
+| `Accent` | `#22947D` | The one thing on screen that is active or being acted on: the selected tool, a focused field's border, a progress fill, the drop target highlight. |
 | `Selection` | `#22947D` | Selected text and selected items. Alias of `Accent`. |
 | `ListActive` | `#186858` | The active row in a list — the one with focus. |
 | `ListSelection` | `#33524B` | Selected but not active rows. |
@@ -191,6 +192,12 @@ If a user might try to click it, it is not `Disabled`.
 
 Accent is a budget, not a decoration. If more than one region of the screen is
 carrying accent at the same time, one of them is wrong.
+
+A turquoise fill means selected or active: the selected tool in the tool rail,
+the selected row or object, and at most one primary button per dialog. A toggle
+that is on (channel chips, UV frame, mode chips) is not selected: it takes a
+neutral `Raised` fill, a 1 px `Accent` edge and `Heading` text. `Accent` text on
+`Raised` is 1.9:1, so the accent goes on the edge, not on the text.
 
 ### 3.5 Meaning
 

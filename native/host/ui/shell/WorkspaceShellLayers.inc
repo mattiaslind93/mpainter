@@ -10,9 +10,19 @@ layer_settings_tabs_->setDocumentMode(true);
 layer_settings_tabs_->tabBar()->setDrawBase(false);
 auto *layers = new QWidget(layer_settings_tabs_);
 auto *layers_layout = column(layers);
+// Two rows: the channel context on its own line, so the combo is never squeezed
+// into "Base Colo", and the action buttons below it, all one 28 x 28 tool size.
 auto *layer_actions = new QWidget(layers);
-layer_actions->setFixedHeight(31);
-auto *layer_actions_layout = row(layer_actions);
+auto *layer_actions_column = column(layer_actions);
+layer_actions_column->setContentsMargins(0, bts::theme::Space, 0, bts::theme::Space);
+layer_actions_column->setSpacing(bts::theme::Space);
+auto *layer_context_row = new QWidget(layer_actions);
+auto *layer_context_layout = row(layer_context_row, bts::theme::SpaceLoose);
+layer_actions_column->addWidget(layer_context_row);
+auto *layer_buttons_row = new QWidget(layer_actions);
+auto *layer_actions_layout = row(layer_buttons_row, bts::theme::SpaceLoose);
+layer_actions_layout->setAlignment(Qt::AlignLeft);
+layer_actions_column->addWidget(layer_buttons_row);
 auto *channel = new QComboBox(layer_actions);
 layer_context_ = channel;
 channel->setObjectName("layerChannelContext");
@@ -25,7 +35,7 @@ connect(channel, &QComboBox::currentIndexChanged, this, [this](int index) {
   if (callbacks_.layer_context_changed)
     callbacks_.layer_context_changed();
 });
-layer_actions_layout->addWidget(channel, 1);
+layer_context_layout->addWidget(channel, 1);
 effect_up_ = new QAction("Move effect up", this);
 effect_up_->setObjectName("moveEffectUp");
 effect_up_->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Up));
@@ -228,6 +238,8 @@ for (const auto &[label, name] : {std::pair{"Copy mask content", "copyMaskConten
 layer_actions_layout->addWidget(smart_material_button_);
 auto *image_layer = new QToolButton(layer_actions);
 image_layer->setText("▧");
+image_layer->setFixedSize(28, 28);
+image_layer->setAutoRaise(true);
 image_layer->setObjectName("importImageAsFillLayer");
 image_layer->setToolTip("Load image as a new fill layer…");
 layer_actions_layout->addWidget(image_layer);
@@ -238,12 +250,15 @@ connect(image_layer, &QToolButton::clicked, this, [this] {
 layers_layout->addWidget(layer_actions);
 auto *material_count = new QLabel(layers);
 material_count->setObjectName("layerMaterialLibraryCount");
+material_count->setContentsMargins(bts::theme::SpaceLoose, 0, bts::theme::SpaceLoose, 0);
 material_count->hide();
 layers_layout->addWidget(material_count);
 auto *empty = new QFrame(layers);
 empty->setObjectName("emptyLayersView");
 auto *empty_layout = new QVBoxLayout(empty);
-auto *empty_label = new QLabel("No project – File → New (Ctrl+N) / File → Open", empty);
+const QString new_shortcut = QKeySequence(QKeySequence::New).toString(QKeySequence::NativeText);
+auto *empty_label = new QLabel(
+    QStringLiteral("No project – File → New (%1) / File → Open").arg(new_shortcut), empty);
 empty_label->setObjectName("emptyLayersMessage");
 empty_label->setWordWrap(true);
 empty_layout->addWidget(empty_label);

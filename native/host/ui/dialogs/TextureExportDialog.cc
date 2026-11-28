@@ -14,6 +14,7 @@
 #include "ExportConfiguration.hh"
 #include "ExportNaming.hh"
 #include <QTableWidget>
+#include <QToolButton>
 #include <QGroupBox>
 #include <QSpinBox>
 #include <QHeaderView>
@@ -30,6 +31,7 @@
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QTabWidget>
 #include <QTimer>
 #include <QPointer>
@@ -148,7 +150,7 @@ bool choose_texture_export(QWidget *parent,
     preset->addItem(entry.name, entry.id);
   preset->setCurrentIndex(std::max(0, preset->findData(initial.preset)));
   right->addRow("Output template", preset);
-  auto *mesh_displacement = new QCheckBox("Export Mesh With Displacement/Tessellation", settings);
+  auto *mesh_displacement = new QCheckBox("Export mesh with displacement/tessellation", settings);
   mesh_displacement->setObjectName("exportUsdDisplacement");
   mesh_displacement->setChecked(initial.mesh_displacement && displacement_available);
   mesh_displacement->setToolTip(
@@ -178,11 +180,8 @@ bool choose_texture_export(QWidget *parent,
   materialx->setObjectName("exportOpenPbrMaterialX");
   materialx->setChecked(initial.openpbr_materialx);
   right->addRow(materialx);
-  auto *materialx_note = new QLabel(
-      "MaterialX embeds the ASWF 1.1.1 reference and license; a USD material library is included, plus USDC/USDZ scene geometry when available. Bump/Displacement stay signed float32. AO is exported separately; the reference BSDF has no baked-AO input. The viewport remains a Principled approximation.",
-      settings);
-  materialx_note->setWordWrap(true);
-  right->addRow(materialx_note);
+  const QString materialx_detail =
+      "MaterialX embeds the ASWF 1.1.1 reference and license; a USD material library is included, plus USDC/USDZ scene geometry when available. Bump/Displacement stay signed float32. AO is exported separately; the reference BSDF has no baked-AO input. The viewport remains a Principled approximation.";
   const auto update_precision = [&] {
     const int previous = precision->currentData().toInt();
     precision->clear();
@@ -245,10 +244,10 @@ bool choose_texture_export(QWidget *parent,
     valid = false;
 #endif
     materialx->setEnabled(valid);
-    materialx->setToolTip(
-        valid ?
-            "Self-contained MaterialX reference material plus EXR32 maps and OpenPBR-LICENSE.txt" :
-            "Choose Document channels and select only editable OpenPBR-compatibility Texture Sets.");
+    materialx->setToolTip(QString(valid ?
+                                      "Self-contained MaterialX reference material plus EXR32 maps and OpenPBR-LICENSE.txt" :
+                                      "Choose Document channels and select only editable OpenPBR-compatibility Texture Sets.") +
+                          "\n\n" + materialx_detail);
     if (!valid && materialx->isChecked()) {
       const QSignalBlocker block(materialx);
       materialx->setChecked(false);
@@ -323,7 +322,25 @@ bool choose_texture_export(QWidget *parent,
       "PNG Base Color: sRGB. EXR Base Color: scene-linear working space.\nOther channels: raw data. PNG clamps values to 0–1; EXR retains signed Bump and Displacement.\nHeight maps: grayscale Bump and grayscale Displacement, one channel each. Bump does not move the surface.\nNormal maps are not exported.\nMixed_AO: complete baked/authored result. Transparent padding adds alpha.",
       settings);
   color->setWordWrap(true);
-  right->addRow("Encoding", color);
+  color->setVisible(false);
+  auto *encoding_details = new QToolButton(settings);
+  encoding_details->setObjectName("exportEncodingDetails");
+  encoding_details->setText("Details");
+  encoding_details->setToolTip("Show how each channel is encoded.");
+  encoding_details->setCheckable(true);
+  encoding_details->setChecked(false);
+  encoding_details->setAutoRaise(true);
+  encoding_details->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  encoding_details->setArrowType(Qt::RightArrow);
+  QObject::connect(encoding_details,
+                   &QToolButton::toggled,
+                   color,
+                   [encoding_details, color](bool open) {
+                     encoding_details->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
+                     color->setVisible(open);
+                   });
+  right->addRow("Encoding", encoding_details);
+  right->addRow(color);
   auto *templates = new QWidget(tabs);
   auto *template_layout = new QVBoxLayout(templates);
   auto *template_body = new QHBoxLayout;
@@ -368,12 +385,13 @@ bool choose_texture_export(QWidget *parent,
     source_item->setFlags(source_item->flags() & ~Qt::ItemIsEditable);
     table->setItem(row, 1, source_item);
   }
-  auto *tokens = new QLabel(
-      "Tokens: $mesh, $textureSet, $channel, $udim. / creates a subfolder.\nMulti-tile outputs append a tile number if $udim is absent.\nEditing a duplicate does not select it in Settings.",
-      templates);
+  auto *tokens = new QLabel("Tokens: $mesh, $textureSet, $channel, $udim. / creates a subfolder.",
+                            templates);
   tokens->setWordWrap(true);
+  tokens->setToolTip(
+      "Multi-tile outputs append a tile number if $udim is absent.\nEditing a duplicate does not select it in Settings.");
   editor->addWidget(tokens);
-  tabs->addTab(templates, "Output Templates");
+  tabs->addTab(templates, "Output templates");
   auto *packing = new QGroupBox("Independent output components", templates);
   auto *pack_layout = new QFormLayout(packing);
   auto *packed_name = new QLineEdit(packing);
@@ -593,14 +611,23 @@ bool choose_texture_export(QWidget *parent,
 
   auto *results = new QWidget(tabs);
   auto *results_layout = new QHBoxLayout(results);
-  auto *files = new QListWidget(results);
+  auto *files_stack = new QStackedWidget(results);
+  auto *files = new QListWidget(files_stack);
   files->setObjectName("exportFileList");
-  results_layout->addWidget(files, 1);
+  auto *files_empty = new QLabel("No files to export yet. Select a Texture Set and a template.",
+                                 files_stack);
+  files_empty->setWordWrap(true);
+  files_empty->setAlignment(Qt::AlignCenter);
+  files_stack->addWidget(files_empty);
+  files_stack->addWidget(files);
+  files_stack->setCurrentWidget(files_empty);
+  results_layout->addWidget(files_stack, 1);
   auto *console = new QPlainTextEdit(results);
   console->setObjectName("exportConsole");
   console->setReadOnly(true);
+  console->setPlaceholderText("Export progress appears here.");
   results_layout->addWidget(console, 1);
-  tabs->addTab(results, "List of Exports");
+  tabs->addTab(results, "List of exports");
   auto *progress = new QProgressBar(&dialog);
   progress->setObjectName("exportProgress");
   progress->hide();
@@ -685,12 +712,31 @@ bool choose_texture_export(QWidget *parent,
         files->addItem(stem + ".usdc  USD scene");
         files->addItem(stem + ".usdz  USD package");
       }
-      count->setText(
-          QString("%1 textures selected%2").arg(textures).arg(usd ? " (+ USDC and USDZ)" : ""));
+      if (files->count() == 0) {
+        QString reason;
+        if (selected.empty())
+          reason = "Select a Texture Set to export.";
+        else if (entry && entry->kind == ExportPresetKind::Studio)
+          reason = "Studio exports only channels you have painted or filled. Paint a layer, or "
+                   "choose the Document channels template.";
+        else
+          reason = "The selected template has no outputs for these Texture Sets.";
+        count->setText(reason);
+        run->setToolTip(reason);
+      }
+      else {
+        count->setText(
+            QString("%1 textures selected%2").arg(textures).arg(usd ? " (+ USDC and USDZ)" : ""));
+        run->setToolTip({});
+      }
       run->setEnabled(files->count() > 0);
+      files_stack->setCurrentWidget(files->count() > 0 ? static_cast<QWidget *>(files)
+                                                       : static_cast<QWidget *>(files_empty));
     }
     catch (const std::exception &error) {
       files->clear();
+      files_stack->setCurrentWidget(files_empty);
+      run->setToolTip({});
       count->setText(QString::fromUtf8(error.what()));
       run->setEnabled(false);
     }

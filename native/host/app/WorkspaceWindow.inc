@@ -89,13 +89,40 @@ viewport->frame_done = [&](double ms) {
   }
   if (composite_error_timer.isValid() && composite_error_timer.elapsed() < 15000)
     return;
+  auto *project_info = window->statusBar()->findChild<QLabel *>("statusProjectInfo");
+  if (!project_info) {
+    project_info = new QLabel(window->statusBar());
+    project_info->setObjectName("statusProjectInfo");
+    project_info->setAlignment(Qt::AlignCenter);
+    project_info->setMinimumWidth(18);
+    window->statusBar()->addPermanentWidget(project_info);
+  }
+  // Technical details (renderer, API, frame time, texture sizes) live in the
+  // tooltip of a small "i" indicator; the status line itself only carries
+  // navigation shortcuts.
+  project_info->setText(QStringLiteral("i"));
+  auto texture_info = host.viewport_texture_status();
+  if (texture_info.startsWith("  |  "))
+    texture_info.remove(0, 5);
+  auto details = QString("%1  |  %2  |  %3 ms")
+                     .arg(render_controller && render_controller->active() ? "Cycles" : "EEVEE")
+                     .arg(QString::fromStdString(host.renderer()))
+                     .arg(ms, 0, 'f', 1);
+  if (!texture_info.isEmpty())
+    details += "\n" + texture_info;
+  project_info->setToolTip(details);
+  // The hint gets what the permanent widgets (notice, error, project info)
+  // leave over and is elided with an ellipsis rather than cut inside a word.
+  int permanent_width = 0;
+  for (auto *child :
+       window->statusBar()->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+    if (child->isVisibleTo(window->statusBar()))
+      permanent_width += child->width() + 6;
+  }
+  const auto hint = QStringLiteral("Alt+Left: orbit   Alt+Middle: pan   Alt+Right: dolly   F: frame");
+  const int hint_room = std::max(0, window->statusBar()->width() - permanent_width - 12);
   window->statusBar()->showMessage(
-      QString(
-          "%1  |  %2  |  %3 ms  |  Alt+Left: orbit   Alt+Middle: pan   Alt+Right: dolly   F: frame")
-          .arg(render_controller && render_controller->active() ? "Cycles" : "EEVEE")
-          .arg(QString::fromStdString(host.renderer()))
-          .arg(ms, 0, 'f', 1) +
-      host.viewport_texture_status());
+      window->statusBar()->fontMetrics().elidedText(hint, Qt::ElideRight, hint_room));
 };
 window->resize(use_workspace ? QSize(1440, 900) : QSize(1100, 760));
 bts::add_product_about(window.get());

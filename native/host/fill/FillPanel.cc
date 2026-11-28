@@ -17,6 +17,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QFontMetrics>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -75,9 +76,28 @@ void place_value(QDoubleSpinBox *spin)
   spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
   spin->setAlignment(Qt::AlignRight);
   spin->setLocale(QLocale::c());
-  spin->setFixedWidth(52);
+  // The inner line edit would otherwise keep the theme's field border and
+  // padding: ten invisible pixels that clip the value.
   spin->setStyleSheet(
-      "QDoubleSpinBox{background:transparent;border:none;padding:0;min-height:14px;}");
+      "QDoubleSpinBox{background:transparent;border:none;padding:0;min-height:14px;}"
+      "QDoubleSpinBox QLineEdit{border:none;padding:0;}");
+  // A fixed 52 px cut "-1000.000" short. Size the value from the widest text
+  // its range can show, plus the line edit's 2 px margin on each side; the
+  // slider under it takes the rest of the column.
+  spin->ensurePolished();
+  const QFontMetrics metrics(spin->font());
+  const int widest = std::max(metrics.horizontalAdvance(spin->textFromValue(spin->minimum())),
+                              metrics.horizontalAdvance(spin->textFromValue(spin->maximum())));
+  spin->setFixedWidth(widest + bts::theme::Space);
+}
+// A combo sized to its longest item pushes the whole Properties column past
+// the panel. Let it follow the field column instead; the open list still
+// shows every item in full.
+void follow_column(QComboBox *combo)
+{
+  combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  combo->setMinimumContentsLength(1);
 }
 class MaterialSphere final : public QWidget {
   std::array<float, 3> color_{.75f, .75f, .75f};
@@ -211,6 +231,7 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
                          "Cylindrical projection",
                          "Warp projection",
                          "Fill (Match per UV Tile)"});
+  follow_column(projection_);
   form->addRow("Projection", projection_);
   connect(projection_, &QComboBox::currentIndexChanged, this, [this](int mode) {
     auto p = state_;
@@ -222,6 +243,7 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
   filtering_ = new QComboBox(settings);
   filtering_->setObjectName("fillFiltering");
   filtering_->addItems({"Bilinear | HQ", "Bilinear | Sharp", "Nearest"});
+  follow_column(filtering_);
   form->addRow("Filtering", filtering_);
   filtering_label_ = form->labelForField(filtering_);
   connect(filtering_, &QComboBox::currentIndexChanged, this, [this](int value) {
@@ -232,6 +254,7 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
   wrap_ = new QComboBox(settings);
   wrap_->setObjectName("fillWrap");
   wrap_->addItems({"Repeat", "None", "Repeat horizontally", "Repeat vertically"});
+  follow_column(wrap_);
   wrap_label_ = new QLabel("UV Wrap", settings);
   form->addRow(wrap_label_, wrap_);
   connect(wrap_, &QComboBox::currentIndexChanged, this, [this](int v) {
@@ -251,6 +274,7 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
   crop_ = new QComboBox(planar_controls_);
   crop_->setObjectName("fillShapeCrop");
   crop_->addItems({"Projection extends outside shape", "Project cropped to shape"});
+  follow_column(crop_);
   planar->addRow("Shape Crop", crop_);
   depth_culling_ = new QCheckBox("Depth Culling", planar_controls_);
   depth_culling_->setObjectName("fillDepthCulling");
@@ -375,7 +399,7 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
   scale_row->setContentsMargins(0, 0, 0, 0);
   scale_row->setSpacing(6);
   auto *scale_caption = new QLabel("Scale", scale_line);
-  scale_caption->setMinimumWidth(72);
+  scale_caption->setMinimumWidth(70);
   scale_row->addWidget(scale_caption, 0, Qt::AlignTop);
   for (int i = 0; i < 2; ++i) {
     scale_[i] = number_field(scale_line, i ? "fillScaleV" : "fillScaleU", -1000, 1000);
@@ -420,7 +444,7 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
         row->setContentsMargins(0, 0, 0, 0);
         row->setSpacing(6);
         auto *caption = new QLabel(label, line);
-        caption->setMinimumWidth(72);
+        caption->setMinimumWidth(70);
         row->addWidget(caption, 0, Qt::AlignTop);
         place_value(spin);
         auto *slider = new QSlider(Qt::Horizontal, line);
@@ -448,7 +472,7 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
   offset_row->setContentsMargins(0, 0, 0, 0);
   offset_row->setSpacing(6);
   auto *offset_caption = new QLabel("Offset", offset_line);
-  offset_caption->setMinimumWidth(72);
+  offset_caption->setMinimumWidth(70);
   offset_row->addWidget(offset_caption, 0, Qt::AlignTop);
   for (int i = 0; i < 2; ++i) {
     offset_[i] = number_field(transforms, QString("fillOffset%1").arg(i), -1000, 1000);
@@ -492,16 +516,22 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
   scale_mode_ = new QComboBox(transforms);
   scale_mode_->setObjectName("fillScaleMode");
   scale_mode_->addItems({"Tiling", "Physical size"});
+  follow_column(scale_mode_);
   mode_form->addRow("Scale mode", scale_mode_);
   physical_size_ = new QWidget(transforms);
   auto *physical_form = new QFormLayout(physical_size_);
   physical_form->setContentsMargins(0, 0, 0, 0);
-  asset_size_ = new QLabel(physical_size_);
-  asset_size_->setObjectName("fillEmbeddedSize");
-  physical_form->addRow(asset_size_);
-  custom_size_ = new QCheckBox("Custom Size", physical_size_);
+  physical_form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+  custom_size_ = new QCheckBox("Custom size", physical_size_);
   custom_size_->setObjectName("fillCustomSize");
   physical_form->addRow(custom_size_);
+  asset_size_ = new QLabel(physical_size_);
+  asset_size_->setObjectName("fillEmbeddedSize");
+  // "No embedded size. Using the custom dimensions below." is wider than the
+  // panel; wrap it rather than widen the column.
+  asset_size_->setWordWrap(true);
+  asset_size_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+  physical_form->addRow(asset_size_);
   for (int axis = 0; axis < 3; ++axis) {
     auto *size = size_cm_[axis] = number_field(
         physical_size_,
@@ -707,7 +737,9 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
   material_mode_->setObjectName("fillMaterialMode");
   material_mode_->setText("Material mode\nNo Resource Selected");
   material_mode_->setToolButtonStyle(Qt::ToolButtonTextOnly);
-  material_mode_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  // A long resource name must not widen the column: the button takes the
+  // column's width, and the full name is in the tooltip.
+  material_mode_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   material_mode_->setMinimumHeight(44);
   material_mode_->setStyleSheet(bts::theme::qss(
       "QToolButton{background:@Raised@;border:1px solid @Border@;padding:6px 8px;text-align:left;color:@Text@;} QToolButton:hover{background:@Hover@;}"));
@@ -758,8 +790,6 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
     enabled->setToolTip("Layer channel. Turning off clears its authored data; Undo restores it.");
     enabled->setProperty("fillChannelToggle", true);
     enabled->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    enabled->setStyleSheet(bts::theme::qss(
-        "QCheckBox{spacing:5px;padding:3px 6px;background:@Raised@;border:1px solid @Border@;color:@Text@;} QCheckBox::indicator{width:16px;height:16px;} QCheckBox:checked{background:@Selection@;border:1px solid @Accent@;color:@Heading@;}"));
     enabled->hide();
     auto *label = new QLabel(channel ? QString("Channel %1").arg(channel) : QString("Base Color"),
                              line);
@@ -772,14 +802,14 @@ FillPanel::FillPanel(QWidget *parent) : QWidget(parent)
       resource_ = choice;
       color_resource_label_ = label;
       choice->setObjectName("fillBaseColorResource");
-      choice->addItems({"Uniform color", "Atom", "Load image…", "From Shelf…", "Texture"});
+      choice->addItems({"Uniform color", "Atom", "Load image…", "From Assets…", "Texture"});
     }
     else {
       channel_resources_[channel - 1] = choice;
       resource_rows_[channel - 1] = line;
       resource_labels_[channel - 1] = label;
       choice->setObjectName(QString("fillChannelResource%1").arg(channel));
-      choice->addItems({"Uniform value", "Load image…", "From Shelf…", "Texture"});
+      choice->addItems({"Uniform value", "Load image…", "From Assets…", "Texture"});
     }
     auto *header_button = channel_headers_[channel] = new QToolButton(line);
     header_button->setObjectName(channel ? QString("fillChannelHeader%1").arg(channel) :
@@ -1280,12 +1310,16 @@ void FillPanel::synchronize(const FillProjection &p)
                                         .arg(p.asset_size_cm[0])
                                         .arg(p.asset_size_cm[1])
                                         .arg(p.asset_size_cm[2]) :
-                                    "No embedded size — set custom dimensions");
+                                    p.custom_size ?
+                                    "No embedded size. Using the custom dimensions below." :
+                                    "No embedded size. Turn on Custom size to set dimensions.");
     physical_size_->setVisible(!match);
     for (int axis = 0; axis < 3; ++axis) {
       const QSignalBlocker size(size_cm_[axis]);
       size_cm_[axis]->setValue(p.custom_size ? p.custom_size_cm[axis] : p.asset_size_cm[axis]);
       size_cm_[axis]->setEnabled(p.physical && p.custom_size);
+      size_cm_[axis]->setToolTip(p.custom_size ? QString() :
+                                                 QString("Turn on Custom size to set dimensions."));
     }
   }
   const QSignalBlocker projection_block(projection_), hardness_block(hardness_),
@@ -1451,6 +1485,7 @@ void FillPanel::update_channel_headers()
     material_mode_->setText("Material mode\n" + (material_mode_text_.isEmpty() ?
                                                      QString("Resource") :
                                                      material_mode_text_));
+  material_mode_->setToolTip(material_mode_->text());
 }
 void FillPanel::set_material_mode_text(const QString &text)
 {

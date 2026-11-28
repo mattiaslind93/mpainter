@@ -3,11 +3,13 @@
 #include "SliderHitArea.hh"
 #include <QApplication>
 #include <QComboBox>
+#include <QGuiApplication>
 #include <QMouseEvent>
 #include <QTabletEvent>
 #include <QPointer>
 #include <QProxyStyle>
 #include <QStyleFactory>
+#include <QStyleHints>
 #include <QStyleOption>
 #include <QPainter>
 #include <QPainterPath>
@@ -52,6 +54,25 @@ class OptionStyle final : public QProxyStyle {
                      QPainter *painter,
                      const QWidget *widget = nullptr) const override
   {
+    if (element == PE_IndicatorArrowDown && qobject_cast<const QComboBox *>(widget)) {
+      // Rules on ::drop-down or ::down-arrow stop Qt from calling this, so leave them out.
+      const bool enabled = option->state & State_Enabled;
+      const QPointF center = QRectF(option->rect).center();
+      painter->save();
+      painter->setRenderHint(QPainter::Antialiasing);
+      painter->setPen(QPen(QColor(enabled ? ButtonText : Disabled),
+                           1.5,
+                           Qt::SolidLine,
+                           Qt::RoundCap,
+                           Qt::RoundJoin));
+      QPainterPath chevron;
+      chevron.moveTo(center.x() - 3.5, center.y() - 1.5);
+      chevron.lineTo(center.x(), center.y() + 2);
+      chevron.lineTo(center.x() + 3.5, center.y() - 1.5);
+      painter->drawPath(chevron);
+      painter->restore();
+      return;
+    }
     if (element != PE_IndicatorCheckBox && element != PE_IndicatorItemViewItemCheck &&
         element != PE_IndicatorRadioButton && element != PE_IndicatorMenuCheckMark)
     {
@@ -224,6 +245,8 @@ QPalette palette()
 }
 void apply(QApplication &app)
 {
+  // Title bars and system dialogs follow the app's dark theme, not the OS setting.
+  QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Dark);
   app.installEventFilter(new SliderHitFilter(&app));
   app.setStyle(new OptionStyle);
   app.setPalette(palette());
@@ -245,8 +268,16 @@ void apply(QApplication &app)
   QPushButton { background: @Raised@; color: @ButtonText@; border: 1px solid @Border@;
     border-radius: @Radius@; padding: 4px 8px; min-height: 20px; }
   QPushButton:hover { background: @Hover@; }
-  QPushButton:pressed, QPushButton:checked { background: @Selection@; color: @Heading@; }
+  QPushButton:pressed { background: @Selection@; color: @Heading@; }
+  /* A toggle that is on is not the selected thing: neutral gray with a 1 px
+     accent edge and Heading text (Accent text on Raised is 1.9:1). ui.md §3.4. */
+  QPushButton:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
   QPushButton:default, QPushButton:focus { border-color: @Accent@; }
+  /* Advanced setup is a secondary action; a focus or auto-default ring in
+     Accent made it look like the selected or primary button (P3-g). */
+  QPushButton#configureSkewBaking:focus, QPushButton#configureSkewBaking:default {
+    border-color: @Border@;
+  }
   QPushButton:disabled { background: @Surface@; color: @Disabled@; }
   QAbstractItemView { background: @Canvas@; alternate-background-color: @ListAlternate@;
     color: @Text@; border: 1px solid @Border@; selection-background-color: @Selection@;
@@ -272,40 +303,53 @@ void apply(QApplication &app)
   QLabel#projectSection { color: @Heading@; font-weight: 600; }
   QLabel#projectValidationError { color: @Error@; }
   QLabel#uvWorkflowDescription { color: @Muted@; }
+  QLabel#minimumSizeHint, QLabel#minimumFlowHint { color: @Muted@; }
 
   QMainWindow, QWidget#workspaceRoot, QWidget#toolRail, QWidget#utilityRail,
   QWidget#materialProperties, QScrollArea#propertiesScroll {
     background: @Surface@; color: @Heading@;
   }
   QWidget#contextToolbar, QWidget#shelfFilter { background: @Header@; }
+  QFrame#contextToolbarOverflow { background: @Header@; border: 1px solid @Separator@; }
   QWidget#dockHeader { background: @Surface@; border-bottom: 1px solid @Separator@; }
   QLabel#dockTitle { color: @Heading@; font-size: 11px; font-weight: 600; }
   QLabel#sectionTitle { color: @Heading@; font-weight: 600; }
   /* A section heading sits one step up the surface ladder from the panel it
      divides, so the band itself says "this is a heading". ui.md §3.1, §7.1. */
-  QLabel#propertySectionTitle, QToolButton#propertySectionTitle {
-    color: @Muted@; font-weight: 600; letter-spacing: 0.5px;
+  QLabel#propertySectionTitle, QToolButton#propertySectionTitle,
+  QToolButton[sectionTitle="true"], QToolButton[sectionTitle="true"]:checked,
+  QToolButton#fillTransformDisclosure, QToolButton#fill3dDisclosure,
+  QToolButton#fillWarpDisclosure {
+    color: @SectionTitle@; font-weight: 600; letter-spacing: 0.5px;
     background: @SectionHeader@; border: none; border-radius: @Radius@;
     padding: 4px 6px; text-align: left;
   }
-  QToolButton#propertySectionTitle:hover { background: @Raised@; color: @Text@; }
-  QToolButton#propertySectionTitle:pressed { background: @Hover@; }
+  QToolButton#propertySectionTitle:hover, QToolButton[sectionTitle="true"]:hover,
+  QToolButton#fillTransformDisclosure:hover, QToolButton#fill3dDisclosure:hover,
+  QToolButton#fillWarpDisclosure:hover {
+    background: @Raised@; color: @Text@;
+  }
+  QToolButton#propertySectionTitle:pressed, QToolButton[sectionTitle="true"]:pressed,
+  QToolButton#fillTransformDisclosure:pressed, QToolButton#fill3dDisclosure:pressed,
+  QToolButton#fillWarpDisclosure:pressed {
+    background: @Hover@;
+  }
   QLabel { color: @Text@; background: transparent; }
   QLabel:disabled { color: @Muted@; }
   QSplitter::handle { background: @Separator@; }
   QSplitter::handle:hover { background: @Accent@; }
   QToolButton { background: @Tool@; border: 1px solid transparent; border-radius: @Radius@; color: @Text@; }
   QToolButton:hover { background: @Hover@; border-color: @Hover@; }
-  QToolButton:checked { background: @Selection@; color: @Heading@; border-color: @Accent@; }
+  QToolButton:checked { background: @Raised@; color: @Heading@; border-color: @Accent@; }
   QWidget#assetShelf, QWidget#textureSetPanel { background: @Canvas@; }
-  QListWidget#shelfCategories { background: @Canvas@; border-bottom: 1px solid @Separator@; padding: 2px; }
+  QListWidget#shelfCategories { background: @Canvas@; padding: 2px 0; }
   QListWidget#shelfCategories::item { background: transparent; border: none; padding: 0; }
   QListWidget#shelfAssets { background: @Canvas@; padding: 2px; }
   QListWidget#shelfAssets::item { padding: 0; border: 0; }
   QToolButton:disabled { color: @Muted@; background: transparent; border-color: transparent; }
   QToolButton:checked:disabled, QPushButton:checked:disabled,
   QCheckBox[fillChannelToggle="true"]:checked:disabled {
-    background: @ListSelection@; border-color: @Accent@; color: @Disabled@;
+    background: @Surface@; border-color: @Hover@; color: @Disabled@;
   }
   QToolButton::menu-indicator { image: none; }
   QToolButton#shelfCategoryChip { background: @Canvas@; border: 1px solid @Hover@; padding: 2px 4px; }
@@ -314,13 +358,15 @@ void apply(QApplication &app)
     border-radius: @Radius@; min-height: 20px; padding: 0 4px;
   }
   QLineEdit:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: @Accent@; }
-  QLineEdit:disabled, QDoubleSpinBox:disabled, QComboBox:disabled { color: @Muted@; }
-  QComboBox::drop-down { width: 14px; border: none; }
+  QLineEdit:disabled, QComboBox:disabled { color: @Muted@; }
+  QAbstractSpinBox:disabled, QAbstractSpinBox:disabled QLineEdit {
+    color: @Disabled@; background: transparent;
+  }
   QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width: 12px; border: none; }
   QTabWidget::pane { background: @Surface@; border: none; border-top: 1px solid @Separator@; }
   QTabBar::tab {
     color: @TabText@; background: @Tab@; border: 1px solid transparent;
-    padding: 0 8px; height: 32px; font-size: 10px; font-weight: 600;
+    padding: 0 8px; height: 32px; font-size: 11px; font-weight: 600;
   }
   QTabBar::tab:selected { background: @Surface@; border-top-color: @Accent@; color: @Heading@; }
   QTabBar::tab:hover { background: @Hover@; }
@@ -329,7 +375,7 @@ void apply(QApplication &app)
   QListWidget::item:selected { background: @ListSelection@; border-color: @Accent@; color: @Heading@; }
   QListWidget::item:hover { background: @Hover@; }
   QListWidget#layerStack::item { padding: 0; }
-  QListWidget#shelfCategories { border-right: 1px solid @Separator@; font-size: 10px; }
+  QListWidget#shelfCategories { border: none; border-right: 1px solid @Separator@; font-size: 10px; }
   QListWidget#shelfCategories::item { min-height: 18px; }
   QPlainTextEdit { background: @Canvas@; color: @Text@; border: 1px solid @Border@; }
   QSlider::groove:horizontal { height: 2px; background: @Border@; }
@@ -364,12 +410,13 @@ void apply(QApplication &app)
   QMenuBar::item:selected { background: @Selection@; }
   QToolTip { background: @Menu@; color: @Heading@; border: 1px solid @Hover@; }
   QCheckBox[fillChannelToggle="true"] {
-    spacing: 6px; padding: 4px 6px; color: @Text@; background: @Hover@; border: 1px solid @Hover@;
+    spacing: 0; padding: 4px 6px; color: @Text@; background: @Hover@; border: 1px solid @Hover@;
     border-radius: @Radius@;
   }
-  QCheckBox[fillChannelToggle="true"]:checked { background: @Selection@; border-color: @Accent@; color: @Heading@; }
+  QCheckBox[fillChannelToggle="true"]::indicator { width: 0; height: 0; border: 0; image: none; }
+  QCheckBox[fillChannelToggle="true"]:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
   QToolButton[artistChannelToggle="true"] { background: @Hover@; border: 1px solid @Hover@; color: @Text@; }
-  QToolButton[artistChannelToggle="true"]:checked { background: @Selection@; border-color: @Accent@; color: @Heading@; }
+  QToolButton[artistChannelToggle="true"]:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
   QToolButton#fillMaterialMode, QToolButton[fillChannelHeader="true"] {
     background: @Hover@; border: 1px solid @Hover@; padding: 4px 8px; text-align: left;
   }
@@ -384,6 +431,9 @@ void apply(QApplication &app)
   QComboBox { background: @MenuButton@; }
   QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: @ToolbarItem@; }
   QWidget#toolRail QToolButton:checked, QWidget#utilityRail QToolButton:checked { background: @Selection@; }
+  QWidget#utilityRail QToolButton[panelOpen="true"] { background: @Selection@; }
+  QWidget#utilityRail QToolButton[toggleButton="true"], QWidget#utilityRail QToolButton[toggleButton="true"]:checked { background: transparent; border-color: transparent; }
+  QFrame#utilityRailDivider { background: @Separator@; border: none; }
   QScrollBar::handle:hover { background: @ScrollHover@; }
 )")));
 }

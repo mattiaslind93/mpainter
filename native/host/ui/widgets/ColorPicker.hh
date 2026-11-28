@@ -20,6 +20,8 @@ class ColorPicker final : public QWidget {
   ~ColorPicker() override;
   void retire_callbacks() noexcept;
   void set_color(const PickerColor &);
+  // Window title of the popup, e.g. "Base color" or "Secondary color".
+  void set_title(const QString &);
   // UI label only; conversion continues to use the existing native working space.
   void set_working_space_label(const QString &);
   // Show the colour as a small filled rectangle beside its label rather than as
@@ -35,7 +37,12 @@ class ColorPicker final : public QWidget {
     return linear_;
   }
   void accept_sample(const PickerColor &);
-  std::function<void()> started, finished, pick_requested;
+  // Opens the same popup as a click on the swatch, so a second view of the colour
+  // (the tool rail colour pair) edits through this picker.
+  void open_popup();
+  // Runs after every redraw of the swatch, whatever changed the colour: the wheel,
+  // set_color, accept_sample or the popup fields.
+  std::function<void()> started, finished, pick_requested, shown;
   std::function<void(const PickerColor &)> changed;
 
  private:

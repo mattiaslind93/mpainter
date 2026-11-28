@@ -63,15 +63,24 @@ connect(brush_pressure_[0], &QToolButton::toggled, this, [this](bool value) {
 });
 auto *minimum_size_line = new QWidget(brush_controls_);
 auto *minimum_size_layout = row(minimum_size_line);
-minimum_size_layout->addWidget(new QLabel("Minimum size (%)", minimum_size_line));
+auto *minimum_size_label = new QLabel("Minimum size", minimum_size_line);
+minimum_size_label->setToolTip("Used when Size is controlled by pen pressure");
+minimum_size_layout->addWidget(minimum_size_label);
 brush_minimum_[0] = new bts::NumericSpinBox(minimum_size_line);
 brush_minimum_[0]->setRange(0, 100);
 brush_minimum_[0]->setDecimals(1);
+brush_minimum_[0]->setSuffix(" %");
 brush_minimum_[0]->setValue(5);
 brush_minimum_[0]->setKeyboardTracking(false);
 brush_minimum_[0]->setObjectName("brushMinimumSize");
+brush_minimum_[0]->setToolTip("Used when Size is controlled by pen pressure");
 minimum_size_layout->addWidget(brush_minimum_[0]);
 brush_section->add(minimum_size_line);
+brush_minimum_hint_[0] = new QLabel("Used when Size is controlled by pen pressure", brush_controls_);
+brush_minimum_hint_[0]->setObjectName("minimumSizeHint");
+brush_minimum_hint_[0]->setWordWrap(true);
+brush_minimum_hint_[0]->hide();
+brush_section->add(brush_minimum_hint_[0]);
 connect(brush_minimum_[0], &QDoubleSpinBox::valueChanged, this, [this](double value) {
   if (callbacks_.brush_minimum_changed)
     callbacks_.brush_minimum_changed(0, value);
@@ -108,15 +117,24 @@ connect(brush_pressure_[1], &QToolButton::toggled, this, [this](bool value) {
 });
 auto *minimum_flow_line = new QWidget(brush_controls_);
 auto *minimum_flow_layout = row(minimum_flow_line);
-minimum_flow_layout->addWidget(new QLabel("Minimum flow (%)", minimum_flow_line));
+auto *minimum_flow_label = new QLabel("Minimum flow", minimum_flow_line);
+minimum_flow_label->setToolTip("Used when Flow is controlled by pen pressure");
+minimum_flow_layout->addWidget(minimum_flow_label);
 brush_minimum_[1] = new bts::NumericSpinBox(minimum_flow_line);
 brush_minimum_[1]->setRange(0, 100);
 brush_minimum_[1]->setDecimals(1);
+brush_minimum_[1]->setSuffix(" %");
 brush_minimum_[1]->setValue(5);
 brush_minimum_[1]->setKeyboardTracking(false);
 brush_minimum_[1]->setObjectName("brushMinimumFlow");
+brush_minimum_[1]->setToolTip("Used when Flow is controlled by pen pressure");
 minimum_flow_layout->addWidget(brush_minimum_[1]);
 brush_section->add(minimum_flow_line);
+brush_minimum_hint_[1] = new QLabel("Used when Flow is controlled by pen pressure", brush_controls_);
+brush_minimum_hint_[1]->setObjectName("minimumFlowHint");
+brush_minimum_hint_[1]->setWordWrap(true);
+brush_minimum_hint_[1]->hide();
+brush_section->add(brush_minimum_hint_[1]);
 connect(brush_minimum_[1], &QDoubleSpinBox::valueChanged, this, [this](double value) {
   if (callbacks_.brush_minimum_changed)
     callbacks_.brush_minimum_changed(1, value);
@@ -302,6 +320,10 @@ alignment_layout->addWidget(new QLabel("Alignment", alignment_line));
 brush_alignment_ = new QComboBox(alignment_line);
 brush_alignment_->setObjectName("brushAlignment");
 brush_alignment_->addItems({"Camera", "Tangent | Wrap", "Tangent | Planar", "UV"});
+// Follow the row, not the longest item, so the row shrinks with the panel.
+brush_alignment_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+brush_alignment_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+brush_alignment_->setMinimumContentsLength(1);
 alignment_layout->addWidget(brush_alignment_);
 alignment_section->add(alignment_line);
 auto *cull_line = new QWidget(brush_controls_);

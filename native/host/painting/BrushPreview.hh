@@ -43,6 +43,11 @@ class BrushPreview final : public QWidget {
   {
     return image_;
   }
+  // Widget size in device pixels: what a renderer should produce for a sharp result.
+  QSize target_pixel_size() const
+  {
+    return (QSizeF(size()) * devicePixelRatioF()).toSize();
+  }
   int generations() const
   {
     return generations_;
@@ -53,8 +58,20 @@ class BrushPreview final : public QWidget {
   {
     QPainter painter(this);
     painter.fillRect(rect(), QColor(bts::theme::Surface));
-    if (!image_.isNull())
-      painter.drawImage(rect(), image_);
+    if (image_.isNull())
+      return;
+    // The renderer's fixed-size result is resampled once to the widget's
+    // device pixels and tagged with the ratio, so it is not upscaled by the
+    // paint engine with visible steps (ui.md 6.3).
+    const auto ratio = devicePixelRatioF();
+    const auto target = target_pixel_size();
+    if (scaled_.isNull() || scaled_source_ != image_.cacheKey() || scaled_.size() != target) {
+      scaled_ = image_.scaled(target, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+      scaled_.setDevicePixelRatio(ratio);
+      scaled_source_ = image_.cacheKey();
+    }
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    painter.drawImage(rect(), scaled_);
   }
 
  private:
@@ -148,7 +165,8 @@ class BrushPreview final : public QWidget {
     return key;
   }
   Renderer render_;
-  QImage image_;
+  QImage image_, scaled_;
+  qint64 scaled_source_ = 0;
   std::optional<Key> desired_, displayed_;
   std::optional<std::pair<Key, BrushSettings>> pending_;
   bool queued_ = false, in_flight_ = false;

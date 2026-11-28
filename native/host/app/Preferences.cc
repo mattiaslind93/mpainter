@@ -3,6 +3,7 @@
 #include "NumericLocale.hh"
 #include "Preferences.hh"
 #include "BlendLibraryPreferences.hh"
+#include <QFileDialog>
 #include <QListWidget>
 #include <QHBoxLayout>
 #include <QDialog>
@@ -80,13 +81,13 @@ void show_preferences(QWidget *parent,
   layout->addWidget(tabs);
   auto *shelf_page = new QWidget(tabs);
   auto *shelf_layout = new QFormLayout(shelf_page);
-  tabs->addTab(shelf_page, "Shelf");
-  shelf_layout->addRow(new QLabel("Shelf Locations", shelf_page));
+  tabs->addTab(shelf_page, "Assets");
+  shelf_layout->addRow(new QLabel("Asset locations", shelf_page));
   if (project_open)
     shelf_layout->addRow(
-        new QLabel("Shelf locations cannot be changed while a project is open.", shelf_page));
+        new QLabel("Asset locations cannot be changed while a project is open.", shelf_page));
   for (const auto &location :
-       {std::pair{QString("User shelf"), shelf},
+       {std::pair{QString("User assets"), shelf},
         std::pair{QString("Built-in"), QString("Application generators and material presets")}})
   {
     auto *path = new QLineEdit(location.second, shelf_page);
@@ -117,11 +118,14 @@ void show_preferences(QWidget *parent,
   auto *library_path = new QLineEdit(library_page);
   library_path->setObjectName("materialLibraryPath");
   library_path->setPlaceholderText("Absolute folder or .blend path");
+  auto *library_browse = new QPushButton("Browse…", library_page);
+  library_browse->setObjectName("browseMaterialLibrary");
   auto *library_add = new QPushButton("Add", library_page);
   library_add->setObjectName("addMaterialLibrary");
   auto *library_remove = new QPushButton("Remove", library_page);
   library_remove->setObjectName("removeMaterialLibrary");
   library_row->addWidget(library_path, 1);
+  library_row->addWidget(library_browse);
   library_row->addWidget(library_add);
   library_row->addWidget(library_remove);
   library_layout->addLayout(library_row);
@@ -130,6 +134,12 @@ void show_preferences(QWidget *parent,
   library_error->setStyleSheet(bts::theme::qss("color: @Error@"));
   library_error->setWordWrap(true);
   library_layout->addWidget(library_error);
+  QObject::connect(library_browse, &QPushButton::clicked, &dialog, [&] {
+    const auto selected = QFileDialog::getExistingDirectory(
+        &dialog, "Material library", library_path->text());
+    if (!selected.isEmpty())
+      library_path->setText(selected);
+  });
   QObject::connect(library_add, &QPushButton::clicked, &dialog, [&] {
     try {
       const auto path = validated_material_library_path(library_path->text());
@@ -154,6 +164,7 @@ void show_preferences(QWidget *parent,
     spin->setObjectName(name);
     spin->setLocale(QLocale::c());
     spin->setDecimals(6);
+    spin->setSuffix(" m");
     spin->setRange(ViewportClipping::minimum_near, ViewportClipping::maximum_plane);
     spin->setValue(value);
     spin->setKeyboardTracking(false);
@@ -163,10 +174,10 @@ void show_preferences(QWidget *parent,
        *clip_end = number("viewportClipEnd", current.far_plane);
   clip_start->setSingleStep(.01);
   clip_end->setSingleStep(100);
-  form->addRow("Clip Start", clip_start);
-  form->addRow("Clip End", clip_end);
+  form->addRow("Clip start", clip_start);
+  form->addRow("Clip end", clip_end);
   auto *hint = new QLabel(
-      "Free orbit view only. Imported cameras retain their own clipping until you navigate.\nOrthographic depth spans ±Clip End around the view.",
+      "Free orbit view only. Imported cameras retain their own clipping until you navigate.\nOrthographic depth spans ±Clip end around the view.",
       viewport_page);
   hint->setWordWrap(true);
   form->addRow(hint);
@@ -184,7 +195,7 @@ void show_preferences(QWidget *parent,
     ViewportClipping value{clip_start->value(), clip_end->value()};
     const bool valid = value.valid();
     buttons->button(QDialogButtonBox::Ok)->setEnabled(valid);
-    error->setText(valid ? QString{} : "Clip Start must be positive and smaller than Clip End.");
+    error->setText(valid ? QString{} : "Clip start must be positive and smaller than Clip end.");
     if (valid)
       preview(value);
   };

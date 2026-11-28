@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "MeshMapsPanel.hh"
+#include "Glyph.hh"
 #include "Theme.hh"
 #include <QHeaderView>
 #include <algorithm>
@@ -107,7 +108,8 @@ void MeshMapsPanel::synchronize(const TextureSet *set)
     }
     auto *button = new QToolButton(maps_);
     button->setObjectName("meshMapRemove");
-    button->setText("×");
+    button->setIcon(icon(Glyph::Close));
+    button->setIconSize(QSize(bts::theme::RowIconPx, bts::theme::RowIconPx));
     button->setEnabled(map);
     button->setToolTip("Remove mesh map");
     // Without a fixed size the themed padding made this button as wide as the name

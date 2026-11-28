@@ -31,7 +31,7 @@ if (workspace) {
                                 (asset.fill_preset && asset.fill_preset->native_material &&
                                          !asset.fill_preset->native_material->warnings.isEmpty() ?
                                      " with warnings — see Console" :
-                                     " — select it in Shelf to add a fill layer"));
+                                     " — select it in Assets to add a fill layer"));
         },
         [&](const QString &error) {
           workspace->set_status("Native material import failed: " + error);
@@ -54,7 +54,7 @@ if (workspace) {
         workspace->append_console("Imported Principled channel preset: " + name +
                                   " (Color → ACEScg; scalar images → Non-Color/raw)");
         workspace->statusBar()->showMessage(
-            "Imported " + name + " — select it in Shelf to add a fill layer", 8000);
+            "Imported " + name + " — select it in Assets to add a fill layer", 8000);
       };
   QObject::connect(
       native_material_action, &QAction::triggered, workspace, [&, install_native_blend_material] {
@@ -87,6 +87,11 @@ if (workspace) {
     if (asset_progress)
       asset_progress->fail("Material loading cancelled");
     workspace->set_status("Native material loading cancelled");
+  });
+  // Shown only while a native material is loading; refreshed each time the menu opens.
+  cancel_native->setVisible(false);
+  QObject::connect(file_menu, &QMenu::aboutToShow, cancel_native, [&, cancel_native] {
+    cancel_native->setVisible(native_material_loader && native_material_loader->pending());
   });
   auto *library_action = file_menu->addAction("Browse Blender Asset Library…");
   library_action->setObjectName("browseBlendAssetLibraryAction");
@@ -145,6 +150,7 @@ if (workspace) {
     button->setFixedSize(38, 24);
   }
   auto *edit_menu = new QMenu("&Edit", workspace);
+  edit_menu->setObjectName("projectEditMenu");
   workspace->menuBar()->insertMenu(existing.isEmpty() ? nullptr : existing.front(), edit_menu);
   edit_menu->addAction(workspace->findChild<QAction *>("shelfPreferencesAction"));
   auto *input_menu = workspace->findChild<QMenu *>("viewportMenu");
@@ -180,7 +186,7 @@ if (workspace) {
     button->setDefaultAction(action);
   }
   refresh_history_actions();
-  auto *configure = edit_menu->addAction("Project Configuration…");
+  auto *configure = edit_menu->addAction("Project settings…");
   configure->setObjectName("projectConfiguration");
   QObject::connect(configure, &QAction::triggered, workspace, [&] {
     if (opening_project) {
@@ -389,13 +395,29 @@ if (workspace) {
       return;
     begin_open_document(path, true);
   });
-  if (!recovery.entries().empty())
+  // Every autosave stays in the store; only one newer than the last clean exit is news.
+  if (const auto entry = recovery.unclean_entry(
+          QSettings("mPainter", "Recovery").value("dismissedNotice").toString()))
+  {
+    const auto key = bts::RecoveryStore::notice_key(*entry);
+    const auto when = QLocale::system().toString(QFileInfo(entry->path).lastModified(),
+                                                  QLocale::ShortFormat);
     workspace->append_console("Recovery snapshots available: File → Recover snapshot…");
+    workspace->show_notice(
+        "An unsaved project from " + when + " can be recovered.",
+        "Recover",
+        [recover] { recover->trigger(); },
+        "Discard",
+        "Hide this notice. The snapshot stays available under File > Recover snapshot…",
+        [key] { QSettings("mPainter", "Recovery").setValue("dismissedNotice", key); });
+  }
   menu->addSeparator();
   auto *save = menu->addAction("&Save");
+  save->setObjectName("saveProject");
   save->setShortcut(QKeySequence::Save);
   QObject::connect(save, &QAction::triggered, workspace, [&] { choose_save(false); });
   auto *save_as = menu->addAction("Save &As…");
+  save_as->setObjectName("saveProjectAs");
   save_as->setShortcut(QKeySequence::SaveAs);
   QObject::connect(save_as, &QAction::triggered, workspace, [&] { choose_save(true); });
 }
@@ -572,4 +594,53 @@ if (workspace) {
                               return host.prepare_mesh_export(*document, displaced, normals);
                             });
   });
+}
+if (workspace) {
+  // Final order of File and Edit. The actions are created above in several steps; they keep
+  // their objectNames and are only moved. Harness code finds them by name or by menu text.
+  const auto named = [&](const char *name) { return workspace->findChild<QAction *>(name); };
+  const auto reorder = [](QMenu *menu, const QList<QAction *> &order) {
+    const auto old = menu->actions();
+    for (auto *action : old)
+      menu->removeAction(action);
+    for (auto *action : old)
+      if (action->isSeparator())
+        delete action;
+    for (auto *action : order) {
+      if (action)
+        menu->addAction(action);
+      else
+        menu->addSeparator();
+    }
+  };
+  auto *file_menu = workspace->findChild<QMenu *>("projectFileMenu");
+  auto *import_menu = new QMenu("Import", file_menu);
+  import_menu->setObjectName("projectImportMenu");
+  for (const char *name : {"importBlendMaterialAction",
+                           "importNativeBlendMaterialAction",
+                           "browseBlendAssetLibraryAction",
+                           "browseBlendChannelLibraryAction"})
+    import_menu->addAction(named(name));
+  reorder(file_menu,
+          {named("newProject"),
+           named("openProject"),
+           named("recoverProject"),
+           nullptr,
+           named("saveProject"),
+           named("saveProjectAs"),
+           named("saveProjectTemplate"),
+           nullptr,
+           import_menu->menuAction(),
+           named("cancelNativeMaterialLoading"),
+           nullptr,
+           named("exportTextures"),
+           named("exportMesh"),
+           nullptr,
+           named("reassignTextureSets"),
+           named("projectConfiguration")});
+  reorder(workspace->findChild<QMenu *>("projectEditMenu"),
+          {named("undoDocument"),
+           named("redoDocument"),
+           nullptr,
+           named("shelfPreferencesAction")});
 }

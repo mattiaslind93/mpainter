@@ -61,8 +61,15 @@ struct RenderController::Impl {
   Impl(WorkspaceShell *s, RenderHooks h, RenderController *o)
       : shell(s), hooks(std::move(h)), owner(o)
   {
-    auto *menu = s->menuBar()->addMenu("&Mode");
+    auto *menu = new QMenu("&Mode", s);
     menu->setObjectName("renderModeMenu");
+    QAction *before = nullptr;
+    for (auto *a : s->menuBar()->actions())
+      if (a->menu() && a->menu()->title() == "&Window") {
+        before = a;
+        break;
+      }
+    s->menuBar()->insertMenu(before, menu);
     paint = menu->addAction("Painting — EEVEE");
     paint->setObjectName("paintingMode");
     paint->setShortcut(QKeySequence(Qt::Key_F9));

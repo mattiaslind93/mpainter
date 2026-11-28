@@ -1121,11 +1121,11 @@ const auto discard_or_save = [&] {
   viewport->end_paint(false);
   if (!dirty)
     return true;
-  const auto answer = QMessageBox::warning(workspace,
-                                           "Unsaved project",
-                                           "Save changes to this project?",
-                                           QMessageBox::Save | QMessageBox::Discard |
-                                               QMessageBox::Cancel,
-                                           QMessageBox::Save);
+  const auto answer = QMessageBox::question(workspace,
+                                            "Unsaved project",
+                                            "Save changes to this project?",
+                                            QMessageBox::Save | QMessageBox::Discard |
+                                                QMessageBox::Cancel,
+                                            QMessageBox::Save);
   return answer == QMessageBox::Discard || (answer == QMessageBox::Save && choose_save(false));
 };

@@ -99,7 +99,7 @@ try:
                 ids = [x['id'] for x in c['artist_channels']]
                 assert 3 not in ids and 4 in ids and 14 in ids, (stage, ids)
                 assert 'No properties' not in c['properties_title']
-                assert all(0 <= int(row['opacity']) <= 100 and '.' not in row['opacity'] for row in c['rows'])
+                assert all(0 <= int(row['opacity'].removesuffix(' %')) <= 100 and '.' not in row['opacity'] for row in c['rows'])
                 assert all(row['height'] == (26 if row['effect'] else 44) for row in c['rows'])
                 assert all(card['name'] in card['tooltip'] for card in c['shelf_cards'])
                 if name in ('smart-materials', 'smart-masks'):
@@ -112,7 +112,7 @@ try:
                     assert selected[0]['mask_effect'], stage
                 if name == 'baking':
                     assert c['low_poly_visible'] and c['low_poly_checked']
-                    assert c['low_poly_text'] == 'Use Low Poly Mesh as High Poly Mesh'
+                    assert c['low_poly_text'] == 'Use low poly mesh as high poly mesh'
                     assert c['low_poly_common_parent'] == 'bakingCommonParameters'
                 if name == 'layer-stack':
                     assert c['layer_list_height'] >= 200, stage

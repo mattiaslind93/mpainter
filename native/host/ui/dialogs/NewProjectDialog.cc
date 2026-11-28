@@ -112,14 +112,14 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
     catch (const std::exception &) {
     }
   }
-  auto *file_label = new QLabel(tr("&File"), this);
+  auto *file_label = new QLabel(tr("File"), this);
   mesh_path_ = new QLineEdit(this);
   mesh_path_->setObjectName("meshPath");
   mesh_path_->setReadOnly(true);
   mesh_path_->setPlaceholderText(tr("Select a mesh scene or Blender library"));
   mesh_path_->setAccessibleName(tr("Mesh file path"));
   file_label->setBuddy(mesh_path_);
-  select_mesh_ = new QPushButton(tr("&Select…"), this);
+  select_mesh_ = new QPushButton(tr("Select…"), this);
   select_mesh_->setObjectName("selectMesh");
   select_mesh_->setAutoDefault(false);
   file_row->addWidget(file_label);
@@ -166,13 +166,13 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
   resolution_->setAccessibleName(tr("Document resolution"));
   resolution_->setCurrentIndex(resolution_->findData(int(DocumentResolution::Pixels1024)));
   resolution_->setMinimumWidth(92);
-  settings->addRow(tr("&Document Resolution"), resolution_);
+  settings->addRow(tr("Document resolution"), resolution_);
   normal_format_ = new QComboBox(this);
   normal_format_->setObjectName("normalMapFormat");
   normal_format_->setAccessibleName(tr("Normal map format"));
   normal_format_->addItems({QStringLiteral("OpenGL"), QStringLiteral("DirectX")});
   normal_format_->setMinimumWidth(92);
-  settings->addRow(tr("&Normal Map Format"), normal_format_);
+  settings->addRow(tr("Normal map format"), normal_format_);
   tangent_per_fragment_ = new QCheckBox("Compute tangent space per fragment", this);
   tangent_per_fragment_->setObjectName("newTangentPerFragment");
   settings->addRow(tangent_per_fragment_);
@@ -202,7 +202,7 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
   auto *uv_settings = new QVBoxLayout;
   uv_settings->setContentsMargins(16, 0, 0, 0);
   uv_settings->setSpacing(8);
-  preserve_tiles_ = new QCheckBox(tr("Use UV &Tile workflow"), this);
+  preserve_tiles_ = new QCheckBox(tr("Use UV tile workflow"), this);
   preserve_tiles_->setObjectName("preserveUvTiles");
   uv_description_ = new QLabel(this);
   uv_description_->setObjectName("uvWorkflowDescription");
@@ -232,6 +232,16 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
   utility_maps_->setTextElideMode(Qt::ElideNone);
   utility_maps_->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
   layout->addWidget(utility_maps_);
+  auto *utility_maps_empty = new QLabel(tr("No utility maps selected"), this);
+  utility_maps_empty->setObjectName("projectUtilityMapsEmpty");
+  utility_maps_empty->setWordWrap(true);
+  layout->addWidget(utility_maps_empty);
+  const auto update_utility_maps = [this, utility_maps_empty] {
+    const bool empty = utility_maps_->count() == 0;
+    utility_maps_->setVisible(!empty);
+    utility_maps_empty->setVisible(empty);
+  };
+  update_utility_maps();
   auto *naming = new QLabel(tr("Naming: TextureSet_normal_base, TextureSet_ambient_occlusion"),
                             this);
   naming->setWordWrap(true);
@@ -300,7 +310,7 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
     });
     picker->open();
   });
-  connect(add_maps, &QPushButton::clicked, this, [this] {
+  connect(add_maps, &QPushButton::clicked, this, [this, update_utility_maps] {
     auto *picker = new bts::FileDialog(this,
                                        tr("Import images"),
                                        QDir::homePath(),
@@ -309,7 +319,10 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
     picker->setFileMode(QFileDialog::ExistingFiles);
     picker->setOption(QFileDialog::DontUseNativeDialog);
     picker->setAttribute(Qt::WA_DeleteOnClose);
-    connect(picker, &QFileDialog::filesSelected, this, [this](const QStringList &files) {
+    connect(picker,
+            &QFileDialog::filesSelected,
+            this,
+            [this, update_utility_maps](const QStringList &files) {
       for (const auto &path : files) {
         const auto absolute = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
         if (utility_maps_->findItems(absolute, Qt::MatchExactly).isEmpty()) {
@@ -317,12 +330,14 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
           item->setToolTip(absolute);
         }
       }
+      update_utility_maps();
       validate_options();
     });
     picker->open();
   });
-  connect(clear_maps, &QPushButton::clicked, this, [this] {
+  connect(clear_maps, &QPushButton::clicked, this, [this, update_utility_maps] {
     utility_maps_->clear();
+    update_utility_maps();
     validate_options();
   });
 
@@ -330,13 +345,15 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
   validation_error_->setObjectName("projectValidationError");
   validation_error_->setWordWrap(true);
   validation_error_->setTextFormat(Qt::PlainText);
-  validation_error_->setVisible(false);
+  validation_error_->setText(tr("Choose a mesh file to start."));
+  validation_error_->setVisible(true);
   layout->addWidget(validation_error_);
   layout->addStretch();
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
   buttons->setObjectName("projectButtons");
   ok_ = buttons->button(QDialogButtonBox::Ok);
   ok_->setObjectName("createProject");
+  ok_->setText(tr("Create project"));
   ok_->setIcon(QIcon());
   ok_->setDefault(true);
   ok_->setEnabled(false);

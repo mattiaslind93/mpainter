@@ -4,6 +4,8 @@
 #include "Performance.hh"
 #include "FillTextureIO.hh"
 #include "BitmapMask.hh"
+#include "Glyph.hh"
+#include "Theme.hh"
 #include <QApplication>
 #include <QAction>
 #include <QEvent>
@@ -47,7 +49,8 @@ ResourceMonitor::ResourceMonitor(QWidget *owner, ResourceMonitorHooks hooks)
   layout->addStretch();
   auto *button = new QToolButton(bar);
   button->setObjectName("resourceUpdateMenuButton");
-  button->setText("⇄");
+  button->setIcon(icon(Glyph::Swap));
+  button->setIconSize(QSize(bts::theme::RowIconPx, bts::theme::RowIconPx));
   button->setToolTip("Resource updates");
   button->setPopupMode(QToolButton::InstantPopup);
   layout->addWidget(button);

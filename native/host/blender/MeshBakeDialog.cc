@@ -291,7 +291,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   diffusion->setObjectName("bakeDiffusion");
   diffusion->setChecked(initial.options.diffusion);
   right->addRow(diffusion);
-  auto *source = new QCheckBox("Use Low Poly Mesh as High Poly Mesh", common);
+  auto *source = new QCheckBox("Use low poly mesh as high poly mesh", common);
   source->setObjectName("bakeUseProjectMesh");
   source->setChecked(initial.options.use_project_mesh);
   right->insertRow(1, source);
@@ -484,7 +484,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
                            "No textures selected for baking");
     QStringList reasons;
     if (!source->isChecked() && high_files->count() == 0)
-      reasons << "Add a high-poly mesh or enable Use Low Poly Mesh as High Poly Mesh";
+      reasons << "Add a high-poly mesh or enable Use low poly mesh as high poly mesh";
     if (!enabled)
       reasons << "Select at least one mesh map";
     if (!selected)

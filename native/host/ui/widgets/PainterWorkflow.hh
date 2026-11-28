@@ -24,7 +24,7 @@ inline QString compact_layer_blend(int value)
 }
 inline QString compact_layer_opacity(double percent)
 {
-  return QString::number(std::clamp(qRound(percent), 0, 100));
+  return QString::number(std::clamp(qRound(percent), 0, 100)) + " %";
 }
 enum class PainterGlyph {
   Eye,

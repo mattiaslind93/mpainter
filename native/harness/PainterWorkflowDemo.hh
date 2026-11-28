@@ -912,7 +912,7 @@ class PainterWorkflowDemo final : public QObject {
     steps_.push_back([=, this] {
       auto *low = get<QCheckBox>("skewUseProjectMesh");
       if (!low->isVisible() || !low->isChecked() ||
-          low->text() != "Use Low Poly Mesh as High Poly Mesh" ||
+          low->text() != "Use low poly mesh as high poly mesh" ||
           low->parentWidget()->objectName() != "bakingCommonParameters")
         qFatal("Painter Common Parameters source checkbox incorrect");
       capture("baking-" + suffix);

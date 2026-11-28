@@ -44,6 +44,9 @@ inline constexpr auto Header = "#424242";
 // it divides, the way a Blender panel header does. The old token was the same
 // value as the panel, so the band could not be seen at all.
 inline constexpr auto SectionHeader = "#4C4C4C";
+// Text on a SectionHeader band. Muted (#A6A6A6) on that band is 3.5:1, below the
+// 4.5:1 that 11 px text needs. Contrast is checked in the commit that adds it.
+inline constexpr auto SectionTitle = "#C4C4C4";
 inline constexpr auto Input = "#1F1F1F";
 inline constexpr auto Number = "#595959";
 inline constexpr auto ButtonText = "#D9D9D9";
@@ -81,6 +84,17 @@ inline constexpr int SpaceRegion = 16;
 // button. Themed padding alone sized those as wide as the text beside them, so
 // a row button states its own size and the column it lives in matches.
 inline constexpr int RemoveButtonPx = 20;
+// Dense control height (ui.md 6.1): the status bar's inner row is 17 px, so its
+// notice button and close button use this instead of the 20 px default.
+inline constexpr int DenseControlPx = 16;
+// Default control height (ui.md 6.1): fields, buttons and spin boxes. The theme's
+// stylesheet uses the same 20 px; a control that sets its own height uses this.
+inline constexpr int ControlPx = 20;
+// The floating scrollbar (OverlayScroll.hh) is this wide; Theme.cc's
+// QScrollBar#overlayScrollBar rule uses the same 10 px. A panel under it keeps
+// this much clear at its right edge so no field sits beneath the handle.
+inline constexpr int OverlayScrollPx = 10;
+inline constexpr int RowIconPx = 12;
 inline constexpr int RemoveColumnPx = 28;
 // A colour swatch states its own size: a small filled rectangle, which is how
 // Krita, Substance Painter and Blender all show a brush colour. A panel-wide
@@ -125,6 +139,7 @@ inline QString qss(QString source)
   source.replace("@White@", QLatin1String(White));
   source.replace("@Panel@", QLatin1String(Panel));
   source.replace("@SectionHeader@", QLatin1String(SectionHeader));
+  source.replace("@SectionTitle@", QLatin1String(SectionTitle));
   source.replace("@Header@", QLatin1String(Header));
   source.replace("@Input@", QLatin1String(Input));
   source.replace("@Number@", QLatin1String(Number));

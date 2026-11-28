@@ -61,7 +61,10 @@ auto *material_layout = column(material);
 material_body_ = material;
 material_layout_ = material_layout;
 material_layout->setAlignment(Qt::AlignTop);
-material_layout->setContentsMargins(8, 8, 8, 8);
+// The overlay bar floats over the right edge; keep its width clear on that
+// side all the time, so the bar appearing never covers a field and never
+// reflows the column either. The handle's own inset is the gap to the fields.
+material_layout->setContentsMargins(8, 8, bts::theme::OverlayScrollPx, 8);
 material_layout->setSpacing(6);
 auto *material_label = new QLabel("MATERIAL", material);
 material_label->setObjectName("sectionTitle");
