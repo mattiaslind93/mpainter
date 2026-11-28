@@ -1121,11 +1121,20 @@ const auto discard_or_save = [&] {
   viewport->end_paint(false);
   if (!dirty)
     return true;
-  const auto answer = QMessageBox::question(workspace,
-                                            "Unsaved project",
-                                            "Save changes to this project?",
-                                            QMessageBox::Save | QMessageBox::Discard |
-                                                QMessageBox::Cancel,
-                                            QMessageBox::Save);
+  QMessageBox box(workspace);
+  box.setWindowTitle("Unsaved project");
+  box.setText("Save changes to this project?");
+  box.setInformativeText("Your changes will be lost if you don't save.");
+  box.setStandardButtons(QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
+  box.setDefaultButton(QMessageBox::Save);
+  // Use the app icon rather than Qt's generic question mark (P3-5).
+  const QIcon app_icon = workspace->windowIcon();
+  if (!app_icon.isNull()) {
+    const int side = box.style()->pixelMetric(QStyle::PM_MessageBoxIconSize, nullptr, &box);
+    box.setIconPixmap(app_icon.pixmap(side, side));
+  } else {
+    box.setIcon(QMessageBox::NoIcon);
+  }
+  const auto answer = box.exec();
   return answer == QMessageBox::Discard || (answer == QMessageBox::Save && choose_save(false));
 };
