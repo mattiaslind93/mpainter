@@ -318,9 +318,13 @@ class WorkspaceShell final : public QMainWindow {
   }
   void set_status(const QString &message);
   void set_error_status(const QString &message);
+  // With a second action the notice shows it instead of the close button.
   void show_notice(const QString &text,
                    const QString &action_text,
-                   std::function<void()> action);
+                   std::function<void()> action,
+                   const QString &second_text = {},
+                   const QString &second_tip = {},
+                   std::function<void()> second = {});
   void append_console(const QString &message);
 
   void set_shelf_visible(bool visible);

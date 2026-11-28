@@ -114,6 +114,28 @@ std::vector<RecoveryEntry> RecoveryStore::entries() const
   }
   return result;
 }
+void RecoveryStore::mark_clean_exit() const
+{
+  if (!QDir(root_).exists())
+    return;
+  QFile marker(QDir(root_).filePath("clean-exit"));
+  if (marker.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    marker.write(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs).toUtf8());
+}
+std::optional<RecoveryEntry> RecoveryStore::unclean_entry(const QString &dismissed) const
+{
+  const QFileInfo marker(QDir(root_).filePath("clean-exit"));
+  const auto clean = marker.isFile() ? marker.lastModified() : QDateTime();
+  const auto all = entries();  // Newest first.
+  if (all.empty() || notice_key(all.front()) == dismissed ||
+      (clean.isValid() && QFileInfo(all.front().path).lastModified() <= clean))
+    return std::nullopt;
+  return all.front();
+}
+QString RecoveryStore::notice_key(const RecoveryEntry &entry)
+{
+  return QFileInfo(entry.path).fileName() + "@" + entry.time;
+}
 QString choose_recovery(QWidget *parent, const RecoveryStore &store)
 {
   QDialog dialog(parent);

@@ -395,10 +395,21 @@ if (workspace) {
       return;
     begin_open_document(path, true);
   });
-  if (!recovery.entries().empty()) {
+  // Every autosave stays in the store; only one newer than the last clean exit is news.
+  if (const auto entry = recovery.unclean_entry(
+          QSettings("mPainter", "Recovery").value("dismissedNotice").toString()))
+  {
+    const auto key = bts::RecoveryStore::notice_key(*entry);
+    const auto when = QLocale::system().toString(QFileInfo(entry->path).lastModified(),
+                                                  QLocale::ShortFormat);
     workspace->append_console("Recovery snapshots available: File → Recover snapshot…");
     workspace->show_notice(
-        "Recovery snapshots available.", "Recover…", [recover] { recover->trigger(); });
+        "An unsaved project from " + when + " can be recovered.",
+        "Recover",
+        [recover] { recover->trigger(); },
+        "Discard",
+        "Hide this notice. The snapshot stays available under File > Recover snapshot…",
+        [key] { QSettings("mPainter", "Recovery").setValue("dismissedNotice", key); });
   }
   menu->addSeparator();
   auto *save = menu->addAction("&Save");

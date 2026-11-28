@@ -288,5 +288,7 @@ int WorkspaceSession::run()
   }
   const int result = app.exec();
   shutdown_ui();
+  if (result == 0 && !ui_shutdown_failed)
+    recovery.mark_clean_exit();
   return ui_shutdown_failed ? 1 : result;
 }

@@ -2337,7 +2337,10 @@ void WorkspaceShell::set_error_status(const QString &message)
 
 void WorkspaceShell::show_notice(const QString &text,
                                  const QString &action_text,
-                                 std::function<void()> action)
+                                 std::function<void()> action,
+                                 const QString &second_text,
+                                 const QString &second_tip,
+                                 std::function<void()> second)
 {
   auto *area = statusBar()->findChild<QWidget *>("workspaceNotice");
   if (!area) {
@@ -2357,6 +2360,11 @@ void WorkspaceShell::show_notice(const QString &text,
     button->setStyleSheet(QStringLiteral("QPushButton { padding: 0 8px; min-height: %1px; border: 0; }")
                               .arg(bts::theme::DenseControlPx));
     layout->addWidget(button);
+    auto *other = new QPushButton(area);
+    other->setObjectName("workspaceNoticeSecondAction");
+    other->setFixedHeight(bts::theme::DenseControlPx);
+    other->setStyleSheet(button->styleSheet());
+    layout->addWidget(other);
     auto *dismiss = tool(area, Glyph::Close, QStringLiteral("Dismiss notice"), true);
     dismiss->setObjectName("dismissWorkspaceNotice");
     dismiss->setIconSize(QSize(bts::theme::RowIconPx, bts::theme::RowIconPx));
@@ -2375,6 +2383,17 @@ void WorkspaceShell::show_notice(const QString &text,
     if (action)
       action();
   });
+  auto *other = area->findChild<QPushButton *>("workspaceNoticeSecondAction");
+  other->setText(second_text);
+  other->setToolTip(second_tip);
+  other->setVisible(!second_text.isEmpty());
+  other->disconnect();
+  connect(other, &QPushButton::clicked, area, [area, second = std::move(second)] {
+    area->hide();
+    if (second)
+      second();
+  });
+  area->findChild<QToolButton *>("dismissWorkspaceNotice")->setVisible(second_text.isEmpty());
   area->show();
 }
 
