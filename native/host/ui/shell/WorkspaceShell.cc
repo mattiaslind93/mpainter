@@ -2345,15 +2345,23 @@ void WorkspaceShell::show_notice(const QString &text,
     area->setObjectName("workspaceNotice");
     auto *layout = new QHBoxLayout(area);
     layout->setContentsMargins(6, 0, 0, 0);
+    layout->setSpacing(4);
     auto *label = new QLabel(area);
     label->setObjectName("workspaceNoticeText");
     label->setStyleSheet(bts::theme::qss("color:@Text@"));
     layout->addWidget(label);
     auto *button = new QPushButton(area);
     button->setObjectName("workspaceNoticeAction");
+    // The status bar's inner row is 17 px; a dense 16 px control (ui.md 6.1) fits.
+    button->setFixedHeight(bts::theme::DenseControlPx);
+    button->setStyleSheet(QStringLiteral("QPushButton { padding: 0 8px; min-height: %1px; border: 0; }")
+                              .arg(bts::theme::DenseControlPx));
     layout->addWidget(button);
     auto *dismiss = tool(area, Glyph::Close, QStringLiteral("Dismiss notice"), true);
     dismiss->setObjectName("dismissWorkspaceNotice");
+    dismiss->setIconSize(QSize(bts::theme::RowIconPx, bts::theme::RowIconPx));
+    dismiss->setFixedSize(bts::theme::DenseControlPx, bts::theme::DenseControlPx);
+    dismiss->setStyleSheet(QStringLiteral("QToolButton { padding: 0; border: 0; }"));
     connect(dismiss, &QToolButton::clicked, area, &QWidget::hide);
     layout->addWidget(dismiss);
     statusBar()->addPermanentWidget(area);

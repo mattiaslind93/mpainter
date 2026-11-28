@@ -104,8 +104,18 @@ viewport->frame_done = [&](double ms) {
           .arg(render_controller && render_controller->active() ? "Cycles" : "EEVEE")
           .arg(QString::fromStdString(host.renderer()))
           .arg(ms, 0, 'f', 1));
+  // The hint gets what the permanent widgets (notice, error, project info)
+  // leave over and is elided with an ellipsis rather than cut inside a word.
+  int permanent_width = 0;
+  for (auto *child :
+       window->statusBar()->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+    if (child->isVisibleTo(window->statusBar()))
+      permanent_width += child->width() + 6;
+  }
+  const auto hint = QStringLiteral("Alt+Left: orbit   Alt+Middle: pan   Alt+Right: dolly   F: frame");
+  const int hint_room = std::max(0, window->statusBar()->width() - permanent_width - 12);
   window->statusBar()->showMessage(
-      "Alt+Left: orbit   Alt+Middle: pan   Alt+Right: dolly   F: frame");
+      window->statusBar()->fontMetrics().elidedText(hint, Qt::ElideRight, hint_room));
 };
 window->resize(use_workspace ? QSize(1440, 900) : QSize(1100, 760));
 bts::add_product_about(window.get());

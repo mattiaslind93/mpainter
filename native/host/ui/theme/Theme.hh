@@ -84,6 +84,9 @@ inline constexpr int SpaceRegion = 16;
 // button. Themed padding alone sized those as wide as the text beside them, so
 // a row button states its own size and the column it lives in matches.
 inline constexpr int RemoveButtonPx = 20;
+// Dense control height (ui.md 6.1): the status bar's inner row is 17 px, so its
+// notice button and close button use this instead of the 20 px default.
+inline constexpr int DenseControlPx = 16;
 inline constexpr int RowIconPx = 12;
 inline constexpr int RemoveColumnPx = 28;
 // A colour swatch states its own size: a small filled rectangle, which is how
