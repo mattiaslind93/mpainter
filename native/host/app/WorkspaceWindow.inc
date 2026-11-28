@@ -93,17 +93,24 @@ viewport->frame_done = [&](double ms) {
   if (!project_info) {
     project_info = new QLabel(window->statusBar());
     project_info->setObjectName("statusProjectInfo");
+    project_info->setAlignment(Qt::AlignCenter);
+    project_info->setMinimumWidth(18);
     window->statusBar()->addPermanentWidget(project_info);
   }
+  // Technical details (renderer, API, frame time, texture sizes) live in the
+  // tooltip of a small "i" indicator; the status line itself only carries
+  // navigation shortcuts.
+  project_info->setText(QStringLiteral("i"));
   auto texture_info = host.viewport_texture_status();
   if (texture_info.startsWith("  |  "))
     texture_info.remove(0, 5);
-  project_info->setText(texture_info);
-  window->statusBar()->setToolTip(
-      QString("%1  |  %2  |  %3 ms")
-          .arg(render_controller && render_controller->active() ? "Cycles" : "EEVEE")
-          .arg(QString::fromStdString(host.renderer()))
-          .arg(ms, 0, 'f', 1));
+  auto details = QString("%1  |  %2  |  %3 ms")
+                     .arg(render_controller && render_controller->active() ? "Cycles" : "EEVEE")
+                     .arg(QString::fromStdString(host.renderer()))
+                     .arg(ms, 0, 'f', 1);
+  if (!texture_info.isEmpty())
+    details += "\n" + texture_info;
+  project_info->setToolTip(details);
   // The hint gets what the permanent widgets (notice, error, project info)
   // leave over and is elided with an ellipsis rather than cut inside a word.
   int permanent_width = 0;
