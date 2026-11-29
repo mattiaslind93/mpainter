@@ -1463,6 +1463,54 @@ void recorded_mask_strokes()
                        prepared.diagnostics.end(),
                        [](const auto &d) { return d.code == "native-subaction-omitted"; }),
           "the paint action is no longer skipped");
+
+  const auto tip = spsm_procedural_alpha(.5f, .8f, 3, false);
+  int lit = 0, dark = 0;
+  for (int y = 24; y < 40; ++y)
+    for (int x = 24; x < 40; ++x)
+      (tip->sample((x + .5) / 64, (y + .5) / 64, false) > .5f ? lit : dark)++;
+  require(lit > 0 && dark > 0, "a procedural tip is broken up inside its dab");
+  require(tip->sample(.01, .01, false) == 0, "a procedural tip is round");
+  require(spsm_procedural_alpha(.5f, 0, 3, false)->sample(.5, .5, false) > .99f,
+          "without breakup the tip is the plain dab");
+
+  Builder c;
+  const auto content_key = [&](float x, float y) {
+    s::FloatValues v;
+    v.count = 2;
+    v.values[0] = x;
+    v.values[1] = y;
+    return c.object("DataStrokeKey", {{"position", c.add(v)}});
+  };
+  const auto content_brush = c.object("DataBrush",
+                                      {{"brushSize", c.scalar(.1f)},
+                                       {"flow", c.scalar(1)},
+                                       {"stampsEmitter", c.object("DataEmitterStroke",
+                                                                  {{"spacing", c.scalar(.2f)}})}});
+  const auto content_stroke = c.object(
+      "DataStroke",
+      {{"viewType", c.integer(1)},
+       {"points", c.array({content_key(.25f, .5f), content_key(.75f, .5f)})}});
+  const auto content_paint = c.object(
+      "DataActionPaint",
+      {{"enabled", c.boolean(true)},
+       {"opacity", c.scalar(1)},
+       {"brush", content_brush},
+       {"sourceColor", c.array({c.uniform(128, {.9f, .9f, .9f})})},
+       {"strokes", c.array({content_stroke})}});
+  const auto painted_layer = c.layer(
+      "content", {c.fill({c.uniform(128, {.2f, .2f, .2f})}), content_paint}, {}, 1);
+  const auto content = prepare_spsm_material(
+      sem::inspect_archive(c.archive(c.folder("root", {painted_layer}))), options);
+  const auto &cl = named(content, "content");
+  const auto found = std::find_if(cl.effects.begin(), cl.effects.end(), [](const auto &e) {
+    return e.kind == ContentEffectKind::Paint;
+  });
+  require(found != cl.effects.end(), "a content stroke becomes a native Paint effect");
+  const int csize = found->paint.resolution;
+  const auto ink = found->paint.pixels.sample(2, csize / 2, csize / 2);
+  require(ink[3] > .99f && std::abs(ink[0] / ink[3] - .9f) < 1e-4f,
+          "the content stroke carries its roughness value along its path");
 }
 void anchors_and_references()
 {
