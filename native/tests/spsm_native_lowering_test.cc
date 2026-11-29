@@ -1180,6 +1180,59 @@ void grouped_action_mixes()
   std::cout
       << "PASS nested group mixes: independent channel opacity, Disabled channels, ordered Fill/Levels/HSL/grunge, sibling scope, scalar all-channel mask groups, codec and independent CPU arithmetic\n";
 }
+void procedural_output_channels()
+{
+  Builder b;
+  const auto output = [&](std::uint64_t bits) {
+    return b.object("DataProceduralOutput", {{"channelTypes", b.integer(bits)}});
+  };
+  const auto proc = b.object("DataProcedural",
+                             {{"urlToSbsRes", b.text("/matfinish_rough/matfinish_rough")},
+                              {"tweaks", b.array({})},
+                              {"outputs", b.array({output(4194304), output(128)})}});
+  const auto finish = b.object("DataActionFilterProcedural",
+                               {{"channelTypes", b.integer(UINT64_MAX)},
+                                {"enabled", b.boolean(true)},
+                                {"procedural", proc}});
+  const auto initial =
+      b.fill({b.uniform(1, {.2f, .3f, .4f}), b.uniform(128, {.5f, .5f, .5f})});
+  const auto layer = b.layer("finish", {initial, finish}, {b.fill({b.uniform(0, {1, 1, 1})})}, 1);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  std::vector<int> channels;
+  for (const auto &e : named(prepared, "finish").effects)
+    if (e.kind == ContentEffectKind::Generator)
+      channels.push_back(e.channel);
+  require(channels == std::vector<int>{2},
+          "a roughness finish writes only the channels its outputs declare");
+
+  Builder c;
+  const auto rust_proc = c.object(
+      "DataProcedural",
+      {{"urlToSbsRes", c.text("/matfx_rust_weathering/matfx_rust_weathering")},
+       {"tweaks", c.array({})}});
+  const auto rust = c.object("DataActionFilterProcedural",
+                             {{"channelTypes", c.integer(1 | 128)},
+                              {"enabled", c.boolean(true)},
+                              {"procedural", rust_proc},
+                              {"perChannelBlending", c.array({c.blend(1, 2, 1), c.blend(128, 2, 1)})}});
+  const auto base = c.fill({c.uniform(1, {.8f, .9f, .9f}), c.uniform(128, {.2f, .2f, .2f})});
+  const auto metal = c.layer("rust", {base, rust}, {c.fill({c.uniform(0, {1, 1, 1})})}, 1);
+  const auto weathered =
+      prepare_spsm_material(sem::inspect_archive(c.archive(c.folder("root", {metal}))), options);
+  channels.clear();
+  for (const auto &e : named(weathered, "rust").effects)
+    if (e.kind == ContentEffectKind::Generator)
+      channels.push_back(e.channel);
+  require(channels == std::vector<int>{2},
+          "an untinted Normal-blend generator filter leaves Base Color to the authored fill");
+  require(std::any_of(weathered.diagnostics.begin(),
+                      weathered.diagnostics.end(),
+                      [](const auto &d) { return d.code == "native-generator-color-untinted"; }),
+          "the skipped Base Color contribution is reported");
+}
 void unmapped_and_named_procedurals()
 {
   Builder b;
@@ -1190,7 +1243,7 @@ void unmapped_and_named_procedurals()
                     {{"channelTypes", b.integer(1)},
                      {"enabled", b.boolean(true)},
                      {"procedural", proc},
-                     {"perChannelBlending", b.array({b.blend(1, 2, 1)})}});
+                     {"perChannelBlending", b.array({b.blend(1, 11, 1)})}});
   };
   const auto initial = b.fill({b.uniform(1, {.2f, .3f, .4f})});
   const auto mask = b.fill({b.uniform(0, {1, 1, 1})});
@@ -2154,6 +2207,7 @@ int main(int argc, char **argv)
     grouped_action_mixes();
     ordered_generator_filters();
     unmapped_and_named_procedurals();
+    procedural_output_channels();
     mixed_bitmap_actions();
     mixed_bitmap_actions(true);
     internal_normal();

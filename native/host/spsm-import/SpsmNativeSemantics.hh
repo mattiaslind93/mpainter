@@ -727,6 +727,18 @@ class Lowerer {
         "Named source filter mapped to our editable native filter; parameter scaling and appearance are native approximations");
     return f;
   }
+  // A procedural that declares material outputs writes only those channels, so a
+  // roughness finish does not overwrite Base Color. A generic filter declares one
+  // output with channel 0 and applies to every channel its action selects.
+  std::uint64_t output_channels(const sem::Procedural &proc) const
+  {
+    std::uint64_t channels = 0;
+    if (proc.outputs)
+      if (const auto *rows = std::get_if<spsm::Array>(&node(*proc.outputs).value))
+        for (const auto id : rows->elements)
+          channels |= mask(field(id, "channelTypes"));
+    return channels ? channels : ~std::uint64_t(0);
+  }
   const sem::Procedural *procedure(NodeId id) const
   {
     const auto found = procedurals.find(id);
@@ -1178,7 +1190,8 @@ class Lowerer {
             }
             else
               for (int c : {0, 1, 2, 4, 5})
-                if (mask(field(a.source, "channelTypes"), ~std::uint64_t(0)) & bits[c]) {
+                if (mask(field(a.source, "channelTypes"), ~std::uint64_t(0)) &
+                    output_channels(*proc) & bits[c]) {
                   LevelsEffect e;
                   e.kind = ContentEffectKind::Filter;
                   e.filter = *settings;
@@ -1211,13 +1224,24 @@ class Lowerer {
               // Changing the layer's base values or shared mask would also change
               // earlier/later actions and bypass the authored channel mix entirely.
               for (int c : {0, 1, 2, 4, 5})
-                if (mask(field(a.source, "channelTypes"), ~std::uint64_t(0)) & bits[c]) {
+                if (mask(field(a.source, "channelTypes"), ~std::uint64_t(0)) &
+                    output_channels(*proc) & bits[c]) {
                   LevelsEffect e;
                   e.kind = ContentEffectKind::Generator;
                   static_cast<MeshGeneratorSettings &>(e) = *settings;
                   e.channel = c;
                   e.name = name;
                   const auto [op, mode] = blending(a, c, false);
+                  // A scalar mask written straight into Base Color would replace the
+                  // authored color with gray; it only stands in for a source color
+                  // when it modulates (Overlay, Multiply, ...).
+                  if (c == 0 && (mode == LayerBlend::Normal || mode == LayerBlend::Replace)) {
+                    note(proc->source,
+                         SpsmDiagnosticKind::Omission,
+                         "native-generator-color-untinted",
+                         "Source filter writes its own colors to Base Color; the native scalar generator has no tint for it, so Base Color keeps the authored content and the other channels still receive the generator");
+                    continue;
+                  }
                   e.opacity = op * current.opacity[c];
                   e.blending = mode;
                   channel(out, c);
