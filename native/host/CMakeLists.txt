@@ -1597,6 +1597,12 @@ target_compile_options(bts-spsm-native-lowering-tests PRIVATE "$<IF:$<CXX_COMPIL
 target_link_libraries(bts-spsm-native-lowering-tests PRIVATE bts-spsm-native-lowering-cpu)
 add_dependencies(bts-cpu-tests bts-spsm-native-lowering-tests)
 add_test(NAME spmsk-native-synthetic-boundaries COMMAND bts-spsm-native-lowering-tests)
+# Local third-party .spsm files (gitignored); the program skips when there are none.
+add_executable(bts-spsm-fixture-import-tests ${BTS_HOST_SOURCE_DIR}/../tests/spsm_fixture_import_test.cc)
+target_compile_options(bts-spsm-fixture-import-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")
+target_compile_definitions(bts-spsm-fixture-import-tests PRIVATE
+  BTS_SPSM_LOCAL_FIXTURES="${BTS_HOST_SOURCE_DIR}/../tests/fixtures/spsm-local")
+target_link_libraries(bts-spsm-fixture-import-tests PRIVATE bts-spsm-native-lowering-cpu)
 set(BTS_SPMSK_FIXTURE_DIR "" CACHE PATH "Optional local directory containing the fourteen DataSmartMask fixtures")
 if(BTS_SPMSK_FIXTURE_DIR)
  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/spmsk-empty-material-fixtures")
