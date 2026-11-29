@@ -1316,31 +1316,70 @@ void legacy_mask_color_slot()
           "a mask generator's balance keeps level semantics");
 
   Builder r;
-  const auto ring_proc = r.object("DataProcedural",
-                                  {{"urlToSbsRes", r.text("/circles/circles")},
-                                   {"tweaks", r.array({})}});
-  const auto camo_proc = r.object("DataProcedural",
-                                  {{"urlToSbsRes", r.text("/camo_ucp/camo_ucp")},
-                                   {"tweaks", r.array({})}});
+  const auto float_tweak = [&](const char *id, float value) {
+    return r.object("DataTweakFloat", {{"identifier", r.text(id)}, {"value", r.scalar(value)}});
+  };
+  const auto color_tweak = [&](const char *id, std::array<float, 3> rgb) {
+    return r.object("DataTweakFloat3", {{"identifier", r.text(id)}, {"value", r.rgb(rgb)}});
+  };
+  const auto ring_proc = r.object(
+      "DataProcedural",
+      {{"urlToSbsRes", r.text("/circles/circles")},
+       {"tweaks", r.array({float_tweak("tile", 12), float_tweak("Balance", .8f),
+                           float_tweak("Contrast", .6f)})}});
+  const auto camo_tweaks = [&] {
+    return r.array({float_tweak("default_size", 4),
+                    color_tweak("color_01", {.5f, .6f, .6f}),
+                    color_tweak("color_02", {.2f, .3f, .4f}),
+                    color_tweak("color_03", {.4f, .5f, .5f})});
+  };
+  const auto camo_proc = r.object(
+      "DataProcedural", {{"urlToSbsRes", r.text("/camo_ucp/camo_ucp")}, {"tweaks", camo_tweaks()}});
   const auto mask_of = [&](s::NodeId proc) {
     return r.fill({r.object("DataSourceProcedural",
                             {{"channelTypes", r.integer(0)}, {"procedural", proc}})});
   };
   const auto rings = r.layer("rings", {r.fill({r.uniform(1, {.5f, .5f, .5f})})}, {mask_of(ring_proc)}, 0);
   const auto camo = r.layer("camo", {r.fill({r.uniform(1, {.5f, .5f, .5f})})}, {mask_of(camo_proc)}, 0);
+  const auto paint_proc = r.object(
+      "DataProcedural", {{"urlToSbsRes", r.text("/camo_ucp/camo_ucp")}, {"tweaks", camo_tweaks()}});
+  const auto paint = r.layer(
+      "paint",
+      {r.fill({r.object("DataSourceProcedural",
+                        {{"channelTypes", r.integer(1)}, {"procedural", paint_proc}})})},
+      {r.fill({r.uniform(0, {1, 1, 1})})},
+      1);
   const auto patterns = prepare_spsm_material(
-      sem::inspect_archive(r.archive(r.folder("root", {rings, camo}))), options);
+      sem::inspect_archive(r.archive(r.folder("root", {rings, camo, paint}))), options);
   const auto &ring = named(patterns, "rings").mask->effects;
-  require(ring.size() == 1 && ring[0].generator == 7 && ring[0].grunge_pattern == 1,
-          "circles map to the native grunge spot pattern");
-  require(named(patterns, "camo").mask->effects.empty() &&
-              std::any_of(patterns.diagnostics.begin(),
-                          patterns.diagnostics.end(),
-                          [](const auto &d) {
-                            return d.code == "native-procedural-unmapped" &&
-                                   d.detail.find("camo_ucp") != std::string::npos;
-                          }),
-          "the three-colour camouflage stays unmapped and reported");
+  require(ring.size() == 1 && ring[0].generator == 10 && ring[0].grunge_scale == 12 &&
+              std::abs(ring[0].pattern_radius - .4f) < 1e-6f &&
+              std::abs(ring[0].pattern_softness - .1f) < 1e-6f && !ring[0].triplanar_grunge,
+          "circles drive the native Circles generator with tile, balance and contrast");
+  const auto &tone_mask = named(patterns, "camo").mask->effects;
+  require(tone_mask.size() == 1 && tone_mask[0].generator == 11 &&
+              tone_mask[0].pattern_band == -1 && tone_mask[0].pattern_tones == 3 &&
+              tone_mask[0].grunge_scale == 64,
+          "a camouflage mask is the Digital Camo tone index with one tone per colour");
+  require(std::none_of(patterns.diagnostics.begin(),
+                       patterns.diagnostics.end(),
+                       [](const auto &d) { return d.code == "native-procedural-unmapped"; }),
+          "neither pattern is reported unmapped any more");
+  std::vector<std::pair<int, int>> paint_effects;
+  for (const auto &e : named(patterns, "paint").effects)
+    if (e.channel == 0)
+      paint_effects.push_back({int(e.kind), e.kind == ContentEffectKind::Generator ? e.pattern_band : -2});
+  const std::vector<std::pair<int, int>> expected_paint{{int(ContentEffectKind::Fill), -2},
+                                                        {int(ContentEffectKind::Generator), 0},
+                                                        {int(ContentEffectKind::Generator), 1},
+                                                        {int(ContentEffectKind::Generator), 2}};
+  require(paint_effects == expected_paint,
+          "camouflage Base Color is a black fill plus one tinted band per colour");
+  for (const auto &e : named(patterns, "paint").effects)
+    if (e.kind == ContentEffectKind::Generator)
+      require(e.blending == LayerBlend::LinearDodge && e.generator_color &&
+                  (*e.generator_color)[2] > 0,
+              "each camouflage band adds its own colour");
 }
 void unmapped_and_named_procedurals()
 {

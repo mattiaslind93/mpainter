@@ -464,6 +464,117 @@ class Lowerer {
     }
     return true;
   }
+  static bool package_is(std::string_view name, std::string_view base)
+  {
+    if (name.starts_with('/'))
+      name.remove_prefix(1);
+    return name.substr(0, name.find('/')) == base;
+  }
+  // Colour controls of a multi-tone pattern, in identifier order (color_01, ...).
+  std::vector<NodeId> pattern_colors(const sem::Procedural &proc) const
+  {
+    std::vector<std::pair<std::string, NodeId>> found;
+    for (const auto id : proc.tweaks) {
+      const auto object = std::get_if<spsm::Object>(&node(id).value);
+      if (!object ||
+          (object->class_name != "DataTweakColor" && object->class_name != "DataTweakFloat3"))
+        continue;
+      const auto name = key(string(field(id, "identifier")));
+      if (name.starts_with("color"))
+        found.emplace_back(name, id);
+    }
+    std::sort(found.begin(), found.end());
+    std::vector<NodeId> result;
+    for (const auto &[name, id] : found)
+      result.push_back(id);
+    return result;
+  }
+  // Dedicated native pattern generators: Circles (10) and Digital Camo (11).
+  MeshGeneratorSettings pattern(const sem::Procedural &proc,
+                                const std::string &name,
+                                const std::map<std::string, double> &t)
+  {
+    MeshGeneratorSettings e;
+    e.map_filter = 1;
+    e.response = 0;
+    e.contrast = 1;
+    e.bias = 0;
+    e.invert = tweak(t, {"invert"}, 0, 0, 1) != 0;
+    if (package_is(name, "circles")) {
+      e.generator = 10;
+      e.grunge_scale = tweak(t, {"tile", "tiling", "scale"}, 12, 1, 256);
+      // Balance sets the dot size (1 = dots touch); contrast hardens the edge.
+      e.pattern_radius = .5f * tweak(t, {"balance"}, .5f, 0, 1);
+      e.pattern_softness = std::max(.005f, .25f * (1 - tweak(t, {"contrast"}, 0, 0, 1)));
+      e.pattern_rotation = 6.28318531f * tweak(t, {"rotate", "rotation"}, 0, -1, 1);
+      unsupported_tweaks(proc, {"invert", "tile", "tiling", "scale", "balance", "contrast",
+                                "rotate", "rotation"});
+      note(proc.source,
+           SpsmDiagnosticKind::Assumption,
+           "native-pattern-circles",
+           "circles drives the native Circles generator: tile is the dot count per UV unit, balance the dot size, contrast the edge hardness, rotate a fraction of a turn");
+      return e;
+    }
+    e.generator = 11;
+    e.grunge_scale = 16 * tweak(t, {"defaultsize", "size"}, 4, .25f, 64);
+    e.grunge_seed = int(std::fmod(tweak(t, {"randomseed"}, 0, 0, 2147483647), 65536.f));
+    e.pattern_tones = int(std::clamp<std::size_t>(pattern_colors(proc).size(), 2, 8));
+    e.pattern_band = -1;
+    unsupported_tweaks(proc, {"invert", "defaultsize", "size", "randomseed"});
+    note(proc.source,
+         SpsmDiagnosticKind::Assumption,
+         "native-pattern-camo",
+         "camo_ucp drives the native Digital Camo generator: one tone per colour control, 16 cells per UV unit per default_size step; the cell layout is mPainter's own");
+    return e;
+  }
+  // Base Color from a camouflage source: black, then each tone's disjoint mask tinted
+  // with its colour and added, which gives every cell exactly one authored colour.
+  bool camo_color(const sem::Procedural &proc,
+                  const MeshGeneratorSettings &settings,
+                  float opacity,
+                  LayerBlend mode,
+                  TextureLayer &out)
+  {
+    const auto colors = pattern_colors(proc);
+    if (colors.size() < 2 || !transform)
+      return false;
+    std::vector<std::array<float, 3>> tints;
+    for (const auto id : colors) {
+      const auto value = field(id, "value");
+      const auto v = value ? std::get_if<spsm::FloatValues>(&node(*value).value) : nullptr;
+      if (!v || v->count < 3)
+        return false;
+      const auto rgb = transform({v->values[0], v->values[1], v->values[2]});
+      if (!std::all_of(rgb.begin(), rgb.end(), [](float f) { return std::isfinite(f); }))
+        return false;
+      tints.push_back(rgb);
+      consumed_colors.insert(id);
+    }
+    LevelsEffect base;
+    base.kind = ContentEffectKind::Fill;
+    base.channel = 0;
+    base.fill_value = {0, 0, 0};
+    base.opacity = opacity;
+    base.blending = mode;
+    base.initialize_content = !seen_content[0];
+    base.name = "Camo base";
+    out.effects.push_back(std::move(base));
+    for (std::size_t k = 0; k < tints.size(); ++k) {
+      LevelsEffect tone;
+      tone.kind = ContentEffectKind::Generator;
+      static_cast<MeshGeneratorSettings &>(tone) = settings;
+      tone.pattern_band = int(k);
+      tone.pattern_tones = int(tints.size());
+      tone.generator_color = tints[k];
+      tone.channel = 0;
+      tone.opacity = opacity;
+      tone.blending = LayerBlend::LinearDodge;
+      tone.name = "Camo tone " + std::to_string(k + 1);
+      out.effects.push_back(std::move(tone));
+    }
+    seen_content[0] = true;
+    return true;
+  }
   std::optional<MeshGeneratorSettings> generator(const sem::Procedural &proc)
   {
     const auto name = package(proc);
@@ -474,6 +585,8 @@ class Lowerer {
     e.surface_fallback = true;
     e.response = 4;
     e.axis = 1;
+    if (package_is(name, "circles") || package_is(name, "camo_ucp"))
+      return pattern(proc, name, t);
     const bool dirt = name.find("mg_dirt") != name.npos || name.find("rust") != name.npos ||
                       name.find("fiberglass") != name.npos;
     const bool edge = name.find("mask_builder") != name.npos ||
@@ -499,8 +612,7 @@ class Lowerer {
              name.find("drip") != name.npos || name.find("stain") != name.npos ||
              name.find("marble") != name.npos || name.find("crease") != name.npos ||
              name.find("wool") != name.npos || name.find("weave") != name.npos ||
-             name.find("fabric") != name.npos || name.find("fractal_sum") != name.npos ||
-             name.find("circles") != name.npos)
+             name.find("fabric") != name.npos || name.find("fractal_sum") != name.npos)
       e.generator = 7;
     else
       return {};
@@ -542,7 +654,7 @@ class Lowerer {
     e.grunge_seed = int(std::fmod(tweak(t, {"randomseed"}, 0, 0, 2147483647), 65536.f));
     e.grunge_pattern = leak                                                                 ? 3 :
                        name.find("scratch") != name.npos || name.find("fiber") != name.npos ? 2 :
-                       name.find("spots") != name.npos || name.find("circles") != name.npos ? 1 :
+                       name.find("spots") != name.npos                                      ? 1 :
                                                                                               0;
     e.triplanar_grunge =
         tweak(t, {"usetriplanar", "tex1trip", "texturetriplanar"}, leak ? 1.f : 0.f, 0, 1) != 0;
@@ -749,7 +861,7 @@ class Lowerer {
   void projected(const sem::Action &action, MeshGeneratorSettings &settings)
   {
     const auto projection = field(action.source, "projection");
-    if (!projection || mask(projection) == 0)
+    if (!projection || mask(projection) == 0 || pattern_generator(settings.generator))
       return;
     if (mask(projection) == 2) {
       settings.triplanar_grunge = true;
@@ -1079,6 +1191,12 @@ class Lowerer {
                   continue;
                 }
                 projected(a, *settings);
+                if (c == 0 && settings->generator == 11 &&
+                    camo_color(*proc, *settings, opacity, mode, out)) {
+                  channel(out, c);
+                  any = true;
+                  continue;
+                }
                 e.kind = ContentEffectKind::Generator;
                 static_cast<MeshGeneratorSettings &>(e) = *settings;
                 e.name = package(*proc);
