@@ -839,7 +839,7 @@ void WorkspaceShell::refresh_alpha_shelf()
                QString{}) +
           (sequence_count ? QString(" — %1 UDIM images").arg(sequence_count) : QString{}) +
           (compatible ? QString{} : " — Incompatible with current target"));
-      if (!compatible)
+      if (!asset_project_ready_ || !compatible)
         item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
       if (id == selected)
         alpha_assets_->setCurrentItem(item);
@@ -863,6 +863,8 @@ void WorkspaceShell::refresh_alpha_shelf()
         item->setData(Qt::UserRole, baked.id);
         item->setToolTip(baked.description.isEmpty() ? baked.name + " — baked mesh map" :
                                                        baked.description);
+        if (!asset_project_ready_)
+          item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
         if (baked.id == selected)
           alpha_assets_->setCurrentItem(item);
       }
@@ -882,6 +884,8 @@ void WorkspaceShell::refresh_alpha_shelf()
     item->setData(Qt::UserRole, index);
     item->setToolTip(name +
                      (alpha.kind == AlphaKind::Bitmap ? " — session alpha" : " — built-in alpha"));
+    if (!asset_project_ready_)
+      item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
   }
 }
 void WorkspaceShell::show_texture_set(const TextureSet *set,

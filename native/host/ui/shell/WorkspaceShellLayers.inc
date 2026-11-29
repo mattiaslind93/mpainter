@@ -258,9 +258,7 @@ layers_layout->addWidget(material_count);
 auto *empty = new QFrame(layers);
 empty->setObjectName("emptyLayersView");
 auto *empty_layout = new QVBoxLayout(empty);
-const QString new_shortcut = QKeySequence(QKeySequence::New).toString(QKeySequence::NativeText);
-auto *empty_label = new QLabel(
-    QStringLiteral("No project – File → New (%1) / File → Open").arg(new_shortcut), empty);
+auto *empty_label = new QLabel(QStringLiteral("No project open"), empty);
 empty_label->setObjectName("emptyLayersMessage");
 empty_label->setWordWrap(true);
 empty_layout->addWidget(empty_label);
