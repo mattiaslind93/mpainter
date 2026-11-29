@@ -498,7 +498,8 @@ class Lowerer {
              name.find("alpha_dirt") != name.npos || name.find("leak") != name.npos ||
              name.find("drip") != name.npos || name.find("stain") != name.npos ||
              name.find("marble") != name.npos || name.find("crease") != name.npos ||
-             name.find("wool") != name.npos || name.find("weave") != name.npos)
+             name.find("wool") != name.npos || name.find("weave") != name.npos ||
+             name.find("fabric") != name.npos || name.find("fractal_sum") != name.npos)
       e.generator = 7;
     else
       return {};
