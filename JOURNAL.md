@@ -2,6 +2,11 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-11-29 .spsm: grunge balance centring and editable selections (feat/spsm-import)
+
+- A grunge's balance is measured from the native pattern's own median, so leak and spot masks cover what their balance says; Dusted Metal's dust layer now shows (brown, as in its preview) instead of its green detail layer. 8c9aae3
+- Polygon-fill selections import as Paint masks pre-filled with the selection's value and named after it, so the user can paint out what should not be covered. 14f4d92
+
 ## 2026-11-29 .spsm: render determinism and Outline GPU check (feat/spsm-import)
 
 - SPSM renders are drawn from a viewport without EEVEE frame history, so repeated renders match (28 of 29 bit-identical, the last within 1/255 on two pixels). 4039be7
