@@ -1601,6 +1601,12 @@ target_compile_options(bts-spsm-native-lowering-tests PRIVATE "$<IF:$<CXX_COMPIL
 target_link_libraries(bts-spsm-native-lowering-tests PRIVATE bts-spsm-native-lowering-cpu)
 add_dependencies(bts-cpu-tests bts-spsm-native-lowering-tests)
 add_test(NAME spmsk-native-synthetic-boundaries COMMAND bts-spsm-native-lowering-tests)
+add_executable(bts-spsm-passthrough-composite-tests
+  ${BTS_HOST_SOURCE_DIR}/../tests/spsm_passthrough_composite_test.cc
+  ${BTS_HOST_SOURCE_DIR}/document/TextureDocument.cc
+  ${BTS_HOST_SOURCE_DIR}/layers/AmbientOcclusion.cc)
+target_compile_options(bts-spsm-passthrough-composite-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")
+target_link_libraries(bts-spsm-passthrough-composite-tests PRIVATE bts-spsm-native-lowering-cpu bts-export-config)
 # Local third-party .spsm files (gitignored); the program skips when there are none.
 add_executable(bts-spsm-fixture-import-tests ${BTS_HOST_SOURCE_DIR}/../tests/spsm_fixture_import_test.cc)
 target_compile_options(bts-spsm-fixture-import-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")

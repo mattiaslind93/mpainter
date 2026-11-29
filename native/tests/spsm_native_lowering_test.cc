@@ -1529,8 +1529,11 @@ void layer_passthrough()
           "Passthrough on a layer without filters leaves the channel to the stack below");
   require(out.blending[2] == LayerBlend::Normal && out.opacity[2] == .5f && out.channels[2],
           "the layer's other channels keep their own blend");
-  require(named(prepared, "filter layer").blending[2] == LayerBlend::Normal,
-          "Passthrough on a filter layer composites its native generator with Normal");
+  const auto &filter_layer = named(prepared, "filter layer");
+  require(filter_layer.blending[2] == LayerBlend::Passthrough &&
+              filter_layer.kind == LayerKind::Paint,
+          "a Passthrough filter layer is a native Passthrough layer without content");
+
   require(std::none_of(prepared.diagnostics.begin(),
                        prepared.diagnostics.end(),
                        [](const auto &d) { return d.code == "unsupported-blend-mode"; }),

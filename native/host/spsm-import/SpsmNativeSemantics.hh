@@ -1589,6 +1589,10 @@ class Lowerer {
                   if (settings->resource == 8)
                     e.opacity *= tweak(tweaks(*proc), {"sharpenalpha", "intensity"}, 1, 0, 1);
                   e.blending = mode;
+                  // On a Passthrough layer the filter reads the stack below, so the
+                  // channel must be on even though the layer has no content.
+                  if ((c == 5 ? out.ao_blending : out.blending[c]) == LayerBlend::Passthrough)
+                    channel(out, c);
                   out.effects.push_back(std::move(e));
                 }
             any = true;

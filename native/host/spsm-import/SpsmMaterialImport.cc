@@ -297,7 +297,7 @@ struct Compiler {
                    "layer-passthrough",
                    *layer_passthrough == LayerBlend::Disabled ?
                        "Passthrough on a layer without filters passes the channel through unchanged (native Disabled)" :
-                       "Passthrough on a filter layer: its native generators are composited with Normal; true filters on the stack below are not evaluated");
+                       "Passthrough on a filter layer: a native Passthrough layer without content whose effects read the composite below");
       }
       const bool identity = raw && (*raw == 1 || *raw == 2 || (c == 4 && *raw == 10) ||
                                     (c == 5 && *raw == 4) || (c == 3 && *raw == 27));
@@ -322,7 +322,9 @@ struct Compiler {
       return boolean(a.enabled, true) && (a.kind == sem::ActionKind::ProceduralFilter ||
                                           a.kind == sem::ActionKind::Levels);
     });
-    const auto passthrough = filters ? LayerBlend::Normal : LayerBlend::Disabled;
+    // A filter layer becomes a native Passthrough layer with no content of its own
+    // (see lower_layer), so its effects read the composite below.
+    const auto passthrough = filters ? LayerBlend::Passthrough : LayerBlend::Disabled;
     for (int c = 0; c < 6; ++c) {
       float op = 1;
       auto mode = LayerBlend::Normal;
@@ -707,6 +709,12 @@ struct Compiler {
         out.channels.fill(false);
         out.ao_enabled = false;
         okay = false;
+        // Without a fill of its own, a Passthrough filter layer is an empty paint
+        // layer: no coverage, so its effects see the stack below.
+        if (std::any_of(out.blending.begin(), out.blending.end(), [](LayerBlend b) {
+              return b == LayerBlend::Passthrough;
+            }))
+          out.kind = LayerKind::Paint;
       }
     }
     if (!mask(src, out))
