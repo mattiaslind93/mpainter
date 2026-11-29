@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Imports every local .spsm smart material end to end on the CPU: reader, semantic
-// inspection, native layer preparation and native action lowering. The fixtures are
-// third-party files that never enter git, so an empty or missing folder is a skip.
+// inspection, native layer preparation and native action lowering. The fixture folder is
+// searched recursively. The fixtures are third-party files that never enter git, so an empty
+// or missing folder is a skip.
 #include "SpsmMaterialImport.hh"
 #include "SpsmNativeSemantics.hh"
 #include <algorithm>
@@ -30,9 +31,10 @@ std::vector<fs::path> fixtures(const std::vector<fs::path> &folders)
     std::error_code error;
     if (!fs::is_directory(folder, error))
       continue;
-    for (const auto &entry : fs::directory_iterator(folder, error))
-      if (entry.is_regular_file() && entry.path().extension() == ".spsm")
-        files.push_back(entry.path());
+    for (fs::recursive_directory_iterator it(folder, error), end; !error && it != end;
+         it.increment(error))
+      if (it->is_regular_file() && it->path().extension() == ".spsm")
+        files.push_back(it->path());
   }
   std::sort(files.begin(), files.end());
   return files;
@@ -136,10 +138,8 @@ int main(int argc, char **argv)
   for (int i = 1; i < argc; ++i)
     folders.emplace_back(argv[i]);
 #ifdef BTS_SPSM_LOCAL_FIXTURES
-  if (folders.empty()) {
+  if (folders.empty())
     folders.emplace_back(BTS_SPSM_LOCAL_FIXTURES);
-    folders.emplace_back(fs::path(BTS_SPSM_LOCAL_FIXTURES) / "alberto");
-  }
 #endif
   const auto files = fixtures(folders);
   if (files.empty()) {

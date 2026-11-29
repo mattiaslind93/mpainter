@@ -109,7 +109,7 @@ Unmapped in the 29 local test files: `mask_outline`, `mg_uv_border_distance`,
 
 ## Status on the local test set
 
-29 local third-party materials (6 in `spsm-local/`, 23 in `spsm-local/alberto/`) all import and
+29 local third-party fixtures in `spsm-local/` and its subfolders all import and
 render on the shaderball. Every one is a partial import: at least one source
 feature from the list below is skipped and reported. Per-material results are
 kept outside git with the renders.
