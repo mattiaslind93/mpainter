@@ -24,7 +24,7 @@ MaterialLayeringUi::MaterialLayeringUi(QWidget &owner,
   auto *line = new QHBoxLayout;
   stack_ = new QComboBox(bar_);
   stack_->setObjectName("materialOpacitySubstack");
-  stack_->addItem("Main (retained)", -1);
+  stack_->addItem("Main", -1);
   for (int i = 0; i < 3; ++i)
     stack_->addItem(QString("Opacity %1").arg(i + 1), i);
   line->addWidget(stack_, 1);

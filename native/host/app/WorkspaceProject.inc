@@ -152,13 +152,6 @@ const auto create_project = [&](const bts::NewProjectOptions &options) {
 
   for (const auto &material : snapshot.materials) {
     const auto &set = document->set(material.session_id);
-    const QString reason =
-        set.uniform_editable ?
-            "Editable" :
-        QString::fromStdString(material.roughness_unavailable_reason).isEmpty() ?
-            "Requires a Principled BSDF connected directly to Surface with unlinked Base Color/Roughness/Metallic/Normal inputs" :
-            QString::fromStdString(material.roughness_unavailable_reason);
-    workspace->append_console("Texture Set " + QString::fromStdString(set.name) + ": " + reason);
     const int row = workspace->texture_sets()
                             ->findItems(QString::fromStdString(set.name), Qt::MatchExactly)
                             .isEmpty() ?
@@ -167,8 +160,15 @@ const auto create_project = [&](const bts::NewProjectOptions &options) {
                             workspace->texture_sets()
                                 ->findItems(QString::fromStdString(set.name), Qt::MatchExactly)
                                 .first());
-    if (row >= 0)
-      workspace->texture_sets()->item(row)->setToolTip(reason);
+    if (!set.uniform_editable) {
+      const QString reason =
+          QString::fromStdString(material.roughness_unavailable_reason).isEmpty() ?
+              "Requires a Principled BSDF connected directly to Surface with unlinked Base Color/Roughness/Metallic/Normal inputs" :
+              QString::fromStdString(material.roughness_unavailable_reason);
+      workspace->append_console("Texture Set " + QString::fromStdString(set.name) + ": " + reason);
+      if (row >= 0)
+        workspace->texture_sets()->item(row)->setToolTip(reason);
+    }
   }
   viewport->update();
   if (python_event) {
