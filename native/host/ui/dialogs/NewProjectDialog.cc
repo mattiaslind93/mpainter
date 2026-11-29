@@ -100,7 +100,6 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
   auto *load_template = new QPushButton("Browse…", this);
   load_template->setObjectName("browseProjectTemplate");
   template_row->addWidget(load_template);
-  layout->addLayout(template_row);
   for (const auto &name :
        QDir(project_template_directory()).entryList({"*.btst"}, QDir::Files, QDir::Name))
   {
@@ -148,6 +147,7 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
               tr("Use Shader_Ball_JL_01 by JLRIN / Craneo (CC BY 4.0)"));
   file_row->addWidget(select_mesh_);
   layout->addLayout(file_row);
+  layout->addLayout(template_row);
   blend_ = new BlendLibraryPanel(mesh_path_, {}, this);
   layout->addWidget(blend_);
   blend_->changed = [this] {

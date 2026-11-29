@@ -120,6 +120,17 @@ class OptionStyle final : public QProxyStyle {
     }
     painter->restore();
   }
+  int styleHint(StyleHint hint,
+                const QStyleOption *option = nullptr,
+                const QWidget *widget = nullptr,
+                QStyleHintReturn *returnData = nullptr) const override
+  {
+#ifdef Q_OS_MAC
+    if (hint == SH_UnderlineShortcut)
+      return 0;
+#endif
+    return QProxyStyle::styleHint(hint, option, widget, returnData);
+  }
 };
 // Catch the small halo outside a widget too, without growing its painted handle.
 // Forward a centered press and retain the pointer offset throughout the gesture:
