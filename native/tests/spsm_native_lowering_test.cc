@@ -1516,6 +1516,31 @@ void layer_passthrough()
                        [](const auto &d) { return d.code == "unsupported-blend-mode"; }),
           "Passthrough on a layer is no longer reported unsupported");
 }
+void selection_fills()
+{
+  Builder b;
+  const auto selection = [&](float value) {
+    return b.object("DataActionDecal",
+                    {{"enabled", b.boolean(true)},
+                     {"opacity", b.scalar(1)},
+                     {"blendingMode", b.integer(2)},
+                     {"hits", b.array({})},
+                     {"sources", b.array({b.uniform(UINT64_MAX, {value, value, value})})}});
+  };
+  const auto layer = b.layer("selected",
+                             {b.fill({b.uniform(1, {.6f, .1f, .1f})})},
+                             {selection(1), selection(0), selection(1)},
+                             0);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  const auto &mask = *named(prepared, "selected").mask;
+  require(mask.effects.size() == 3 && mask.effects[2].kind == MaskEffectKind::Fill &&
+              mask.effects[2].fill == 1 && mask.effects[1].fill == 0,
+          "polygon-fill selections become whole-surface mask fills in stack order");
+  require(mask.value(0, 0, 1001, 16, 16) == 1, "the last selection decides the mask");
+}
 void unmapped_and_named_procedurals()
 {
   Builder b;
@@ -2495,6 +2520,7 @@ int main(int argc, char **argv)
     recorded_mask_strokes();
     anchors_and_references();
     layer_passthrough();
+    selection_fills();
     procedural_output_channels();
     mixed_bitmap_actions();
     mixed_bitmap_actions(true);

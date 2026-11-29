@@ -1021,6 +1021,36 @@ class Lowerer {
     }
     return true;
   }
+  // A polygon-fill selection picks parts of the authoring mesh by screen hits. On
+  // another mesh the nearest equivalent is the whole surface: the selection's value
+  // fills the mask, in stack order, so the material stays where it was selected.
+  bool selection_fill(const sem::Action &action, TextureLayer &out, float inherited)
+  {
+    const auto list_id = field(action.source, "sources");
+    const auto list = list_id ? std::get_if<spsm::Array>(&node(*list_id).value) : nullptr;
+    if (!list || list->elements.empty())
+      return false;
+    const auto found = sources.find(list->elements.front());
+    if (found == sources.end())
+      return false;
+    const auto value = uniform(*found->second, 2);
+    if (!value)
+      return false;
+    MaskEffect e;
+    e.kind = MaskEffectKind::Fill;
+    e.fill = std::clamp((*value)[0], 0.f, 1.f);
+    e.name = "Selection";
+    const auto mode = blend(mask(field(action.source, "blendingMode"), 2));
+    e.blending = mode.value_or(LayerBlend::Normal);
+    e.opacity = inherited *
+                std::clamp(float(number(field(action.source, "opacity")).value_or(1)), 0.f, 1.f);
+    out.mask->effects.push_back(std::move(e));
+    note(action.source,
+         SpsmDiagnosticKind::Assumption,
+         "native-selection-whole-surface",
+         "Polygon-fill selection hits refer to the authoring mesh; the selection is applied to the whole destination surface with its value");
+    return true;
+  }
   const sem::Procedural *procedure(NodeId id) const
   {
     const auto found = procedurals.find(id);
@@ -1501,6 +1531,9 @@ class Lowerer {
       }
       else if (is_class(a.source, "DataActionAnchor")) {
         any = anchor_action(a, out, is_mask);
+      }
+      else if (is_class(a.source, "DataActionDecal") && is_mask) {
+        any = selection_fill(a, out, current.opacity[0]);
       }
       else if (a.kind == sem::ActionKind::Paint) {
         if (is_mask)
