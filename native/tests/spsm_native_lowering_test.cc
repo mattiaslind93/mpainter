@@ -1237,7 +1237,8 @@ void normal_map_combine()
 {
   Builder b;
   const auto layer = b.layer("normal",
-                             {b.fill({b.uniform(1, {.2f, .3f, .4f})})},
+                             {b.fill({b.uniform(1, {.2f, .3f, .4f})},
+                                     {b.blend(1, 2, 1), b.blend(4194304, 27, 1)})},
                              {},
                              1,
                              {b.blend(1, 2, 1), b.blend(4194304, 27, .6f)});

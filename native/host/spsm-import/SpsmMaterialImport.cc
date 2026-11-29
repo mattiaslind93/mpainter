@@ -288,7 +288,7 @@ struct Compiler {
       const auto raw = bits(row.source_mode);
       const auto mapped = raw ? mapped_blend(*raw, c, folder) : std::nullopt;
       const bool identity = raw && (*raw == 1 || *raw == 2 || (c == 4 && *raw == 10) ||
-                                    (c == 5 && *raw == 4));
+                                    (c == 5 && *raw == 4) || (c == 3 && *raw == 27));
       if (!mapped || (initial_fill && !identity)) {
         omit(row.source,
              "unsupported-blend-mode",
