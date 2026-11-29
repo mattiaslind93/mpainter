@@ -1314,6 +1314,33 @@ void legacy_mask_color_slot()
           "a low grunge balance gives a wide mask (balance is a histogram threshold)");
   require(std::abs(named(balanced, "editor").mask->effects[0].bias + .25f) < 1e-6f,
           "a mask generator's balance keeps level semantics");
+
+  Builder r;
+  const auto ring_proc = r.object("DataProcedural",
+                                  {{"urlToSbsRes", r.text("/circles/circles")},
+                                   {"tweaks", r.array({})}});
+  const auto camo_proc = r.object("DataProcedural",
+                                  {{"urlToSbsRes", r.text("/camo_ucp/camo_ucp")},
+                                   {"tweaks", r.array({})}});
+  const auto mask_of = [&](s::NodeId proc) {
+    return r.fill({r.object("DataSourceProcedural",
+                            {{"channelTypes", r.integer(0)}, {"procedural", proc}})});
+  };
+  const auto rings = r.layer("rings", {r.fill({r.uniform(1, {.5f, .5f, .5f})})}, {mask_of(ring_proc)}, 0);
+  const auto camo = r.layer("camo", {r.fill({r.uniform(1, {.5f, .5f, .5f})})}, {mask_of(camo_proc)}, 0);
+  const auto patterns = prepare_spsm_material(
+      sem::inspect_archive(r.archive(r.folder("root", {rings, camo}))), options);
+  const auto &ring = named(patterns, "rings").mask->effects;
+  require(ring.size() == 1 && ring[0].generator == 7 && ring[0].grunge_pattern == 1,
+          "circles map to the native grunge spot pattern");
+  require(named(patterns, "camo").mask->effects.empty() &&
+              std::any_of(patterns.diagnostics.begin(),
+                          patterns.diagnostics.end(),
+                          [](const auto &d) {
+                            return d.code == "native-procedural-unmapped" &&
+                                   d.detail.find("camo_ucp") != std::string::npos;
+                          }),
+          "the three-colour camouflage stays unmapped and reported");
 }
 void unmapped_and_named_procedurals()
 {

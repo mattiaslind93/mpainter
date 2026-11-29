@@ -499,7 +499,8 @@ class Lowerer {
              name.find("drip") != name.npos || name.find("stain") != name.npos ||
              name.find("marble") != name.npos || name.find("crease") != name.npos ||
              name.find("wool") != name.npos || name.find("weave") != name.npos ||
-             name.find("fabric") != name.npos || name.find("fractal_sum") != name.npos)
+             name.find("fabric") != name.npos || name.find("fractal_sum") != name.npos ||
+             name.find("circles") != name.npos)
       e.generator = 7;
     else
       return {};
@@ -551,7 +552,7 @@ class Lowerer {
     e.grunge_seed = int(std::fmod(tweak(t, {"randomseed"}, 0, 0, 2147483647), 65536.f));
     e.grunge_pattern = leak                                                                 ? 3 :
                        name.find("scratch") != name.npos || name.find("fiber") != name.npos ? 2 :
-                       name.find("spots") != name.npos                                      ? 1 :
+                       name.find("spots") != name.npos || name.find("circles") != name.npos ? 1 :
                                                                                               0;
     e.triplanar_grunge =
         tweak(t, {"usetriplanar", "tex1trip", "texturetriplanar"}, leak ? 1.f : 0.f, 0, 1) != 0;
