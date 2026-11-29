@@ -603,6 +603,12 @@ void FileDialog::move_pin(int offset)
   pinned_->setCurrentRow(next);
   save_pins();
 }
+
+void FileDialog::setAcceptMode(AcceptMode mode)
+{
+  QFileDialog::setAcceptMode(mode);
+  setLabelText(Accept, mode == AcceptSave ? QStringLiteral("Save") : QStringLiteral("Open"));
+}
 QStringList FileDialog::getOpenFileNames(QWidget *parent,
                                          const QString &caption,
                                          const QString &directory,

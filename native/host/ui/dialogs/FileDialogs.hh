@@ -48,6 +48,7 @@ class FileDialog : public QFileDialog {
                             const QString &filter = {});
   static QStringList recent_folders();
   static QStringList pinned_folders();
+  void setAcceptMode(AcceptMode mode);
 
  private:
   QListWidget *pinned_ = nullptr, *recent_ = nullptr;
