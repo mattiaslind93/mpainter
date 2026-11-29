@@ -1631,27 +1631,56 @@ void layer_passthrough()
 void selection_fills()
 {
   Builder b;
-  const auto selection = [&](float value) {
+  const auto hit = [&](int granularity) {
+    return b.object("DataDecalHitPunctual", {{"granularity", b.integer(granularity)}});
+  };
+  const auto selection = [&](float value, std::vector<s::NodeId> hits, const char *label) {
     return b.object("DataActionDecal",
                     {{"enabled", b.boolean(true)},
+                     {"label", b.text(label)},
                      {"opacity", b.scalar(1)},
                      {"blendingMode", b.integer(2)},
-                     {"hits", b.array({})},
+                     {"hits", b.array(std::move(hits))},
                      {"sources", b.array({b.uniform(UINT64_MAX, {value, value, value})})}});
   };
   const auto layer = b.layer("selected",
                              {b.fill({b.uniform(1, {.6f, .1f, .1f})})},
-                             {selection(1), selection(0), selection(1)},
+                             {selection(1, {hit(2), hit(2), hit(2)}, ""),
+                              selection(0, {hit(3)}, "Bolts"),
+                              selection(.75f, {}, "")},
                              0);
   auto options = color_policy();
   options.native_actions = true;
   const auto prepared =
       prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
   const auto &mask = *named(prepared, "selected").mask;
-  require(mask.effects.size() == 3 && mask.effects[2].kind == MaskEffectKind::Fill &&
-              mask.effects[2].fill == 1 && mask.effects[1].fill == 0,
-          "polygon-fill selections become whole-surface mask fills in stack order");
-  require(mask.value(0, 0, 1001, 16, 16) == 1, "the last selection decides the mask");
+  require(mask.effects.size() == 3 &&
+              std::all_of(mask.effects.begin(),
+                          mask.effects.end(),
+                          [](const auto &e) { return e.kind == MaskEffectKind::Paint; }),
+          "polygon-fill selections become Paint mask effects in stack order");
+  require(mask.effects[0].name == "Selection (3 mesh parts)" &&
+              mask.effects[1].name == "Selection: Bolts (1 UV island)" &&
+              mask.effects[2].name == "Selection",
+          "each Paint effect is labelled with its source selection");
+  for (const auto &e : mask.effects) {
+    const int size = e.paint.resolution;
+    for (const auto [x, y] : {std::pair{0, 0}, {size - 1, 0}, {0, size - 1}, {size - 1, size - 1},
+                              {size / 2, size / 3}})
+      require(e.paint.pixels.tile(1001).sample(2, x, y)[3] == 1,
+              "the selection is pre-filled over the whole tile, corners included");
+  }
+  require(std::abs(mask.effects[0].paint.pixels.tile(1001).sample(2, 7, 9)[0] - 1) < 1e-6f &&
+              mask.effects[1].paint.pixels.tile(1001).sample(2, 7, 9)[0] == 0,
+          "each selection carries its own value");
+  for (const auto [x, y] : {std::pair{0, 0}, {15, 15}, {8, 3}})
+    require(std::abs(mask.value(x, y, 1001, 16, 16) - .75f) < 1e-5f,
+            "the last selection decides the mask everywhere");
+  const auto skipped = prepared.diagnostics;
+  require(std::any_of(skipped.begin(),
+                      skipped.end(),
+                      [](const auto &d) { return d.code == "native-selection-whole-surface"; }),
+          "the whole-surface reading is reported");
 }
 void unmapped_and_named_procedurals()
 {

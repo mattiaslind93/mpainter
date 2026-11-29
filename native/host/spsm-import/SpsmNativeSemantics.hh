@@ -14,6 +14,9 @@ namespace bts {
 namespace spsm_native_detail {
 // Mask strokes rasterize at this size; masks resample to the document size.
 inline constexpr int spsm_paint_resolution = 2048;
+// A selection pre-fills the whole tile. Every texel is covered, so the CPU composite
+// resamples all of it; 1024 keeps that cheap and is the size the user paints it out at.
+inline constexpr int spsm_selection_resolution = 1024;
 namespace sem = spsm::semantic;
 inline std::shared_ptr<FillTexture> spsm_grunge_texture(std::string_view hint)
 {
@@ -1147,6 +1150,8 @@ class Lowerer {
   // A polygon-fill selection picks parts of the authoring mesh by screen hits. On
   // another mesh the nearest equivalent is the whole surface: the selection's value
   // fills the mask, in stack order, so the material stays where it was selected.
+  // It is a Paint effect covering the whole tile, so the user can paint out the
+  // parts the selection should not cover.
   bool selection_fill(const sem::Action &action, TextureLayer &out, float inherited)
   {
     const auto list_id = field(action.source, "sources");
@@ -1160,9 +1165,15 @@ class Lowerer {
     if (!value)
       return false;
     MaskEffect e;
-    e.kind = MaskEffectKind::Fill;
-    e.fill = std::clamp((*value)[0], 0.f, 1.f);
-    e.name = "Selection";
+    e.kind = MaskEffectKind::Paint;
+    SpsmPaintBrush cover;
+    cover.diameter = 3;  // One hard dab centred on the tile reaches past every corner.
+    cover.spacing = 1;
+    cover.hardness = 1;
+    cover.value = std::clamp((*value)[0], 0.f, 1.f);
+    if (!spsm_replay_mask_strokes(e.paint, {{{.5, .5}}}, cover, spsm_selection_resolution))
+      return false;
+    e.name = selection_name(action);
     const auto mode = blend(mask(field(action.source, "blendingMode"), 2));
     e.blending = mode.value_or(LayerBlend::Normal);
     e.opacity = inherited *
@@ -1171,8 +1182,25 @@ class Lowerer {
     note(action.source,
          SpsmDiagnosticKind::Assumption,
          "native-selection-whole-surface",
-         "Polygon-fill selection hits refer to the authoring mesh; the selection is applied to the whole destination surface with its value");
+         "Polygon-fill selection hits refer to the authoring mesh; the selection becomes a Paint mask covering the whole destination surface with its value, to be painted out where it should not apply");
     return true;
+  }
+  // "Selection: <label> (3 mesh parts)", from the action's label and its stored hits.
+  std::string selection_name(const sem::Action &action)
+  {
+    const auto hits_id = field(action.source, "hits");
+    const auto hits = hits_id ? std::get_if<spsm::Array>(&node(*hits_id).value) : nullptr;
+    const std::size_t count = hits ? hits->elements.size() : 0;
+    const auto granularity =
+        count ? number(field(hits->elements.front(), "granularity")).value_or(0) : 0;
+    const auto label = string(field(action.source, "label"));
+    std::string name = label.empty() ? "Selection" : "Selection: " + label;
+    if (count) {
+      const bool islands = granularity == 3;
+      name += " (" + std::to_string(count) + (islands ? " UV island" : " mesh part") +
+              (count == 1 ? ")" : "s)");
+    }
+    return name;
   }
   const sem::Procedural *procedure(NodeId id) const
   {
