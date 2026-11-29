@@ -141,7 +141,7 @@ connect(brush_minimum_[1], &QDoubleSpinBox::valueChanged, this, [this](double va
 });
 auto *opacity_line = new QWidget(brush_controls_);
 auto *opacity_layout = row(opacity_line);
-opacity_layout->addWidget(new QLabel("Stroke opacity", opacity_line));
+opacity_layout->addWidget(new QLabel("Opacity", opacity_line));
 brush_opacity_ = new bts::NumericSpinBox(opacity_line);
 brush_opacity_->setRange(0, 100);
 brush_opacity_->setDecimals(1);
