@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Theme.hh"
 #include "SliderHitArea.hh"
+#if defined(Q_OS_MAC) && defined(WITH_BTS_HOST)
+#include "MacAppearance.hh"
+#endif
 #include <QApplication>
 #include <QComboBox>
 #include <QGuiApplication>
@@ -258,6 +261,9 @@ void apply(QApplication &app)
 {
   // Title bars and system dialogs follow the app's dark theme, not the OS setting.
   QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Dark);
+#if defined(Q_OS_MAC) && defined(WITH_BTS_HOST)
+  force_macos_dark_appearance();
+#endif
   app.installEventFilter(new SliderHitFilter(&app));
   app.setStyle(new OptionStyle);
   app.setPalette(palette());
