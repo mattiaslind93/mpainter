@@ -1380,6 +1380,26 @@ void legacy_mask_color_slot()
       require(e.blending == LayerBlend::LinearDodge && e.generator_color &&
                   (*e.generator_color)[2] > 0,
               "each camouflage band adds its own colour");
+
+  Builder q;
+  const auto tile_proc = q.object(
+      "DataProcedural",
+      {{"urlToSbsRes", q.text("/fabric_square_sharp/fabric_square_sharp")},
+       {"tweaks",
+        q.array({q.object("DataTweakFloat", {{"identifier", q.text("tile")}, {"value", q.scalar(8)}}),
+                 q.object("DataTweakFloat", {{"identifier", q.text("Size")}, {"value", q.scalar(.46f)}})})}});
+  const auto tiles = q.layer(
+      "tiles",
+      {q.fill({q.uniform(1, {.4f, .3f, .2f})})},
+      {q.fill({q.object("DataSourceProcedural",
+                        {{"channelTypes", q.integer(1)}, {"procedural", tile_proc}})})},
+      0);
+  const auto tiled =
+      prepare_spsm_material(sem::inspect_archive(q.archive(q.folder("root", {tiles}))), options);
+  const auto &tile_mask = named(tiled, "tiles").mask->effects;
+  require(tile_mask.size() == 1 && tile_mask[0].generator == 12 && tile_mask[0].grunge_scale == 8 &&
+              std::abs(tile_mask[0].pattern_radius - .46f) < 1e-6f,
+          "a square tile pattern drives the native Squares generator");
 }
 void recorded_mask_strokes()
 {

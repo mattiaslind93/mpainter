@@ -518,6 +518,19 @@ class Lowerer {
            "circles drives the native Circles generator: tile is the dot count per UV unit, balance the dot size, contrast the edge hardness, rotate a fraction of a turn");
       return e;
     }
+    if (package_is(name, "fabric_square_sharp")) {
+      e.generator = 12;
+      e.grunge_scale = tweak(t, {"tile", "tiling"}, 8, 1, 256);
+      // Size is the tile half-size in cell units: 0.5 closes the joints.
+      e.pattern_radius = std::clamp(tweak(t, {"size"}, .45f, 0, 1), 0.f, .5f);
+      e.pattern_softness = .01f;
+      unsupported_tweaks(proc, {"invert", "tile", "tiling", "size"});
+      note(proc.source,
+           SpsmDiagnosticKind::Assumption,
+           "native-pattern-squares",
+           "fabric_square_sharp drives the native Squares generator: tile is the tile count per UV unit and Size the tile half-size; the weave detail of the source is not reproduced");
+      return e;
+    }
     e.generator = 11;
     e.grunge_scale = 16 * tweak(t, {"defaultsize", "size"}, 4, .25f, 64);
     e.grunge_seed = int(std::fmod(tweak(t, {"randomseed"}, 0, 0, 2147483647), 65536.f));
@@ -588,7 +601,8 @@ class Lowerer {
     e.surface_fallback = true;
     e.response = 4;
     e.axis = 1;
-    if (package_is(name, "circles") || package_is(name, "camo_ucp"))
+    if (package_is(name, "circles") || package_is(name, "camo_ucp") ||
+        package_is(name, "fabric_square_sharp"))
       return pattern(proc, name, t);
     const bool dirt = name.find("mg_dirt") != name.npos || name.find("rust") != name.npos ||
                       name.find("fiberglass") != name.npos;
