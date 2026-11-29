@@ -378,6 +378,19 @@ struct MaterialInspection::Impl {
   }
 
   bool prepare_layer_sources(bool allow_upload, bool frame_started);
+  static bool uses_generators(const TextureSet &set)
+  {
+    for (const auto &layer : evaluation_layers(set)) {
+      for (const auto &effect : layer.effects)
+        if (effect.enabled && effect.kind == ContentEffectKind::Generator)
+          return true;
+      if (layer.mask && any_mask_effect(layer.mask->effects, [](const auto &effect) {
+            return effect.enabled && effect.kind == MaskEffectKind::Generator;
+          }))
+        return true;
+    }
+    return false;
+  }
   void collect_projection_geometry()
   {
     for (auto &[uid, binding] : bindings)
@@ -433,9 +446,24 @@ struct MaterialInspection::Impl {
         if (binding.world_set)
           adopt(*binding.world_set);
         binding.world_queued_generation = ~std::uint64_t(0);
-        std::printf("BTS_GPU_GEOMETRY_READY uid=%u tiles=%zu layer_composite_cpu=0\n",
+        // Generators read this geometry (tri-planar grunge, surface fallback). A stack
+        // evaluated before it arrived used none and is not redone by any later edit,
+        // so the same project could composite differently from run to run.
+        bool requeued = false;
+        if (binding.gpu_stack_set && !gpu_stack_queued.contains(uid) &&
+            uses_generators(*binding.gpu_stack_set))
+        {
+          gpu_stack_queued.emplace(uid,
+                                   Request{*binding.gpu_stack_set,
+                                           binding.padding,
+                                           generation[uid],
+                                           bool(binding.ao_image)});
+          requeued = true;
+        }
+        std::printf("BTS_GPU_GEOMETRY_READY uid=%u tiles=%zu layer_composite_cpu=0 requeued=%d\n",
                     uid,
-                    binding.projection_cache.size());
+                    binding.projection_cache.size(),
+                    int(requeued));
       }
   }
   void invalidate(std::uint32_t uid)
