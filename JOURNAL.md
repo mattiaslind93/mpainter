@@ -2,6 +2,14 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-11-29 .spsm: new generators, strokes, anchors, selections, passthrough (feat/spsm-import)
+
+- New native generators Circles, Digital Camo and Squares (GPU with an exact CPU reference, in the generator menu); circles, camo_ucp (multi-colour) and fabric_square_sharp drive them. f187d8c, 0a3bd71, 5a48281, 6a45648
+- Recorded mask strokes are replayed with mPainter's own round brush. 177a5a8
+- Anchors and anchor references import as native anchors. 64ebfdd
+- Passthrough on plain layers maps (Disabled without filters); Disabled channels stay off. f17848f
+- Polygon-fill selections in masks fill the whole surface, so materials such as Worn Damaged Paint are no longer invisible. c2a7380
+
 ## 2026-11-29 .spsm follow-up: look, mappings, GPU determinism (feat/spsm-import)
 
 - Imported smart materials composite the same way every run: a GPU layer stack with generators is redone when its projection geometry arrives. GPU and CPU reference now agree on all 19 local materials that have a reference (up to 17 failed before). 0e45622
