@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 .DS_Store
 scripts/site/report-to.txt
+
+# Third-party .spsm test materials, kept local only (never commit or ship them)
+/native/tests/fixtures/spsm-local/
