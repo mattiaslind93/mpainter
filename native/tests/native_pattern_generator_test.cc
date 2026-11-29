@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "MeshGenerator.hh"
+#include "FilterEffect.hh"
 #include <cassert>
 #include <cmath>
 #include <iostream>
@@ -120,6 +121,35 @@ int main()
     rejected = true;
   }
   assert(rejected && "an out-of-range band is rejected");
+  // UV Border Distance: a covered square island in a 16x16 Position map.
+  MeshMap position;
+  std::vector<float> island(128 * 128 * 4, 0.f);
+  for (int y = 32; y < 96; ++y)
+    for (int x = 32; x < 96; ++x)
+      island[(y * 128 + x) * 4 + 3] = 1;
+  position.tiles[1001].resolution = 128;
+  position.tiles[1001].pixels = std::make_shared<const MeshMapPixels>(128, std::move(island));
+  const float centre = native_uv_border(&position, .5, .5, 1001, .25f);
+  const float near_edge = native_uv_border(&position, 33.5 / 128, .5, 1001, .25f);
+  assert(native_uv_border(&position, .1, .1, 1001, .25f) == 0 && "outside the island is 0");
+  assert(centre > near_edge && near_edge > 0 && "distance grows towards the island centre");
+  assert(native_uv_border(&position, .5, .5, 1001, .05f) == 1 &&
+         "far from the edge the scaled distance saturates");
+  MeshMaps with_position{};
+  with_position[5] = position;
+  MeshGeneratorSettings border;
+  border.generator = 13;
+  border.pattern_radius = .25f;
+  assert(mask_generator_maps_present(with_position, 13) && !mask_generator_maps_present(none, 13) &&
+         "UV Border Distance needs the baked Position map");
+  assert(generated_mask(border, &with_position, .5, .5, 1001).value() == centre &&
+         read_mesh_generator(mesh_generator_json(border)).generator == 13 &&
+         "UV Border Distance evaluates and saves");
+
+  // Outline filter offsets: two rings, symmetric, at the requested width.
+  const auto offsets = outline_offsets(.25f, 16);
+  assert(offsets[0][0] == 4 && offsets[0][1] == 0 && offsets[4][0] == -4 && "outer ring at width");
+  assert(std::abs(offsets[8][0]) <= 2 && std::abs(offsets[8][1]) <= 2 && "inner ring at half width");
   std::cout << "PASS native pattern generators: circles, digital camo, bands, codec\n";
   return 0;
 }

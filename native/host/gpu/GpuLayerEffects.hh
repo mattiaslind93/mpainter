@@ -63,6 +63,8 @@ inline GpuEffectRow gpu_generator_row(const MeshGeneratorSettings &effect,
               effect.pattern_radius,
               effect.pattern_softness,
               effect.pattern_rotation};
+  else if (effect.generator == 13)
+    row[9] = {effect.curvature_radius, effect.pattern_radius, 0, 0};
   else if (effect.generator == 11)
     row[9] = {effect.curvature_radius, float(effect.pattern_band), float(effect.pattern_tones), 0};
   row[6][2] = effect.thickness_influence;

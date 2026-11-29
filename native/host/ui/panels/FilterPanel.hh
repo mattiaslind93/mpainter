@@ -33,7 +33,7 @@ class FilterPanel final : public QWidget {
     resource_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto *menu = new QMenu(resource_);
     resource_->setMenu(menu);
-    const std::array<const char *, 11> labels{"No filter selected",
+    const std::array<const char *, 12> labels{"No filter selected",
                                               "Invert",
                                               "Clamp",
                                               "Posterize",
@@ -43,7 +43,8 @@ class FilterPanel final : public QWidget {
                                               "Blur",
                                               "Sharpen",
                                               "Native Warp",
-                                              "Native Slope Blur"},
+                                              "Native Slope Blur",
+                                              "Outline"},
         names{"filterNone",
               "filterInvert",
               "filterClamp",
@@ -54,8 +55,9 @@ class FilterPanel final : public QWidget {
               "filterBlur",
               "filterSharpen",
               "filterWarp",
-              "filterSlopeBlur"};
-    for (int i = 0; i < 11; ++i) {
+              "filterSlopeBlur",
+              "filterOutline"};
+    for (int i = 0; i < int(labels.size()); ++i) {
       auto *action = menu->addAction(labels[i]);
       action->setObjectName(names[i]);
       connect(action, &QAction::triggered, this, [this, i] {
