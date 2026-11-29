@@ -93,6 +93,8 @@ def main() -> int:
                         help='Blender 5.2 resource folder (contains datafiles, scripts, python)')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--timeout', type=int, default=1200)
+    parser.add_argument('--check-determinism', action='store_true',
+                        help='Render every material a second time into <output>/repeat and fail unless both PNGs are byte-identical')
     parser.add_argument('--export-maps', action='store_true',
                         help='Also export the flattened channel maps into work/<name>/gpu-export-0')
     parser.add_argument('fixtures', nargs='+', type=Path,
@@ -113,7 +115,19 @@ def main() -> int:
         print(json.dumps({k: v for k, v in result.items() if k != 'log_tail'}), flush=True)
         results.append(result)
     (a.output / 'renders.json').write_text(json.dumps(results, indent=2) + '\n')
-    return 0 if all(r['status'] in ('rendered', 'skipped') for r in results) else 1
+    ok = all(r['status'] in ('rendered', 'skipped') for r in results)
+    if a.check_determinism:
+        repeat = a.output / 'repeat'
+        (repeat / 'renders').mkdir(parents=True, exist_ok=True)
+        for source in files:
+            again = render(a.binary.resolve(), a.runtime.resolve(), source.resolve(), repeat.resolve(),
+                           a.timeout, a.export_maps)
+            first = a.output / 'renders' / (source.stem + '.png')
+            second = repeat / 'renders' / (source.stem + '.png')
+            same = first.exists() and second.exists() and first.read_bytes() == second.read_bytes()
+            print(json.dumps({'material': source.name, 'deterministic': same}), flush=True)
+            ok = ok and again['status'] in ('rendered', 'skipped') and same
+    return 0 if ok else 1
 
 
 if __name__ == '__main__':

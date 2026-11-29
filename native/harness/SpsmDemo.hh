@@ -46,7 +46,7 @@ class SpsmDemo final : public QObject {
     const auto png=qEnvironmentVariable("BTS_SPSM_RENDER_PNG");
     const auto frame=capture_viewport_framebuffer(v);
     if(frame.isNull()||!frame.save(png))qFatal("SPSM render could not be written: %s",qPrintable(png));
-    QJsonObject result{{"oracle_at_apply",first_scope},{"source",files.at(index)},{"render",png},{"width",frame.width()},{"height",frame.height()},{"appearance_verified",false}};
+    QJsonObject result{{"viewport_settled",applied["viewport_settled"]},{"viewport_samples",applied["viewport_samples"]},{"oracle_at_apply",first_scope},{"source",files.at(index)},{"render",png},{"width",frame.width()},{"height",frame.height()},{"appearance_verified",false}};
     for(const auto &key:{"spsm_native_layers","spsm_baked_maps","spsm_oracle_scope","spsm_gpu_grid","resources","document"})result[key]=applied[key];
     QFile output(directory+"/spsm-render.json");
     if(!output.open(QIODevice::WriteOnly))qFatal("SPSM render report could not be written");
@@ -168,7 +168,7 @@ class SpsmDemo final : public QObject {
         phase=8;busy=true;action("guiSkewOpen");busy=false;break;
       case 9:if(layers(s)!=before_layers)qFatal("SPSM per-material baseline was not restored");phase=2;break;
       case 10:{const auto maps=s["spsm_baked_maps"].toArray();if(maps.size()!=5)qFatal("SPSM comparison requires five real baked maps");for(const auto &map:maps)if(map.toObject()["covered"].toInt()<=0)qFatal("SPSM comparison baked map has no covered mesh pixels");capture("baked-five-maps");phase=2;break;}
-      case 20:if(ticks-settle<30)return;first_scope=s["spsm_oracle_scope"].toObject();action("checkSpsmGpuScope");render_and_quit();break;
+      case 20:if(ticks-settle<30||(!s["viewport_settled"].toBool()&&ticks-settle<1200))return;first_scope=s["spsm_oracle_scope"].toObject();action("checkSpsmGpuScope");render_and_quit();break;
       case 8:action("checkSpsmGpuScope");capture("reopened");timer.stop();dialogs.stop();{QFile output(directory+"/spsm-import.json");if(!output.open(QIODevice::WriteOnly))qFatal("SPSM proof could not be written");output.write(QJsonDocument(QJsonObject{{"captures",captures},{"reports",reports},{"gpu_flattened_exports",exports},{"source_files",QJsonArray::fromStringList(files)},{"appearance_verified",false},{"proof_scope",QJsonObject{{"lifecycle","File New, five baked maps, Shelf apply, Undo/Redo, packed reopen"},{"whole_material_cpu_parity","Per-capture passed or unavailable; no identity reference for spatial filters"},{"spatial_kernel_parity","Separate independent production-kernel proof required"},{"authored_appearance","unverified"}}},{"bake_resolution",512},{"bake_rays",32},{"mesh",mesh},{"original_inputs_hidden_during_open",inputs_hidden},{"original_source_cache_removed_before_open",source_cache_removed}}).toJson());}QTimer::singleShot(100,qApp,&QCoreApplication::quit);break;
     }
   }

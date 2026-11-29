@@ -1344,6 +1344,16 @@ const auto gui_fix_demo_state = [&] {
   }
   if (qEnvironmentVariableIsSet("BTS_SPSM_DEMO")) {
     state["spsm_oracle_scope"] = workspace->property("spsmOracleScope").toJsonObject();
+    {
+      // The viewport frame is final only once EEVEE has finished its samples and has
+      // no shader or texture work queued; earlier frames differ from run to run.
+      const auto eevee = host.eevee_completion_snapshot();
+      state["viewport_settled"] =
+          eevee.status == bts::EeveeCompletionStatus::Captured &&
+          eevee.viewport_sampling_finished && eevee.needed_shaders_loaded &&
+          eevee.queued_shaders == 0 && eevee.queued_textures == 0 && !eevee.reset_pending;
+      state["viewport_samples"] = QJsonArray{qint64(eevee.sample_index), qint64(eevee.sample_count)};
+    }
     state["open_pending"] = project_opener.pending();
     state["open_error"] = workspace->property("projectOpenError").toString();
     state["save_pending"] = bool(active_save) || bool(requested_save) ||
