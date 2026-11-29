@@ -94,7 +94,7 @@ controls. Tweaks with no native control are reported per parameter.
 | `curvature`, `edge_blur` | Curvature generator | |
 | `ambient_occlusion`, `hbao` | Ambient Occlusion generator | |
 | `gradient`, `mg_position` | World Height generator | a UV gradient becomes a height gradient |
-| `grunge`, `noise`, `spots`, `cloud`, `perlin`, `cells`, `scratch`, `fiber`, `matfinish_rough`, `microscope_view`, `concrete`, `alpha_dirt`, `leak`, `drip`, `stain`, `marble`, `crease`, `wool`, `weave`, `fabric`, `fractal_sum` | Native Grunge generator | pattern family from the name (leaks, scratches, spots, noise) |
+| `grunge`, `noise`, `spots`, `cloud`, `perlin`, `cells`, `scratch`, `fiber`, `matfinish_rough`, `microscope_view`, `concrete`, `alpha_dirt`, `leak`, `drip`, `stain`, `marble`, `crease`, `wool`, `weave`, `fabric`, `fractal_sum`, `circles` | Native Grunge generator | pattern family from the name (leaks, scratches, spots for `spots` and `circles`, noise) |
 | anything else | skipped | reported as `native-procedural-unmapped` with the package name |
 
 A procedural filter writes only the channels its action selects **and** its
@@ -104,8 +104,21 @@ for the source's own colours, so Base Color keeps the authored content and the
 report says `native-generator-color-untinted`. Recognised Color tweaks on a Fill
 source tint the native generator.
 
-Unmapped in the 29 local test files: `mask_outline`, `mg_uv_border_distance`,
-`camo_ucp`, `circles`.
+Fill projection 2 is read as tri-planar (projection 6 carries the deformation
+grid of a warp projection, and 2 is what the procedural grunges of smart masks
+use). A procedural fill with projection 2 samples the native grunge tri-planar;
+other non-UV projections keep native UV coordinates and are reported. The
+ordinal meaning is an inference.
+
+Grunge `balance` is read as a level: raising it grows the mask. The package
+previews do not settle this. Damaged Metal 1 and Dusted Metal look closer with
+the opposite reading, Dirty Paint only with this one, so the original reading
+stays until the source semantics are known.
+
+Unmapped in the 29 local test files: `mask_outline`, `mg_uv_border_distance`
+and `camo_ucp`. `camo_ucp` is a pixelated three-colour camouflage: the native
+generators produce one scalar with at most one tint, so there is no reasonable
+native equivalent and it stays reported.
 
 ## Status on the local test set
 
@@ -113,6 +126,14 @@ Unmapped in the 29 local test files: `mask_outline`, `mg_uv_border_distance`,
 render on the shaderball. Every one is a partial import: at least one source
 feature from the list below is skipped and reported. Per-material results are
 kept outside git with the renders.
+
+The GPU stack of every imported material matches the CPU reference where one
+exists (19 of 29; the other 10 contain neighborhood filters, which the CPU
+reference does not evaluate). The result is the same from run to run.
+
+Renders use mPainter's default studio light (`default-studio.hdr`), the light a
+new project gets. An earlier render script used a dimmer Blender studio light,
+which made dark metals look like black chrome.
 
 ## What is not supported, and why
 
@@ -137,7 +158,7 @@ it without reimporting.
 | Reader, schema encoding, tag 15 | `bts-spsm-tests` in the standalone `native/spsm` project |
 | Native lowering, name mapping, unmapped report | `bts-spsm-native-lowering-tests` |
 | Every local fixture end to end on the CPU | `bts-spsm-fixture-import-tests` (skips when `native/tests/fixtures/spsm-local/` is empty) |
-| Shaderball renders, headless | `python3 scripts/host/render-spsm-fixtures.py --binary <mPainter> --runtime <Blender 5.2 resources> --output <dir> <fixtures...>` |
+| Shaderball renders, headless | `python3 scripts/host/render-spsm-fixtures.py --binary <mPainter> --runtime <Blender 5.2 resources> --output <dir> <fixtures...>`; `--export-maps` also writes the flattened channel maps |
 
 The fixtures in `native/tests/fixtures/spsm-local/` are third-party materials.
 They are gitignored and must never be committed, nor anything extracted or

@@ -2,6 +2,14 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-11-29 .spsm follow-up: look, mappings, GPU determinism (feat/spsm-import)
+
+- Imported smart materials composite the same way every run: a GPU layer stack with generators is redone when its projection geometry arrives. GPU and CPU reference now agree on all 19 local materials that have a reference (up to 17 failed before). 0e45622
+- Shaderball renders use mPainter's own default studio light; the old script's dimmer light made dark metals look like black chrome. bbded58
+- Procedural mask fills with projection 2 sample their grunge tri-planar instead of following UV islands. 79d37d7 (balance part reverted in a9a7bfa)
+- circles maps to the native spot grunge; camo_ucp stays reported. 90607f3
+- The SPSM render run re-checks the oracle after settling and can export the flattened maps. da6aa22, a4e0d01
+
 ## 2026-11-29 .spsm smart material import (feat/spsm-import)
 
 - PeelingPaint.spsm opens: wire tag 15 is an 8-byte value, not a length prefix. 208042d
