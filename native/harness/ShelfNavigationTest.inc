@@ -190,17 +190,21 @@ int verify_shelf_navigation(WorkspaceShell &shell,
     auto *tabs = dialog->findChild<QTabWidget *>("preferencesSections");
     if (!tabs || tabs->tabText(0) != "Assets")
       qFatal("Shelf Preferences section missing");
-    const auto paths = tabs->widget(0)->findChildren<QLineEdit *>();
-    if (paths.size() != 2 ||
-        std::any_of(paths.begin(), paths.end(), [](auto *field) { return !field->isReadOnly(); }))
-      qFatal("Shelf locations are not read-only with a project");
-    bool own_path = false, locked_hint = false;
-    for (auto *field : paths)
-      own_path |= field->text() == directory + "/library";
-    for (auto *label : tabs->widget(0)->findChildren<QLabel *>())
-      locked_hint |= label->text().contains("while a project is open");
-    if (!own_path || !locked_hint)
-      qFatal("Shelf location path/hint differs");
+    auto *user_path = dialog->findChild<QLineEdit *>("userAssetsDirectory");
+    auto *browse = dialog->findChild<QPushButton *>("browseUserAssetsDirectory");
+    auto *applies = dialog->findChild<QLabel *>("userAssetsAppliesToNewProjects");
+    if (!user_path || user_path->isReadOnly() || user_path->text().isEmpty())
+      qFatal("User assets path is not editable");
+    if (!browse || !browse->isEnabled())
+      qFatal("User assets Browse is missing");
+    if (!applies || applies->text() != "Applies to new projects.")
+      qFatal("Applies to new projects hint missing");
+    bool builtin_readonly = false;
+    for (auto *field : tabs->widget(0)->findChildren<QLineEdit *>())
+      if (field != user_path)
+        builtin_readonly |= field->isReadOnly();
+    if (!builtin_readonly)
+      qFatal("Built-in assets path is not read-only");
     locations_checked = true;
     dialog->reject();
   });
@@ -213,7 +217,7 @@ int verify_shelf_navigation(WorkspaceShell &shell,
     qFatal("Shelf proof cannot be saved");
   proof.write(QJsonDocument(QJsonObject{{"categories", results},
                                         {"project_scope", true},
-                                        {"shelf_locations_readonly_in_open_project", true},
+                                        {"user_assets_applies_to_new_projects", true},
                                         {"baked_project_scope_and_sort", true},
                                         {"user_scope_and_reload", true},
                                         {"session_scope", true},

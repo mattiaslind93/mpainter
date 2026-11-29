@@ -21,8 +21,12 @@
 #include <QTabWidget>
 #include <QVBoxLayout>
 #include <QLineEdit>
+#include <QDir>
+#include <QFileInfo>
+#include <QStandardPaths>
 #include <atomic>
 #include <algorithm>
+#include <stdexcept>
 #include <limits>
 namespace bts {
 bool load_trackball_navigation()
@@ -65,6 +69,47 @@ ViewportClipping load_viewport_clipping()
                          settings.value("Viewport/clipEnd", 1000.).toDouble()};
   return value.valid() ? value : ViewportClipping{};
 }
+QString default_user_assets_directory()
+{
+  auto root = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+  if (root.isEmpty())
+    root = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
+  return QDir(root).absoluteFilePath("shelf");
+}
+
+QString user_assets_directory()
+{
+  QSettings settings("mPainter", "Preferences");
+  const auto saved = settings.value("Assets/userDirectory").toString();
+  const QFileInfo info(saved);
+  if (info.isAbsolute() && info.isDir())
+    return info.canonicalFilePath();
+  return default_user_assets_directory();
+}
+
+void save_user_assets_directory(const QString &path)
+{
+  QString chosen = path.trimmed();
+  if (chosen.isEmpty())
+    chosen = default_user_assets_directory();
+  const QString fallback = QDir(default_user_assets_directory()).absolutePath();
+  QFileInfo info(chosen);
+  if (!info.isAbsolute())
+    throw std::invalid_argument("Choose an absolute, existing folder for user assets");
+  if (!info.exists() && QDir(info.absoluteFilePath()).absolutePath() == fallback) {
+    if (!QDir().mkpath(info.absoluteFilePath()))
+      throw std::runtime_error("Could not create the default user assets folder");
+    info = QFileInfo(info.absoluteFilePath());
+  }
+  if (!info.isDir())
+    throw std::invalid_argument("Choose an absolute, existing folder for user assets");
+  QSettings settings("mPainter", "Preferences");
+  settings.setValue("Assets/userDirectory", info.canonicalFilePath());
+  settings.sync();
+  if (settings.status() != QSettings::NoError)
+    throw std::runtime_error("Could not save the user assets directory");
+}
+
 void show_preferences(QWidget *parent,
                       const QString &shelf,
                       bool project_open,
@@ -72,6 +117,7 @@ void show_preferences(QWidget *parent,
                       std::function<void(ViewportClipping)> preview)
 {
   QDialog dialog(parent);
+  (void)shelf;
   dialog.setObjectName("shelfPreferencesDialog");
   dialog.setWindowTitle("Preferences");
   dialog.resize(600, 340);
@@ -83,17 +129,30 @@ void show_preferences(QWidget *parent,
   auto *shelf_layout = new QFormLayout(shelf_page);
   tabs->addTab(shelf_page, "Assets");
   shelf_layout->addRow(new QLabel("Asset locations", shelf_page));
-  if (project_open)
-    shelf_layout->addRow(
-        new QLabel("Asset locations cannot be changed while a project is open.", shelf_page));
-  for (const auto &location :
-       {std::pair{QString("User assets"), shelf},
-        std::pair{QString("Built-in"), QString("Application generators and material presets")}})
-  {
-    auto *path = new QLineEdit(location.second, shelf_page);
-    path->setReadOnly(true);
-    shelf_layout->addRow(location.first, path);
+  auto *user_row = new QWidget(shelf_page);
+  auto *user_layout = new QHBoxLayout(user_row);
+  user_layout->setContentsMargins(0, 0, 0, 0);
+  auto *user_path = new QLineEdit(user_assets_directory(), user_row);
+  user_path->setObjectName("userAssetsDirectory");
+  auto *user_browse = new QPushButton("Browse…", user_row);
+  user_browse->setObjectName("browseUserAssetsDirectory");
+  user_layout->addWidget(user_path, 1);
+  user_layout->addWidget(user_browse);
+  shelf_layout->addRow("User assets", user_row);
+  if (project_open) {
+    auto *applies = new QLabel("Applies to new projects.", shelf_page);
+    applies->setObjectName("userAssetsAppliesToNewProjects");
+    shelf_layout->addRow(applies);
   }
+  auto *builtin_path = new QLineEdit("Application generators and material presets", shelf_page);
+  builtin_path->setReadOnly(true);
+  shelf_layout->addRow("Built-in", builtin_path);
+  QObject::connect(user_browse, &QPushButton::clicked, &dialog, [user_path, &dialog] {
+    const auto selected = QFileDialog::getExistingDirectory(
+        &dialog, "User assets", user_path->text());
+    if (!selected.isEmpty())
+      user_path->setText(selected);
+  });
   auto *library_page = new QWidget(tabs);
   auto *library_layout = new QVBoxLayout(library_page);
   tabs->addTab(library_page, "Material libraries");
@@ -163,7 +222,7 @@ void show_preferences(QWidget *parent,
     auto *spin = new bts::NumericSpinBox(viewport_page);
     spin->setObjectName(name);
     spin->setLocale(QLocale::c());
-    spin->setDecimals(6);
+    spin->setDecimals(3);
     spin->setSuffix(" m");
     spin->setRange(ViewportClipping::minimum_near, ViewportClipping::maximum_plane);
     spin->setValue(value);
@@ -212,6 +271,12 @@ void show_preferences(QWidget *parent,
     for (int row = 0; row < libraries->count(); ++row)
       paths.append(libraries->item(row)->text());
     save_material_library_paths(paths);
+    try {
+      save_user_assets_directory(user_path->text());
+    }
+    catch (const std::exception &error) {
+      library_error->setText(QString::fromUtf8(error.what()));
+    }
     QSettings settings("mPainter", "Preferences");
     settings.setValue("Viewport/clipStart", clip_start->value());
     settings.setValue("Viewport/clipEnd", clip_end->value());

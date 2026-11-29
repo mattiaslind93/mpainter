@@ -3,6 +3,11 @@
 // WorkspaceSession::run() (app/WorkspaceSession.inc), included in order inside its body; it shares
 // that function's locals and is not a standalone file.
 const auto create_project = [&](const bts::NewProjectOptions &options) {
+  if (!parser.isSet("library-dir")) {
+    const auto preferred = QDir(bts::user_assets_directory()).absolutePath();
+    if (QDir(assets.directory()).absolutePath() != preferred)
+      assets.use_directory(preferred);
+  }
   if (parameter_import)
     parameter_import->cancel();
   if (opening_project)

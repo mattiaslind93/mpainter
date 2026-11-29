@@ -104,6 +104,7 @@ class AssetCatalog {
   // files. A changed resource cannot accept an obsolete worker completion.
   std::optional<StudioAsset> hydrate_preset(const QUuid &, const QString &expected_hash);
   void load_user_library();
+  void use_directory(QString directory);
   void replace_project(std::vector<StudioAsset>);
   std::vector<StudioAsset> project_assets() const;
   QString materialize(const StudioAsset &) const;

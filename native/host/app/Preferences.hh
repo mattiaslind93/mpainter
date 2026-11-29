@@ -18,6 +18,10 @@ struct ReferenceImagePreferences {
 };
 ReferenceImagePreferences load_reference_image_preferences();
 void save_reference_image_preferences(const ReferenceImagePreferences &preferences);
+QString default_user_assets_directory();
+QString user_assets_directory();
+void save_user_assets_directory(const QString &path);
+
 void show_preferences(QWidget *parent,
                       const QString &shelf,
                       bool project_open,
