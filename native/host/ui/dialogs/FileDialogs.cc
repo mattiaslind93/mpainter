@@ -336,21 +336,26 @@ FileDialog::FileDialog(QWidget *parent,
                                         QFileInfo(directory).fileName() :
                                         QString();
   const auto state = cached_state();
+  const auto usable_start = [](const QString &path) {
+    if (path.isEmpty())
+      return false;
+    const QFileInfo info(path);
+    if (!info.isDir())
+      return false;
+    return !QDir(info.absoluteFilePath()).isRoot();
+  };
+  const QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
   if (!state.bytes.isEmpty() && restoreState(state.bytes)) {
-    if (!directory.isEmpty()) {
+    if (!directory.isEmpty() && usable_start(initial_directory)) {
       setDirectory(initial_directory);
       if (!initial_selection.isEmpty())
         selectFile(initial_selection);
     }
-    else if (QFileInfo(state.directory).isDir())
+    else if (usable_start(state.directory))
       setDirectory(state.directory);
   }
-  if (directory.isEmpty() && !QFileInfo(state.directory).isDir()) {
-    // No caller directory and no saved folder: never start in "/".
-    const QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    if (QFileInfo(documents).isDir())
-      setDirectory(documents);
-  }
+  if (!usable_start(this->directory().absolutePath()) && usable_start(documents))
+    setDirectory(documents);
   auto *pane = new QWidget(this);
   pane->setObjectName("fileBrowserFolders");
   pane->setMinimumWidth(180);
