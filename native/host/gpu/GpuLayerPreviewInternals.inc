@@ -211,6 +211,10 @@ vec3 filter_hsv_to_rgb(vec3 c){vec3 p=abs(fract(c.xxx+vec3(0.0,2.0/3.0,1.0/3.0))
 uint grunge_hash(uint x,uint y,uint seed){uint n=x*374761393u+y*668265263u+seed*1442695041u;n=(n^(n>>13))*1274126177u;return n^(n>>16);}
 float grunge_lerp(float a,float b,float t){precise float delta=b-a;precise float scaled=t*delta;precise float result=a+scaled;return result;}
 float grunge_noise(vec2 p,uint seed){ivec2 b=ivec2(floor(p));precise vec2 f=fract(p);f=f*f*(3-2*f);precise float a=float(grunge_hash(uint(b.x),uint(b.y),seed)&65535u)/65535.0,bb=float(grunge_hash(uint(b.x+1),uint(b.y),seed)&65535u)/65535.0,c=float(grunge_hash(uint(b.x),uint(b.y+1),seed)&65535u)/65535.0,d=float(grunge_hash(uint(b.x+1),uint(b.y+1),seed)&65535u)/65535.0;return grunge_lerp(grunge_lerp(a,bb,f.x),grunge_lerp(c,d,f.x),f.y);}
+// Mirrors NativePatterns.hh exactly.
+float native_circles(vec2 uv,float tiles,float radius,float softness,float rotation){precise float c=cos(rotation),s=sin(rotation);precise vec2 d=uv-.5;precise float x=(d.x*c-d.y*s+.5)*tiles,y=(d.x*s+d.y*c+.5)*tiles;precise float fx=x-floor(x)-.5,fy=y-floor(y)-.5;precise float distance_value=sqrt(fx*fx+fy*fy);return clamp((radius-distance_value)/max(softness,1e-4)+.5,0.0,1.0);}
+int camo_floor_div(int a,int b){return a>=0?a/b:-((-a+b-1)/b);}
+float native_camo(vec2 uv,float cells,uint seed,int tones,int band){int x=int(floor(uv.x*cells)),y=int(floor(uv.y*cells));uint weighted=2u*(grunge_hash(uint(x),uint(y),seed+101u)&65535u)+3u*(grunge_hash(uint(camo_floor_div(x,2)),uint(camo_floor_div(y,2)),seed+211u)&65535u)+5u*(grunge_hash(uint(camo_floor_div(x,4)),uint(camo_floor_div(y,4)),seed+307u)&65535u);uint count=uint(clamp(tones,1,8));int tone=int(min(count-1u,weighted*count/655360u));if(band>=0)return tone==band?1.0:0.0;return count>1u?float(tone)/float(count-1u):0.0;}
 float native_grunge(vec2 uv,vec4 settings){if(settings.w==3){
  uint s=uint(settings.z);precise float scale=settings.y;
  precise float wob=(grunge_noise(vec2(uv.x*scale*2.2,uv.y*scale*1.6),s+5u)-.5)*.28;
@@ -288,8 +292,9 @@ vec3 point_effect(vec3 value,int row,bool color,bool mask,vec2 uv,ivec2 texel){
   float noise=!noise_required?.5:spatial?native_grunge_triplanar(surface,noise_settings):native_grunge(uv,noise_settings);
   vec4 sample_value=data.x==6?generator_input_sample(mask_world_normal_img,uv,options.w!=0,flags.x!=0,source_options):data.x==4?generator_input_sample(mask_thickness_img,uv,options.w!=0,flags.x!=0,source_options):(data.x==3||data.x==5||data.x==9)?generator_input_sample(mask_ao_img,uv,options.w!=0,flags.x!=0,source_options):data.x==1?generator_input_sample(mask_position_img,uv,options.w!=0,flags.x!=0,source_options):generator_input_sample(mask_curvature_img,uv,options.w!=0,flags.x!=0,source_options);
   int primary_role=data.x==1?5:data.x==2||data.x==8?4:data.x==4?6:data.x==6?1:3;
-  if(sample_value.a<=1e-8&&fallback&&flags.x==0){if(data.x!=7&&!surface.valid)return value;sample_value=generator_surface_map(surface,primary_role);}
+  if(sample_value.a<=1e-8&&fallback&&flags.x==0&&data.x<10){if(data.x!=7&&!surface.valid)return value;sample_value=generator_surface_map(surface,primary_role);}
   if(data.x==7)sample_value=vec4(noise,noise,noise,1);
+  if(data.x>=10){vec4 pattern=texelFetch(effects_img,ivec2(9,row),0);float p=data.x==10?native_circles(uv,grunge.y,pattern.y,pattern.z,pattern.w):native_camo(uv,grunge.y,uint(grunge.z),int(pattern.z),int(pattern.y));sample_value=vec4(p,p,p,1);}
   float radius=texelFetch(effects_img,ivec2(9,row),0).x;
   if(data.x==8&&radius>0&&flags.x==0){radius=min(radius,2.5);ivec2 extent=textureSize(mask_curvature_img,0);for(int i=0;i<8;++i){vec2 offset=i<4?(i<2?vec2(i==0?1:-1,0):vec2(0,i==2?1:-1)):vec2(i==4||i==5?1:-1,i==4||i==6?1:-1);vec4 nearby=generator_map_sample(mask_curvature_img,uv+offset*radius/vec2(extent),options.w!=0);if(nearby.a>1e-8)sample_value.r=max(sample_value.r,nearby.r);}}
   float generated=0;if(sample_value.a>1e-8){float input_value=sample_value[data.x==1?int(data.y):0];bool covered=true;

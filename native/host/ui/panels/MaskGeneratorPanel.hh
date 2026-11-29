@@ -33,7 +33,7 @@ class MaskGeneratorPanel final : public QWidget {
     resource_->setPopupMode(QToolButton::InstantPopup);
     auto *menu = new QMenu(resource_);
     resource_->setMenu(menu);
-    const std::array<const char *, 10> names{"generatorNone",
+    const std::array<const char *, mask_generator_names.size()> names{"generatorNone",
                                              "generatorWorldHeight",
                                              "generatorCurvature",
                                              "generatorAmbientOcclusion",
@@ -42,14 +42,16 @@ class MaskGeneratorPanel final : public QWidget {
                                              "generatorWorldNormalLight",
                                              "generatorNativeGrunge",
                                              "generatorNativeEdgeWear",
-                                             "generatorNativeCavityDirt"};
+                                             "generatorNativeCavityDirt",
+                                             "generatorCircles",
+                                             "generatorDigitalCamo"};
     for (int i = 0; i < int(mask_generator_names.size()); ++i) {
       auto *action = menu->addAction(mask_generator_names[i]);
       action->setObjectName(names[i]);
       connect(action, &QAction::triggered, this, [this, i] {
         auto e = effect_;
         e.generator = i;
-        if (i >= 7) {
+        if (i >= 7 && !pattern_generator(i)) {
           e.triplanar_grunge = true;
           e.surface_fallback = true;
         }

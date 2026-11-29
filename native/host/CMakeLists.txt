@@ -527,6 +527,10 @@ add_executable(bts-fragment-tangents-tests ${BTS_HOST_SOURCE_DIR}/../tests/fragm
 target_include_directories(bts-fragment-tangents-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
 target_compile_features(bts-fragment-tangents-tests PRIVATE cxx_std_20)
 
+add_executable(bts-native-pattern-generator-tests ${BTS_HOST_SOURCE_DIR}/../tests/native_pattern_generator_test.cc)
+target_compile_features(bts-native-pattern-generator-tests PRIVATE cxx_std_20)
+target_link_libraries(bts-native-pattern-generator-tests PRIVATE Qt6::Gui)
+
 add_executable(bts-trackball-tests ${BTS_HOST_SOURCE_DIR}/../tests/trackball_test.cc ${BTS_HOST_SOURCE_DIR}/viewport/OrbitCamera.cc)
 target_include_directories(bts-trackball-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
 target_compile_features(bts-trackball-tests PRIVATE cxx_std_20)
