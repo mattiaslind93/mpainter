@@ -22,7 +22,7 @@ class ColorPairWidget final : public QWidget {
     // A click must not move keyboard focus out of the viewport.
     setFocusPolicy(Qt::NoFocus);
     setCursor(Qt::PointingHandCursor);
-    setAccessibleName("Brush colours");
+    setAccessibleName("Brush colors");
     refresh_tip();
   }
   void set_colors(const QColor &primary, const QColor &secondary)
@@ -128,7 +128,7 @@ class ColorPairWidget final : public QWidget {
   void refresh_tip()
   {
     setToolTip(isEnabled() ?
-                   QString("Base %1, secondary %2. Click a colour to choose it, the arrow to swap")
+                   QString("Base %1, secondary %2. Click a color to choose it, the arrow to swap")
                        .arg(primary_.name().toUpper(), secondary_.name().toUpper()) :
                    QString("Select a paint layer to choose a color"));
   }
