@@ -21,6 +21,7 @@ class BrushPreview final : public QWidget {
     setAccessibleName("Brush stroke preview");
     setFixedHeight(96);
     setMinimumWidth(120);
+    hide();
   }
   void set_renderer(Renderer render)
   {
@@ -196,6 +197,7 @@ class BrushPreview final : public QWidget {
           if (self->pending_ && self->pending_->first == key)
             self->pending_.reset();
           ++self->generations_;
+          self->setVisible(!self->image_.isNull());
           self->update();
         }
         self->queue();
