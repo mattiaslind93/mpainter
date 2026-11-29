@@ -173,6 +173,14 @@ The GPU stack of every imported material matches the CPU reference where one
 exists (19 of 29; the other 10 contain neighborhood filters, which the CPU
 reference does not evaluate). The result is the same from run to run.
 
+The render script captures each material from a fresh viewport once everything
+has loaded. EEVEE keeps ray-trace radiance feedback and temporal denoise
+history across sampling resets, so without that the frame depends on the
+frames drawn before it. `--check-determinism` renders twice in separate
+processes; `--repeats N` also redraws N times in the same process. 28 of 29
+local fixtures are bit-identical between processes. A handful of fixed pixels
+on the shaderball ring can still differ by up to 3/255 (TODO T14).
+
 Renders use mPainter's default studio light (`default-studio.hdr`), the light a
 new project gets. An earlier render script used a dimmer Blender studio light,
 which made dark metals look like black chrome.
@@ -199,7 +207,7 @@ it without reimporting.
 | Reader, schema encoding, tag 15 | `bts-spsm-tests` in the standalone `native/spsm` project |
 | Native lowering, name mapping, unmapped report | `bts-spsm-native-lowering-tests` |
 | Every local fixture end to end on the CPU | `bts-spsm-fixture-import-tests` (skips when `native/tests/fixtures/spsm-local/` is empty) |
-| Shaderball renders, headless | `python3 scripts/host/render-spsm-fixtures.py --binary <mPainter> --runtime <Blender 5.2 resources> --output <dir> <fixtures...>`; `--export-maps` also writes the flattened channel maps |
+| Shaderball renders, headless | `python3 scripts/host/render-spsm-fixtures.py --binary <mPainter> --runtime <Blender 5.2 resources> --output <dir> <fixtures...>`; `--export-maps` also writes the flattened channel maps, `--check-determinism` and `--repeats N` check repeatability |
 
 The fixtures in `native/tests/fixtures/spsm-local/` are third-party materials.
 They are gitignored and must never be committed, nor anything extracted or

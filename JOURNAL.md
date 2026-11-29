@@ -2,6 +2,11 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-11-29 .spsm: render determinism and Outline GPU check (feat/spsm-import)
+
+- SPSM renders are drawn from a viewport without EEVEE frame history, so repeated renders match (28 of 29 bit-identical, the last within 1/255 on two pixels). 4039be7
+- The GPU neighborhood filter test covers Outline; its ring offsets round the same way on every GPU. 7ef4d3d
+
 ## 2026-11-29 .spsm: passthrough filters, border/outline, strokes, determinism (feat/spsm-import)
 
 - Filter layers in Passthrough read the composite below (native Passthrough paint layer); sharpen now acts on the stack. 3c20b27
