@@ -569,6 +569,9 @@ if (harness.is_set("gui-fix-demo") && workspace && qEnvironmentVariableIsSet("BT
     }
     workspace->setProperty("spsmOracleScope", scope);
   });
+  auto *fresh = new QAction(workspace);
+  fresh->setObjectName("spsmFreshViewport");
+  QObject::connect(fresh, &QAction::triggered, workspace, [&] { host.discard_viewport_history(); });
 }
 
 if (harness.is_set("gui-fix-demo") && workspace) {

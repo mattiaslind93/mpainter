@@ -86,6 +86,11 @@ class BlenderHost {
   // Test-only symmetric cold-view isolation. Enters its own owner GPU scope;
   // call idle, never from inside with_gpu/draw. Native scene and offscreen stay.
   std::uint64_t diagnostic_recreate_scene_viewport();
+  // Replaces the Scene GPUViewport so EEVEE starts from empty frame history. EEVEE keeps
+  // its screen-space ray-trace radiance feedback and temporal denoise history across
+  // sampling resets, so a converged frame otherwise depends on the frames drawn before
+  // it. Shaders and the native scene stay; the next draw re-syncs. Call idle.
+  std::uint64_t discard_viewport_history();
   double draw(std::span<const ViewFrame> frames,
               int width,
               int height,

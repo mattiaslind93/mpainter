@@ -7,8 +7,8 @@ a test or a diagnostic; they are the harness's interface and are not product set
 The restructure plan (phase 4) moves this register to `native/harness/` once the harness
 leaves the release build.
 
-- Variables: 377
-- Read only outside `native/host` (harness and tests): 283
+- Variables: 378
+- Read only outside `native/host` (harness and tests): 284
 
 | Variable | Read in | Files |
 |---|---|---|
@@ -343,6 +343,7 @@ leaves the release build.
 | `BTS_SPSM_LEVELS_POLICY` | native/harness | `SpsmDemo.hh` |
 | `BTS_SPSM_MASK_BITMAP_POLICY` | native/harness | `SpsmDemo.hh` |
 | `BTS_SPSM_RENDER_PNG` | native/harness | `SpsmDemo.hh` |
+| `BTS_SPSM_RENDER_REPEATS` | native/harness | `SpsmDemo.hh` |
 | `BTS_STROKE_PROFILE_PROJECT` | native/harness | `StrokeTargetPerformanceDemo.cc` |
 | `BTS_STROKE_SPLINE_DEMO` | native/harness, native/host | `GuiFixDemo.cc`, `WorkspaceViewport.inc` |
 | `BTS_STROKE_TARGET_PROFILE` | native/harness, native/host | `GuiFixDemo.cc`, `SessionDemoActions.inc`, `SurfaceBrush.cc`, `MainViewport.inc` |

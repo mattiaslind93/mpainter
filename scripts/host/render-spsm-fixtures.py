@@ -4,7 +4,9 @@
 
 Every material runs in its own process and its own folder: File New on the
 standard shaderball, a mesh-map bake, Shelf import and apply of the one .spsm,
-then the viewport frame is written to <output>/renders/<name>.png and the import
+then, once everything has loaded, one more draw from a fresh viewport without
+EEVEE frame history (so the frame does not depend on the frames drawn before it).
+That frame is written to <output>/renders/<name>.png and the import
 report to <output>/work/<name>/spsm-render.json. Qt runs offscreen; no window
 opens. The .spsm files are copied, never changed. Rerunning skips materials that
 already have a PNG, so a crashed batch can resume.
@@ -48,7 +50,7 @@ def runtime_env(runtime: Path, work: Path) -> dict:
 
 
 def render(binary: Path, runtime: Path, source: Path, output: Path, timeout: int,
-           export_maps: bool = False) -> dict:
+           export_maps: bool = False, repeats: int = 0) -> dict:
     name = source.stem
     png = output / 'renders' / (name + '.png')
     work = output / 'work' / name
@@ -63,6 +65,10 @@ def render(binary: Path, runtime: Path, source: Path, output: Path, timeout: int
     env.update(BTS_SPSM_FIXTURES=str(inputs), BTS_SPSM_RENDER_PNG=str(png))
     if export_maps:
         env['BTS_FLATTEN_VERIFY_OUTPUT'] = '1'  # Also write the flattened channel maps.
+    if repeats:
+        env['BTS_SPSM_RENDER_REPEATS'] = str(repeats)
+    else:
+        env.pop('BTS_SPSM_RENDER_REPEATS', None)
     command = [str(binary), '--no-splash', '--workspace', '--environment', env['BTS_ENVIRONMENT'],
                '--gui-fix-demo', str(work), '--gui-fix-mesh', MESH.as_posix(),
                '--gui-fix-resolution', '512', '--library-dir', str(work / 'library'),
@@ -80,6 +86,9 @@ def render(binary: Path, runtime: Path, source: Path, output: Path, timeout: int
         data = json.loads(report.read_text())
         result.update(status='rendered', render=str(png), report=str(report),
                       native_layers=len(data.get('spsm_native_layers') or []))
+        if not data.get('history_free_frames_identical', False):
+            # Frames drawn from fresh viewports in the same process differ.
+            result.update(status='nondeterministic')
     else:
         tail = (work / 'run.log').read_text(errors='replace').splitlines()[-15:]
         result.update(status='failed' if code is not None else 'timeout', log_tail=tail)
@@ -95,6 +104,8 @@ def main() -> int:
     parser.add_argument('--timeout', type=int, default=1200)
     parser.add_argument('--check-determinism', action='store_true',
                         help='Render every material a second time into <output>/repeat and fail unless both PNGs are byte-identical')
+    parser.add_argument('--repeats', type=int, default=0,
+                        help='Also redraw each material N more times from a fresh viewport in the same process; all frames must match')
     parser.add_argument('--export-maps', action='store_true',
                         help='Also export the flattened channel maps into work/<name>/gpu-export-0')
     parser.add_argument('fixtures', nargs='+', type=Path,
@@ -111,7 +122,7 @@ def main() -> int:
     results = []
     for source in files:
         result = render(a.binary.resolve(), a.runtime.resolve(), source.resolve(), a.output.resolve(), a.timeout,
-                        a.export_maps)
+                        a.export_maps, a.repeats)
         print(json.dumps({k: v for k, v in result.items() if k != 'log_tail'}), flush=True)
         results.append(result)
     (a.output / 'renders.json').write_text(json.dumps(results, indent=2) + '\n')
@@ -121,7 +132,7 @@ def main() -> int:
         (repeat / 'renders').mkdir(parents=True, exist_ok=True)
         for source in files:
             again = render(a.binary.resolve(), a.runtime.resolve(), source.resolve(), repeat.resolve(),
-                           a.timeout, a.export_maps)
+                           a.timeout, a.export_maps, a.repeats)
             first = a.output / 'renders' / (source.stem + '.png')
             second = repeat / 'renders' / (source.stem + '.png')
             same = first.exists() and second.exists() and first.read_bytes() == second.read_bytes()
