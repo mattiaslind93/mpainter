@@ -24,6 +24,8 @@
 #include <QLineEdit>
 #include <QDir>
 #include <QFileInfo>
+#include <QFocusEvent>
+#include <QResizeEvent>
 #include <QStandardPaths>
 #include <atomic>
 #include <algorithm>
@@ -111,6 +113,58 @@ void save_user_assets_directory(const QString &path)
     throw std::runtime_error("Could not save the user assets directory");
 }
 
+
+class ElidedPathEdit final : public QLineEdit {
+ public:
+  explicit ElidedPathEdit(const QString &path, QWidget *parent) : QLineEdit(parent)
+  {
+    set_path(path);
+  }
+  QString path() const
+  {
+    return path_;
+  }
+  void set_path(const QString &path)
+  {
+    path_ = path;
+    setToolTip(path_);
+    apply_elide();
+  }
+
+ protected:
+  void resizeEvent(QResizeEvent *event) override
+  {
+    QLineEdit::resizeEvent(event);
+    if (!hasFocus())
+      apply_elide();
+  }
+  void focusInEvent(QFocusEvent *event) override
+  {
+    QLineEdit::focusInEvent(event);
+    QLineEdit::setText(path_);
+    end(false);
+  }
+  void focusOutEvent(QFocusEvent *event) override
+  {
+    const auto typed = text().trimmed();
+    if (!typed.isEmpty())
+      path_ = typed;
+    setToolTip(path_);
+    QLineEdit::focusOutEvent(event);
+    apply_elide();
+  }
+
+ private:
+  QString path_;
+  void apply_elide()
+  {
+    const int width = std::max(0, contentsRect().width() - 4);
+    const auto shown = fontMetrics().elidedText(path_, Qt::ElideLeft, width);
+    if (QLineEdit::text() != shown)
+      QLineEdit::setText(shown);
+  }
+};
+
 void show_preferences(QWidget *parent,
                       const QString &shelf,
                       bool project_open,
@@ -130,29 +184,37 @@ void show_preferences(QWidget *parent,
   auto *shelf_layout = new QFormLayout(shelf_page);
   tabs->addTab(shelf_page, "Assets");
   shelf_layout->addRow(new QLabel("Asset locations", shelf_page));
-  auto *user_row = new QWidget(shelf_page);
+  auto *user_field = new QWidget(shelf_page);
+  auto *user_field_layout = new QVBoxLayout(user_field);
+  user_field_layout->setContentsMargins(0, 0, 0, 0);
+  user_field_layout->setSpacing(2);
+  auto *user_row = new QWidget(user_field);
   auto *user_layout = new QHBoxLayout(user_row);
   user_layout->setContentsMargins(0, 0, 0, 0);
-  auto *user_path = new QLineEdit(user_assets_directory(), user_row);
+  auto *user_path = new ElidedPathEdit(user_assets_directory(), user_row);
   user_path->setObjectName("userAssetsDirectory");
   auto *user_browse = new QPushButton("Browse…", user_row);
   user_browse->setObjectName("browseUserAssetsDirectory");
   user_layout->addWidget(user_path, 1);
   user_layout->addWidget(user_browse);
-  shelf_layout->addRow("User assets", user_row);
+  user_field_layout->addWidget(user_row);
   if (project_open) {
-    auto *applies = new QLabel("Applies to new projects.", shelf_page);
+    auto *applies = new QLabel("Applies to new projects.", user_field);
     applies->setObjectName("userAssetsAppliesToNewProjects");
-    shelf_layout->addRow(applies);
+    applies->setStyleSheet(bts::theme::qss("color:@Muted@; font-size: 11px;"));
+    user_field_layout->addWidget(applies);
   }
-  auto *builtin_path = new QLineEdit("Application generators and material presets", shelf_page);
-  builtin_path->setReadOnly(true);
+  shelf_layout->addRow("User assets", user_field);
+  auto *builtin_path = new QLabel("Application generators and material presets", shelf_page);
+  builtin_path->setObjectName("builtinAssetsLocation");
+  builtin_path->setWordWrap(true);
+  builtin_path->setTextInteractionFlags(Qt::TextSelectableByMouse);
   shelf_layout->addRow("Built-in", builtin_path);
   QObject::connect(user_browse, &QPushButton::clicked, &dialog, [user_path, &dialog] {
     const auto selected = QFileDialog::getExistingDirectory(
-        &dialog, "User assets", user_path->text());
+        &dialog, "User assets", user_path->path());
     if (!selected.isEmpty())
-      user_path->setText(selected);
+      user_path->set_path(selected);
   });
   auto *library_page = new QWidget(tabs);
   auto *library_layout = new QVBoxLayout(library_page);
@@ -273,7 +335,7 @@ void show_preferences(QWidget *parent,
       paths.append(libraries->item(row)->text());
     save_material_library_paths(paths);
     try {
-      save_user_assets_directory(user_path->text());
+      save_user_assets_directory(user_path->path());
     }
     catch (const std::exception &error) {
       library_error->setText(QString::fromUtf8(error.what()));

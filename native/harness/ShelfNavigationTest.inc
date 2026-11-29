@@ -199,12 +199,12 @@ int verify_shelf_navigation(WorkspaceShell &shell,
       qFatal("User assets Browse is missing");
     if (!applies || applies->text() != "Applies to new projects.")
       qFatal("Applies to new projects hint missing");
-    bool builtin_readonly = false;
+    auto *builtin = dialog->findChild<QLabel *>("builtinAssetsLocation");
+    if (!builtin || builtin->text().isEmpty())
+      qFatal("Built-in assets location should be plain text");
     for (auto *field : tabs->widget(0)->findChildren<QLineEdit *>())
       if (field != user_path)
-        builtin_readonly |= field->isReadOnly();
-    if (!builtin_readonly)
-      qFatal("Built-in assets path is not read-only");
+        qFatal("Built-in assets path must not be a field");
     locations_checked = true;
     dialog->reject();
   });
