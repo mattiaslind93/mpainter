@@ -181,6 +181,9 @@ struct Compiler {
   {
     // Named public Shader API constants; their identity with DataBlending is an
     // explicit inference, never a cast between source/native ordinals.
+    // 27 is the default of every observed layer's Normal row: Normal Map Combine.
+    if (channel == 3 && mode == 27)
+      return LayerBlend::NormalCombine;
     if (channel == 4) {
       switch (mode) {
         case 0:

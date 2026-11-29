@@ -392,6 +392,8 @@ class Lowerer {
         const auto raw = mask(row.source_mode);
         const auto mode = !is_mask && channel == 4 && raw == 10 ?
                               std::optional<LayerBlend>(LayerBlend::SignedAddition) :
+                          !is_mask && channel == 3 && raw == 27 ?
+                              std::optional<LayerBlend>(LayerBlend::NormalCombine) :
                               blend(raw);
         if (!mode) {
           note(row.source,
@@ -485,7 +487,7 @@ class Lowerer {
       e.generator = 2;
     else if (name.find("ambient_occlusion") != name.npos || name.find("hbao") != name.npos)
       e.generator = 3;
-    else if (name.find("gradient") != name.npos)
+    else if (name.find("gradient") != name.npos || name.find("mg_position") != name.npos)
       e.generator = 1;  // Nearest native ramp: the world-height gradient.
     else if (name.find("grunge") != name.npos || name.find("noise") != name.npos ||
              name.find("spots") != name.npos || name.find("cloud") != name.npos ||

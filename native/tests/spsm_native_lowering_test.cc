@@ -1233,6 +1233,24 @@ void procedural_output_channels()
                       [](const auto &d) { return d.code == "native-generator-color-untinted"; }),
           "the skipped Base Color contribution is reported");
 }
+void normal_map_combine()
+{
+  Builder b;
+  const auto layer = b.layer("normal",
+                             {b.fill({b.uniform(1, {.2f, .3f, .4f})})},
+                             {},
+                             1,
+                             {b.blend(1, 2, 1), b.blend(4194304, 27, .6f)});
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  const auto &out = named(prepared, "normal");
+  require(out.blending[3] == LayerBlend::NormalCombine && out.opacity[3] == .6f,
+          "source blend 27 on the Normal row maps to Normal Combine with its opacity");
+  for (const auto &d : prepared.diagnostics)
+    require(d.code != "unsupported-blend-mode", "Normal Map Combine is not reported unsupported");
+}
 void unmapped_and_named_procedurals()
 {
   Builder b;
@@ -2206,6 +2224,7 @@ int main(int argc, char **argv)
     procedural_color_controls();
     grouped_action_mixes();
     ordered_generator_filters();
+    normal_map_combine();
     unmapped_and_named_procedurals();
     procedural_output_channels();
     mixed_bitmap_actions();
