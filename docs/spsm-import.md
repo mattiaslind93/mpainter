@@ -72,7 +72,7 @@ public shader API. That identity is an inference, reported in every import.
 | 23 Divide, 24 Inverse Divide, 29 Subtract, 30 Inverse Subtract, 31 Signed Addition | same |
 | 25 Passthrough | Passthrough, folders only |
 | 27 Normal Map Combine | Normal Combine, Normal channel only |
-| 25 Passthrough on a layer (not a folder) | Disabled for that channel when the layer has no filters (the stack below passes through); Normal for a filter layer, whose native generators then composite over the stack |
+| 25 Passthrough on a layer (not a folder) | Disabled for that channel when the layer has no filters (the stack below passes through); a filter layer becomes a native Passthrough paint layer without pixels, so its effects read the composite below |
 | 5, 6, 9, 26, 28 | not mapped: no local file uses them, so their meaning cannot be read from data; the channel is switched off for that layer and reported |
 
 ### Generators and filters
@@ -85,6 +85,7 @@ controls. Tweaks with no native control are reported per parameter.
 | Package name contains | Native | Notes |
 |---|---|---|
 | `invert` (exact package) | Invert filter | exact |
+| `mask_outline` (exact package) | Outline filter | spread of the mask within width UV units; mask_position, blur and curve unused |
 | `hsl_perceptive` | Hue/Saturation/Value filter | hue, saturation, lightness |
 | `sharpen` | Sharpen filter | radius, intensity |
 | `fx_warp`, `warp` | Native Warp filter | intensity, scale, angle |
@@ -97,6 +98,7 @@ controls. Tweaks with no native control are reported per parameter.
 | `gradient`, `mg_position` | World Height generator | a UV gradient becomes a height gradient |
 | `grunge`, `noise`, `spots`, `cloud`, `perlin`, `cells`, `scratch`, `fiber`, `matfinish_rough`, `microscope_view`, `concrete`, `alpha_dirt`, `leak`, `drip`, `stain`, `marble`, `crease`, `wool`, `weave`, `fabric`, `fractal_sum` | Native Grunge generator | pattern family from the name (leaks, scratches, spots, noise) |
 | `fabric_square_sharp` (exact package) | Squares generator | tile = tile count per UV unit, Size = tile half-size (0.5 closes the joints); the weave detail is not reproduced |
+| `mg_uv_border_distance` (exact package) | UV Border Distance generator | distance from the UV island edge (baked Position coverage), scaled by distance |
 | `circles` (exact package) | Circles generator | tile = dot count per UV unit, balance = dot size, contrast = edge hardness, rotate = fraction of a turn |
 | `camo_ucp` (exact package) | Digital Camo generator | one tone per colour control, 16 cells per UV unit per default_size step; as Base Color a black fill plus one tinted tone band per colour (Linear Dodge), as a mask the tone index |
 | anything else | skipped | reported as `native-procedural-unmapped` with the package name |
@@ -119,14 +121,14 @@ previews do not settle this. Damaged Metal 1 and Dusted Metal look closer with
 the opposite reading, Dirty Paint only with this one, so the original reading
 stays until the source semantics are known.
 
-Circles (10), Digital Camo (11) and Squares (12) are mPainter's own generators with a GPU
+Circles (10), Digital Camo (11), Squares (12) and UV Border Distance (13) are mPainter's own generators with a GPU
 implementation and an exact CPU reference (`assets/NativePatterns.hh`). Digital
 Camo picks each cell's tone in integer arithmetic, so GPU and CPU agree on every
 cell; its tone bands are disjoint, so tinted bands sum to exactly one colour per
 cell. The cell layout and the dot parameters are mPainter's own reading of the
 names and tweaks, not the source graph.
 
-Unmapped in the 29 local test files: `mask_outline` and `mg_uv_border_distance`.
+No package in the 29 local test files is unmapped.
 
 ### Recorded strokes
 
@@ -138,11 +140,16 @@ the paths are used as UV. The importer places dabs along each path at the
 recorded spacing and stamps them with mPainter's round brush into a native
 Paint mask effect at 2048 square; masks resample to the document size.
 
+Content strokes with uniform colour sources become a native Paint content
+effect carrying each source's value in its channels.
+
 Approximated: no pressure is recorded, so every dab has the same size and flow;
-the plain `shape` alpha gives the hardness, other brush alphas are procedural
-graphs and are drawn as a round soft dab. Not replayed: strokes recorded in the
-3D view (none in the local files) and content (non-mask) strokes (one in
-jacket).
+the plain `shape` alpha gives the hardness. Other brush alphas are procedural
+graphs: mPainter draws its own tip from their stored controls (a round dab with
+the stored hardness, broken up by the native spot grunge, scaled by shape,
+inverted by invert). Not replayed: strokes recorded in the 3D view (none in the
+local files) and content strokes whose colour source is a procedural graph (the
+stitch roller in jacket).
 
 ### Anchors
 
@@ -175,12 +182,11 @@ which made dark metals look like black chrome.
 | Source feature | Why |
 |---|---|
 | Executing `.sbsar` graphs | Not allowed: we never run or reimplement the Substance engine. Names and tweaks select native approximations instead. |
-| Content strokes and 3D-view strokes | Not replayed yet (see Recorded strokes). Reported. |
+| 3D-view strokes and content strokes with procedural colour | Not replayed (see Recorded strokes). Reported. |
 | Polygon-fill selections (`DataActionDecal`) | Not image decals: each hit stores a screen position and the authoring camera, and selects a mesh part (or a UV island in the 2D view) to fill. mPainter cannot yet select mesh parts under a point, and the hits refer to the authoring mesh. In a mask each selection fills the whole destination surface with its value, in stack order (reported); in a content stack it is skipped. |
 | Normal-producing procedurals | The graph's normal output cannot be derived without running it; a scalar generator is not a substitute. Reported. |
 | Non-UV projections with culling, geometry and UV-tile selections | No verified translation of the coverage. Reported. |
 | Multi-output colours of a procedural (rust colour, paint colour) | Native generators are scalar; they need a tint the file only stores inside the graph. |
-| True filters on the stack below a Passthrough layer (for example sharpen) | A native layer's effects read only its own content, not the composite below. Reported. |
 | Alternate preset streams (`/preset_N.bin`) | Kept in the source, not merged. |
 
 Every skipped item stays in the retained source, so a later version can lower

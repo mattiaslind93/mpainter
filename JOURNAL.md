@@ -2,6 +2,13 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-11-29 .spsm: passthrough filters, border/outline, strokes, determinism (feat/spsm-import)
+
+- Filter layers in Passthrough read the composite below (native Passthrough paint layer); sharpen now acts on the stack. 3c20b27
+- New UV Border Distance generator and Outline filter; mg_uv_border_distance and mask_outline map to them, so no local package is unmapped. 4711f2c, 93db628
+- Content strokes with uniform colours replay; procedural brush tips are mPainter's own. f0850ff
+- SPSM renders wait for EEVEE to finish sampling, so repeated renders match. a49709c
+
 ## 2026-11-29 .spsm: new generators, strokes, anchors, selections, passthrough (feat/spsm-import)
 
 - New native generators Circles, Digital Camo and Squares (GPU with an exact CPU reference, in the generator menu); circles, camo_ucp (multi-colour) and fabric_square_sharp drive them. f187d8c, 0a3bd71, 5a48281, 6a45648
