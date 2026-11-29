@@ -559,8 +559,8 @@ struct Compiler {
         }
       }
     if (const auto sel = field(action.source, "selection")) {
-      const auto *blob = std::get_if<Blob>(&node(*sel).value);
-      if (!blob || blob->size) {
+      const auto *selection = std::get_if<Opaque64>(&node(*sel).value);
+      if (!selection || selection->value) {
         omit(*sel, "fill-selection", "Nonempty source fill selection is not lowered");
         return false;
       }

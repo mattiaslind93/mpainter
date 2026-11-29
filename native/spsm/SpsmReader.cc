@@ -169,12 +169,8 @@ class Parser {
       node.value = std::uint64_t(number<std::uint32_t>());
     else if (tag == 12 || tag == 21)
       node.value = number<std::uint64_t>();
-    else if (tag == 15) {
-      const auto n = number<std::uint64_t>();
-      need(n);
-      node.value = Blob{pos, n};
-      pos += static_cast<std::size_t>(n);
-    }
+    else if (tag == 15)
+      node.value = Opaque64{number<std::uint64_t>()};
     else if (tag == 16)
       node.value = text();
     else if (tag == 17 || tag == 19) {
@@ -401,13 +397,6 @@ const Node *Preset::field(NodeId id, std::string_view name) const
       if (field.name == name)
         return field.value < nodes.size() ? &nodes[field.value] : nullptr;
   return nullptr;
-}
-std::span<const std::uint8_t> Preset::blob(const Blob &blob) const
-{
-  if (blob.offset > encoded.size() || blob.size > encoded.size() - blob.offset)
-    throw Error("SPSM blob span outside its source stream");
-  return std::span(encoded).subspan(static_cast<std::size_t>(blob.offset),
-                                    static_cast<std::size_t>(blob.size));
 }
 Preset parse_preset(std::span<const std::uint8_t> bytes, ReadOptions options)
 {

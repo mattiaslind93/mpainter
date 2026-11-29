@@ -137,8 +137,8 @@ struct Lower {
   void selection(s::NodeId id) const
   {
     if (auto f = field(id, "selection")) {
-      auto b = std::get_if<s::Blob>(&node(*f).value);
-      if (!b || b->size)
+      auto b = std::get_if<s::Opaque64>(&node(*f).value);
+      if (!b || b->value)
         throw Unsupported{*f};
     }
     if (auto f = field(id, "tags"); f && bits(*f) != 0)

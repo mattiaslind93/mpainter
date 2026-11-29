@@ -113,7 +113,7 @@ s::Archive color_fixture(const s::Archive &image, Builder &builder, unsigned mut
   if (mutation == 2)
     std::get<s::FloatValues>(p.nodes[jf(p, rough_curve_id, "gamma")].value).values[1] = 2;
   if (mutation == 3) {
-    const auto selection = append(s::Blob{0, 1});
+    const auto selection = append(s::Opaque64{1});
     std::get<s::Object>(p.nodes[color_action].value).fields.push_back({"selection", selection});
   }
   if (mutation == 4) {

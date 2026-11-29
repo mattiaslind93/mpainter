@@ -120,9 +120,6 @@ Writer sample()
   }
   writer.tag(15);
   writer.put<std::uint64_t>(3);
-  writer.tag(0);
-  writer.tag(128);
-  writer.tag(255);
   writer.tag(16);
   writer.text("trä\0x"sv);
   const auto empty_array = writer.array(0);
@@ -161,8 +158,8 @@ void parser_tests()
           "signed int64 lost");
   require(std::get<std::uint64_t>(preset.nodes[array.elements[11]].value) == UINT64_MAX,
           "unsigned int64 lost");
-  const auto blob = std::get<Blob>(preset.nodes[array.elements[14]].value);
-  require(preset.blob(blob).size() == 3 && preset.blob(blob)[2] == 255, "blob source span lost");
+  require(std::get<Opaque64>(preset.nodes[array.elements[14]].value).value == 3,
+          "tag 15 value lost");
   require(std::get<std::string>(preset.nodes[array.elements[15]].value).size() == 6,
           "UTF-8/NUL string lost");
   require(std::get<Object>(preset.nodes[array.elements[18]].value).class_name == "FutureClass",
@@ -171,7 +168,6 @@ void parser_tests()
               std::get<FloatValues>(preset.nodes[array.elements[20]].value).values[0]) ==
               0x7fc01234,
           "float payload changed");
-  rejects([&] { preset.blob({UINT64_MAX, 1}); });
   for (std::size_t i = 0; i < writer.bytes.size(); ++i)
     rejects([&] { parse_preset(std::span(writer.bytes).first(i)); });
   require(!parse_preset(writer.bytes, {}).nodes.empty(),
@@ -199,10 +195,29 @@ void parser_tests()
   const auto end = huge.array(UINT32_MAX);
   huge.end(end);
   rejects([&] { parse_preset(huge.bytes); }, "array count");
-  Writer huge_blob;
-  huge_blob.tag(15);
-  huge_blob.put<std::uint64_t>(UINT64_MAX);
-  rejects([&] { parse_preset(huge_blob.bytes); }, "boundary");
+  {
+    // Tag 15 is a fixed 8-byte value. A nonzero value is not a payload length:
+    // Substance's DataReference.source stores 455 and the next field follows
+    // at once. Reading it as a length made a whole archive unreadable.
+    Writer reference;
+    const auto object = reference.object("DataReference", 2);
+    reference.text("source");
+    reference.tag(15);
+    reference.put<std::uint64_t>(455);
+    reference.text("sourceLabel");
+    reference.tag(16);
+    reference.text("");
+    reference.end(object);
+    const auto parsed = parse_preset(reference.bytes);
+    const auto *source = parsed.field(parsed.root, "source");
+    require(source && std::get<Opaque64>(source->value).value == 455,
+            "nonzero tag 15 value followed by another field parses");
+    require(parsed.field(parsed.root, "sourceLabel"), "field after a tag 15 value is kept");
+    Writer short_value;
+    short_value.tag(15);
+    short_value.put<std::uint32_t>(0);
+    rejects([&] { parse_preset(short_value.bytes); }, "boundary");
+  }
   Writer huge_text;
   huge_text.tag(16);
   huge_text.put<std::uint32_t>(UINT32_MAX);
@@ -423,8 +438,8 @@ bool same_node(const Node &a, const Node &b)
         }
         else if constexpr (std::is_same_v<T, IntValues>)
           return left.count == right.count && left.values == right.values;
-        else if constexpr (std::is_same_v<T, Blob>)
-          return left.offset == right.offset && left.size == right.size;
+        else if constexpr (std::is_same_v<T, Opaque64>)
+          return left.value == right.value;
         else if constexpr (std::is_same_v<T, Array>)
           return left.elements == right.elements;
         else if constexpr (std::is_same_v<T, Object>) {

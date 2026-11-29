@@ -274,7 +274,7 @@ void mask_synthetic()
       mf(p, blend, "opacity", ma(p, s::FloatValues{{.5f}, 1}));
     }
     if (mode == 23)
-      mf(p, ids.fill, "selection", ma(p, s::Blob{0, 1}));
+      mf(p, ids.fill, "selection", ma(p, s::Opaque64{1}));
     if (mode == 24)
       mf(p, ids.layer, "gammaCompensation", ma(p, true));
     if (mode == 25)

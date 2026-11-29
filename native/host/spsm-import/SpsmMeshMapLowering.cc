@@ -317,8 +317,8 @@ struct Lower {
       if (boolean(field(a.source, key), false))
         throw Unsupported{a.source};
     if (auto f = field(a.source, "selection")) {
-      auto b = std::get_if<s::Blob>(&node(*f).value);
-      if (!b || b->size)
+      auto b = std::get_if<s::Opaque64>(&node(*f).value);
+      if (!b || b->value)
         throw Unsupported{*f};
     }
     if (auto f = field(a.source, "tags"); f && bits(*f) != 0)

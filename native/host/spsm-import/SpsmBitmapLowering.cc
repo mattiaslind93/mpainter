@@ -473,8 +473,8 @@ struct Lower {
     if (bits(field(a.source, "projection")) != 0)
       throw Unsupported{};
     if (const auto sel = field(a.source, "selection")) {
-      const auto *v = std::get_if<s::Blob>(&node(*sel).value);
-      if (!v || v->size)
+      const auto *v = std::get_if<s::Opaque64>(&node(*sel).value);
+      if (!v || v->value)
         throw Unsupported{};
     }
     // UV culling is explicitly assumed inactive. Nonzero/unknown projection is
