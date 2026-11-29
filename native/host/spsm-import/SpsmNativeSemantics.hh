@@ -518,6 +518,16 @@ class Lowerer {
            "circles drives the native Circles generator: tile is the dot count per UV unit, balance the dot size, contrast the edge hardness, rotate a fraction of a turn");
       return e;
     }
+    if (package_is(name, "mg_uv_border_distance")) {
+      e.generator = 13;
+      e.pattern_radius = tweak(t, {"distance"}, .1f, .001f, 1);
+      unsupported_tweaks(proc, {"invert", "distance"});
+      note(proc.source,
+           SpsmDiagnosticKind::Assumption,
+           "native-uv-border-distance",
+           "mg_uv_border_distance drives the native UV Border Distance generator: distance from the UV island edge (baked Position coverage) scaled by the distance control; position, contrast and intensity are reported unused");
+      return e;
+    }
     if (package_is(name, "fabric_square_sharp")) {
       e.generator = 12;
       e.grunge_scale = tweak(t, {"tile", "tiling"}, 8, 1, 256);
@@ -602,7 +612,7 @@ class Lowerer {
     e.response = 4;
     e.axis = 1;
     if (package_is(name, "circles") || package_is(name, "camo_ucp") ||
-        package_is(name, "fabric_square_sharp"))
+        package_is(name, "fabric_square_sharp") || package_is(name, "mg_uv_border_distance"))
       return pattern(proc, name, t);
     const bool dirt = name.find("mg_dirt") != name.npos || name.find("rust") != name.npos ||
                       name.find("fiberglass") != name.npos;
@@ -800,6 +810,16 @@ class Lowerer {
     FilterSettings f;
     if (name == "/invert/invert" || name == "invert/invert") {
       f.resource = 1;
+    }
+    else if (package_is(name, "mask_outline")) {
+      f.resource = 11;
+      f.value_scale = tweak(t, {"width"}, .05f, 0, 4);
+      unsupported_tweaks(proc, {"width"});
+      note(proc.source,
+           SpsmDiagnosticKind::Assumption,
+           "native-mask-outline",
+           "mask_outline drives the native Outline filter (spread of mask values within width UV units); mask_position, blur and curve are reported unused");
+      return f;
     }
     else if (name.find("hsl_perceptive") != name.npos) {
       f.resource = 4;

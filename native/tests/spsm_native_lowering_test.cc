@@ -1584,7 +1584,7 @@ void unmapped_and_named_procedurals()
                               filter("/marble_fine/marble_fine?version=b.sbsar"),
                               filter("/gradient_linear_1/gradient_linear_1?version=c.sbsar"),
                               filter("/matfx_hbao/matfx_hbao?version=d.sbsar"),
-                              filter("/mask_outline/mask_outline?version=e.sbsar")},
+                              filter("/no_such_pattern/no_such_pattern?version=e.sbsar")},
                              {mask},
                              1);
   auto options = color_policy();
@@ -1609,7 +1609,7 @@ void unmapped_and_named_procedurals()
     if (d.code == "native-procedural-unmapped") {
       ++unmapped;
       require(d.kind == SpsmDiagnosticKind::Omission &&
-                  d.detail.find("'/mask_outline/mask_outline'") != std::string::npos,
+                  d.detail.find("'/no_such_pattern/no_such_pattern'") != std::string::npos,
               "unmapped filter is reported by package name");
     }
   require(unmapped == 1, "exactly the unmapped filter is reported");
