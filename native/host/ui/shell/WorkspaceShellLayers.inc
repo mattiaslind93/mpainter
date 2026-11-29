@@ -10,6 +10,8 @@ layer_settings_tabs_->setDocumentMode(true);
 layer_settings_tabs_->tabBar()->setDrawBase(false);
 auto *layers = new QWidget(layer_settings_tabs_);
 auto *layers_layout = column(layers);
+layers_layout->setContentsMargins(bts::theme::SpaceLoose, bts::theme::SpaceLoose,
+                                  bts::theme::SpaceLoose, bts::theme::SpaceLoose);
 // Two rows: the channel context on its own line, so the combo is never squeezed
 // into "Base Colo", and the action buttons below it, all one 28 x 28 tool size.
 auto *layer_actions = new QWidget(layers);
