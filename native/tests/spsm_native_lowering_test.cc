@@ -1444,6 +1444,48 @@ void recorded_mask_strokes()
                        [](const auto &d) { return d.code == "native-subaction-omitted"; }),
           "the paint action is no longer skipped");
 }
+void anchors_and_references()
+{
+  Builder b;
+  const auto anchor = [&](const char *label, std::uint64_t uid) {
+    return b.object("DataActionAnchor",
+                    {{"label", b.text(label)}, {"enabled", b.boolean(true)}, {"uid", b.integer(uid)}});
+  };
+  const auto reference = [&](std::uint64_t uid) {
+    const auto ref = b.object("DataReference", {{"source", b.add(s::Opaque64{uid})}});
+    return b.fill({b.object("DataSourceReference",
+                            {{"channelTypes", b.integer(0)}, {"reference", ref}})});
+  };
+  const auto source = b.layer("source",
+                              {b.fill({b.uniform(1, {.3f, .3f, .3f})}), anchor("Paint", 12)},
+                              {b.fill({b.uniform(0, {.7f, .7f, .7f})}), anchor("Paint mask", 34)},
+                              0);
+  const auto user = b.layer("user", {b.fill({b.uniform(1, {.9f, .1f, .1f})})}, {reference(34)}, 0);
+  const auto orphan = b.layer("orphan", {b.fill({b.uniform(1, {.1f, .9f, .1f})})}, {reference(99)}, 0);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared = prepare_spsm_material(
+      sem::inspect_archive(b.archive(b.folder("root", {source, user, orphan}))), options);
+  const auto &src = named(prepared, "source");
+  require(src.mask->effects.size() == 2 && src.mask->effects[1].kind == MaskEffectKind::Anchor &&
+              src.mask->effects[1].anchor_name == "Paint mask",
+          "a mask anchor keeps its place and label");
+  require(std::any_of(src.effects.begin(),
+                      src.effects.end(),
+                      [](const auto &e) {
+                        return e.kind == ContentEffectKind::Anchor && e.anchor_name == "Paint";
+                      }),
+          "a content anchor keeps its place and label");
+  const auto &use = named(prepared, "user").mask->effects;
+  require(use.size() == 1 && use[0].kind == MaskEffectKind::Fill &&
+              use[0].anchor_source == src.mask->effects[1].id,
+          "a reference by uid reads the matching native anchor");
+  require(named(prepared, "orphan").mask->effects.empty() &&
+              std::any_of(prepared.diagnostics.begin(),
+                          prepared.diagnostics.end(),
+                          [](const auto &d) { return d.code == "native-anchor-unresolved"; }),
+          "a reference to an anchor outside the material is reported and skipped");
+}
 void unmapped_and_named_procedurals()
 {
   Builder b;
@@ -2421,6 +2463,7 @@ int main(int argc, char **argv)
     legacy_mask_color_slot();
     unmapped_and_named_procedurals();
     recorded_mask_strokes();
+    anchors_and_references();
     procedural_output_channels();
     mixed_bitmap_actions();
     mixed_bitmap_actions(true);

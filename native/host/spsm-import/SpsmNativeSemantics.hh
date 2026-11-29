@@ -960,6 +960,67 @@ class Lowerer {
              "Recorded UV strokes replayed with mPainter's round brush; the source brush alpha is a procedural graph and is drawn as a round soft dab");
     return true;
   }
+  bool is_class(NodeId id, std::string_view name) const
+  {
+    const auto o = std::get_if<spsm::Object>(&node(id).value);
+    return o && o->class_name == name;
+  }
+  std::map<std::uint64_t, QUuid> anchor_ids;
+  std::map<std::uint64_t, QString> anchor_names;
+  // The DataLevels of a reference, as a mask Levels effect unless it is the identity.
+  void reference_levels(NodeId levels, TextureLayer &out)
+  {
+    const auto first = [&](const char *name, float fallback) {
+      const auto id = field(levels, name);
+      const auto v = id ? std::get_if<spsm::FloatValues>(&node(*id).value) : nullptr;
+      return v && v->count ? v->values[0] : fallback;
+    };
+    LevelsEffect curve;
+    curve.input_low = first("inputMinimum", 0);
+    curve.input_high = first("inputMaximum", 1);
+    curve.gamma = std::max(first("gamma", 1), .01f);
+    curve.output_low = first("outputMinimum", 0);
+    curve.output_high = first("outputMaximum", 1);
+    if (curve.input_low == 0 && curve.input_high == 1 && curve.gamma == 1 &&
+        curve.output_low == 0 && curve.output_high == 1)
+      return;
+    MaskEffect e;
+    e.kind = MaskEffectKind::Levels;
+    e.name = "Levels";
+    e.levels = curve;
+    e.levels.id = e.id;
+    out.mask->effects.push_back(std::move(e));
+  }
+  // Anchor actions keep their place in the stack under a native id that references
+  // (which name the anchor by its uid) can point at.
+  bool anchor_action(const sem::Action &action, TextureLayer &out, bool is_mask)
+  {
+    const auto uid = field(action.source, "uid");
+    if (!uid)
+      return false;
+    const auto found = anchor_ids.find(mask(uid));
+    if (found == anchor_ids.end())
+      return false;
+    const auto label = string(field(action.source, "label"));
+    const auto name = QString::fromStdString(label.empty() ? std::string("Anchor") : label);
+    if (is_mask) {
+      MaskEffect e;
+      e.kind = MaskEffectKind::Anchor;
+      e.id = found->second;
+      e.anchor_name = name;
+      e.name = name.toStdString();
+      out.mask->effects.push_back(std::move(e));
+    }
+    else {
+      LevelsEffect e;
+      e.kind = ContentEffectKind::Anchor;
+      e.id = found->second;
+      e.anchor_name = name;
+      e.name = name.toStdString();
+      out.effects.push_back(std::move(e));
+    }
+    return true;
+  }
   const sem::Procedural *procedure(NodeId id) const
   {
     const auto found = procedurals.find(id);
@@ -1076,6 +1137,39 @@ class Lowerer {
     e.opacity = opacity;
     e.blending = mode;
     e.name = "Fill";
+    if (const auto reference = field(source.source, "reference")) {
+      // An anchor reference: the anchor's mask (or content channel) at that point.
+      const auto uid = field(*reference, "source");
+      const auto value = uid ? std::get_if<spsm::Opaque64>(&node(*uid).value) : nullptr;
+      const auto found = value ? anchor_ids.find(value->value) : anchor_ids.end();
+      if (found == anchor_ids.end()) {
+        note(source.source,
+             SpsmDiagnosticKind::Omission,
+             "native-anchor-unresolved",
+             "Anchor reference names an anchor outside this material (for example a layer of the authoring project); it is skipped");
+        return false;
+      }
+      e.kind = MaskEffectKind::Fill;
+      e.anchor_source = found->second;
+      e.anchor_name = anchor_names[value->value];
+      e.anchor_channel = 0;
+      e.anchor_component = 1;
+      e.name = "Anchor " + anchor_names[value->value].toStdString();
+      if (const auto bindings = field(*reference, "bindings"))
+        if (const auto list = std::get_if<spsm::Array>(&node(*bindings).value);
+            list && !list->elements.empty())
+        {
+          const auto bit = mask(field(list->elements.front(), "source"));
+          for (int c = 0; c < 6; ++c)
+            if (bit & this->bits[c])
+              e.anchor_channel = c;
+        }
+      out.mask->effects.push_back(std::move(e));
+      if (const auto levels = field(source.source, "levels"))
+        reference_levels(*levels, out);
+      lowered(source.source);
+      return true;
+    }
     if (source.kind == sem::Source::Kind::Uniform) {
       const auto value = uniform(source, 2);
       if (!value)
@@ -1401,6 +1495,9 @@ class Lowerer {
         catch (const SpsmLevelsUnsupported &) {
         }
       }
+      else if (is_class(a.source, "DataActionAnchor")) {
+        any = anchor_action(a, out, is_mask);
+      }
       else if (a.kind == sem::ActionKind::Paint) {
         if (is_mask)
           any = mask_paint(a, out, current.opacity[0]);
@@ -1523,6 +1620,13 @@ class Lowerer {
   }
   void run()
   {
+    for (const auto &action : ir.actions)
+      if (is_class(action.source, "DataActionAnchor"))
+        if (const auto uid = field(action.source, "uid")) {
+          anchor_ids.emplace(mask(uid), QUuid::createUuid());
+          anchor_names.emplace(mask(uid),
+                               QString::fromStdString(string(field(action.source, "label"))));
+        }
     for (const auto &src : ir.layers) {
       const auto binding = std::find_if(result.layers.begin(),
                                         result.layers.end(),
