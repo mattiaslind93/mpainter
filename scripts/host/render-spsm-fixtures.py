@@ -41,11 +41,14 @@ def runtime_env(runtime: Path, work: Path) -> dict:
                BLENDER_SYSTEM_RESOURCES=str(runtime), BLENDER_SYSTEM_SCRIPTS=str(runtime / 'scripts'),
                BLENDER_SYSTEM_DATAFILES=str(runtime / 'datafiles'),
                BLENDER_SYSTEM_PYTHON=str(runtime / 'python'))
-    env.setdefault('BTS_ENVIRONMENT', str(runtime / 'datafiles/studiolights/world/studio.exr'))
+    # The app's own new-project default, so renders show the standard shaderball look.
+    studio = runtime / 'datafiles/studiolights/world/default-studio.hdr'
+    env.setdefault('BTS_ENVIRONMENT', str(studio if studio.exists() else ROOT / 'assets/environments/default-studio.hdr'))
     return env
 
 
-def render(binary: Path, runtime: Path, source: Path, output: Path, timeout: int) -> dict:
+def render(binary: Path, runtime: Path, source: Path, output: Path, timeout: int,
+           export_maps: bool = False) -> dict:
     name = source.stem
     png = output / 'renders' / (name + '.png')
     work = output / 'work' / name
@@ -58,6 +61,8 @@ def render(binary: Path, runtime: Path, source: Path, output: Path, timeout: int
     shutil.copyfile(source, inputs / source.name)
     env = runtime_env(runtime, work)
     env.update(BTS_SPSM_FIXTURES=str(inputs), BTS_SPSM_RENDER_PNG=str(png))
+    if export_maps:
+        env['BTS_FLATTEN_VERIFY_OUTPUT'] = '1'  # Also write the flattened channel maps.
     command = [str(binary), '--no-splash', '--workspace', '--environment', env['BTS_ENVIRONMENT'],
                '--gui-fix-demo', str(work), '--gui-fix-mesh', MESH.as_posix(),
                '--gui-fix-resolution', '512', '--library-dir', str(work / 'library'),
@@ -88,6 +93,8 @@ def main() -> int:
                         help='Blender 5.2 resource folder (contains datafiles, scripts, python)')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--timeout', type=int, default=1200)
+    parser.add_argument('--export-maps', action='store_true',
+                        help='Also export the flattened channel maps into work/<name>/gpu-export-0')
     parser.add_argument('fixtures', nargs='+', type=Path, help='.spsm files or folders of them')
     a = parser.parse_args()
     files = []
@@ -100,7 +107,8 @@ def main() -> int:
     (a.output / 'renders').mkdir(exist_ok=True)
     results = []
     for source in files:
-        result = render(a.binary.resolve(), a.runtime.resolve(), source.resolve(), a.output.resolve(), a.timeout)
+        result = render(a.binary.resolve(), a.runtime.resolve(), source.resolve(), a.output.resolve(), a.timeout,
+                        a.export_maps)
         print(json.dumps({k: v for k, v in result.items() if k != 'log_tail'}), flush=True)
         results.append(result)
     (a.output / 'renders.json').write_text(json.dumps(results, indent=2) + '\n')
