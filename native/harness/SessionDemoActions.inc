@@ -562,6 +562,11 @@ if (harness.is_set("gui-fix-demo") && workspace && qEnvironmentVariableIsSet("BT
       scope["status"] = "unavailable";
       scope["reason"] = QString::fromUtf8(error.what());
     }
+    catch (const std::exception &error) {
+      // A GPU/CPU difference is a finding to report, not a reason to abort.
+      scope["status"] = "failed";
+      scope["reason"] = QString::fromUtf8(error.what());
+    }
     workspace->setProperty("spsmOracleScope", scope);
   });
 }
@@ -1361,6 +1366,8 @@ const auto gui_fix_demo_state = [&] {
         auto data = bts::asset_metadata(asset);
         data["bytes"] = qint64(asset.bytes.size());
         data["original_spsm"] = bts::is_spsm_asset(asset);
+        if (bts::is_spsm_asset(asset))
+          data["spsm_report"] = bts::spsm_source_report(asset);
         resources.append(data);
       }
       state["resources"] = resources;

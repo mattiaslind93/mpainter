@@ -40,6 +40,19 @@ class SpsmDemo final : public QObject {
   void action(const char *name){get<QAction>(name)->trigger();}
   int layers(const QJsonObject &s)const{return s["document"].toObject()["texture_sets"].toArray().at(0).toObject()["layers"].toArray().size();}
   void capture(const QString &name){auto s=state();s["stage"]=name;captures.append(s);capture_demo_window(w,v).save(directory+"/"+name+".png");}
+  // Render mode: one applied material, the viewport frame alone and the import report.
+  void render_and_quit(const QJsonObject &applied){
+    timer.stop();dialogs.stop();
+    const auto png=qEnvironmentVariable("BTS_SPSM_RENDER_PNG");
+    const auto frame=capture_viewport_framebuffer(v);
+    if(frame.isNull()||!frame.save(png))qFatal("SPSM render could not be written: %s",qPrintable(png));
+    QJsonObject result{{"source",files.at(index)},{"render",png},{"width",frame.width()},{"height",frame.height()},{"appearance_verified",false}};
+    for(const auto &key:{"spsm_native_layers","spsm_baked_maps","spsm_oracle_scope","spsm_gpu_grid","resources"})result[key]=applied[key];
+    QFile output(directory+"/spsm-render.json");
+    if(!output.open(QIODevice::WriteOnly))qFatal("SPSM render report could not be written");
+    output.write(QJsonDocument(result).toJson());output.close();
+    QTimer::singleShot(100,qApp,&QCoreApplication::quit);
+  }
   void export_gpu_maps(){
     timer.stop();
     QTimer::singleShot(100,this,[this]{
@@ -120,6 +133,12 @@ class SpsmDemo final : public QObject {
           buttons->button(QDialogButtonBox::Ok)->click();
         });
       }
+      if(widget->objectName()=="spsmImportReport"&&qEnvironmentVariableIsSet("BTS_SPSM_RENDER_PNG")){
+        // Render mode keeps the report the artist would read and accepts it.
+        if(auto *text=widget->findChild<QPlainTextEdit *>("spsmImportReportText")){QFile file(directory+"/spsm-import-report.txt");if(file.open(QIODevice::WriteOnly))file.write(text->toPlainText().toUtf8());}
+        if(auto *buttons=widget->findChild<QDialogButtonBox *>())buttons->button(QDialogButtonBox::Ok)->click();
+        continue;
+      }
       if(widget->objectName()=="spsmImportReport")qFatal("Normal Shelf application unexpectedly opened a modal SPSM report");
 
     }
@@ -133,8 +152,8 @@ class SpsmDemo final : public QObject {
       case 0:phase=1;action("newProject");break;
       case 1:{auto *d=get<QDialog>("newProjectDialog");d->findChild<QLineEdit *>("meshPath")->setText(mesh);auto *r=d->findChild<QComboBox *>("documentResolution");r->setCurrentIndex(r->findData(512));d->findChild<QCheckBox *>("preserveUvTiles")->setChecked(true);phase=2;busy=true;d->findChild<QPushButton *>("createProject")->click();busy=false;break;}
       case 2:{if(!s["has_document"].toBool())qFatal("SPSM GUI New failed");if(index==0&&!s["spsm_baked_maps"].isArray()){phase=10;busy=true;QTimer::singleShot(0,this,[this]{action("bakeMeshMapsAction");busy=false;});break;}before_layers=layers(s);before_undo=s["undo_count"].toInt();phase=3;busy=true;get<QToolButton>("importResources")->click();busy=false;break;}
-      case 3:{auto *list=get<QListWidget>("shelfAssets");QListWidgetItem *found=nullptr;const auto name=QFileInfo(files.at(index)).completeBaseName();for(int row=0;row<list->count();++row)if(list->item(row)->text()==name)found=list->item(row);if(!found)qFatal("Imported SPSM missing from Shelf: %s",qPrintable(name));if(!(found->flags()&Qt::ItemIsEnabled))qFatal("SPSM Shelf entry incorrectly requires Worn Metal mesh maps");phase=4;performance::begin("spsm_"+name.toStdString());list->setCurrentItem(found);QMetaObject::invokeMethod(list,"itemDoubleClicked",Qt::DirectConnection,Q_ARG(QListWidgetItem*,found));break;}
-      case 4:if(layers(s)==before_layers)return;if(s["spsm_baked_maps"].toArray().size()!=5)qFatal("Applied material lost baked maps");if(s["undo_count"].toInt()!=before_undo+1)qFatal("SPSM apply must create exactly one Undo step");action("checkSpsmGpuScope");capture(QString("applied-%1").arg(index));if(qEnvironmentVariableIsSet("BTS_FLATTEN_VERIFY_OUTPUT"))export_gpu_maps();phase=5;action("undoDocument");break;
+      case 3:{auto *list=get<QListWidget>("shelfAssets");QListWidgetItem *found=nullptr;const auto name=QFileInfo(files.at(index)).completeBaseName();for(int row=0;row<list->count();++row)if(list->item(row)->text()==name)found=list->item(row);if(!found){if(auto *categories=w->findChild<QListWidget *>("shelfCategories")){const auto project=categories->findItems("Project",Qt::MatchExactly);if(!project.isEmpty()&&categories->currentItem()!=project.front()){categories->setCurrentItem(project.front());return;}}QStringList shown;for(int row=0;row<list->count();++row)shown<<list->item(row)->text();qFatal("Imported SPSM missing from Shelf: %s (shelf shows: %s)",qPrintable(name),qPrintable(shown.join(", ")));}if(!(found->flags()&Qt::ItemIsEnabled))qFatal("SPSM Shelf entry incorrectly requires Worn Metal mesh maps");phase=4;performance::begin("spsm_"+name.toStdString());list->setCurrentItem(found);QMetaObject::invokeMethod(list,"itemDoubleClicked",Qt::DirectConnection,Q_ARG(QListWidgetItem*,found));break;}
+      case 4:if(layers(s)==before_layers)return;if(s["spsm_baked_maps"].toArray().size()!=5)qFatal("Applied material lost baked maps");if(s["undo_count"].toInt()!=before_undo+1)qFatal("SPSM apply must create exactly one Undo step");action("checkSpsmGpuScope");capture(QString("applied-%1").arg(index));if(qEnvironmentVariableIsSet("BTS_SPSM_RENDER_PNG")){render_and_quit(s);break;}if(qEnvironmentVariableIsSet("BTS_FLATTEN_VERIFY_OUTPUT"))export_gpu_maps();phase=5;action("undoDocument");break;
       case 5:if(layers(s)!=before_layers)qFatal("SPSM Undo did not restore the old stack");capture(QString("undo-%1").arg(index));phase=6;action("redoDocument");break;
       case 6:if(layers(s)<=before_layers)qFatal("SPSM Redo did not restore imported layers");capture(QString("redo-%1").arg(index));if(++index<files.size()){phase=9;action("undoDocument");break;}phase=7;action("guiSkewSave");break;
       case 7:if(!QFile::exists(directory+"/skew.blend"))return;capture("saved");
