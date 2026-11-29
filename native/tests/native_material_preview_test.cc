@@ -24,8 +24,10 @@
 #include "IMB_colormanagement.hh"
 #include "GPU_texture.hh"
 #include "MEM_guardedalloc.h"
+#include "HostSettings.hh"
 #include <QDateTime>
 #include <QApplication>
+#include <QStandardPaths>
 #include <QDialog>
 #include <QInputDialog>
 #include <QListWidget>
@@ -85,6 +87,7 @@ int main(int argc, char **argv)
   format.setProfile(QSurfaceFormat::CoreProfile);
   format.setDepthBufferSize(24);
   QSurfaceFormat::setDefaultFormat(format);
+  QStandardPaths::setTestModeEnabled(true);
   QApplication app(argc, argv);
   try {
     require(argc == 3, "Expected output and explicit read-only library manifest");

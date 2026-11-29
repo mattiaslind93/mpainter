@@ -6,6 +6,7 @@
 #include "BitmapMask.hh"
 #include "Glyph.hh"
 #include "Theme.hh"
+#include "HostSettings.hh"
 #include <QApplication>
 #include <QAction>
 #include <QEvent>
@@ -18,15 +19,16 @@
 #include <QToolButton>
 #include <QWidgetAction>
 #include <QVariant>
+#include <memory>
 namespace bts {
 namespace {
-QSettings preferences()
+std::unique_ptr<QSettings> preferences()
 {
-  return QSettings("mPainter", "ResourceMonitoring");
+  return bts::host_settings("ResourceMonitoring");
 }
 bool enabled(const char *key, bool fallback = false)
 {
-  return preferences().value(key, fallback).toBool();
+  return preferences()->value(key, fallback).toBool();
 }
 std::uint64_t decoded_bytes(const FillTexture &texture)
 {
@@ -64,8 +66,8 @@ ResourceMonitor::ResourceMonitor(QWidget *owner, ResourceMonitorHooks hooks)
     action->setChecked(enabled(key, fallback));
     connect(action, &QAction::toggled, this, [this, key](bool value) {
       auto p = preferences();
-      p.setValue(key, value);
-      p.sync();
+      p->setValue(key, value);
+      p->sync();
       configure();
     });
   };
@@ -80,15 +82,15 @@ ResourceMonitor::ResourceMonitor(QWidget *owner, ResourceMonitorHooks hooks)
   auto *spin = new QSpinBox(row);
   spin->setObjectName("resourceUpdateInterval");
   spin->setRange(0, 1440);
-  spin->setValue(std::clamp(preferences().value("minutes", 1).toInt(), 0, 1440));
+  spin->setValue(std::clamp(preferences()->value("minutes", 1).toInt(), 0, 1440));
   spin->setToolTip("Zero checks every five seconds.");
   line->addWidget(spin);
   interval->setDefaultWidget(row);
   menu->addAction(interval);
   connect(spin, &QSpinBox::valueChanged, this, [this](int minutes) {
     auto p = preferences();
-    p.setValue("minutes", minutes);
-    p.sync();
+    p->setValue("minutes", minutes);
+    p->sync();
     configure();
   });
   menu->addSeparator();
@@ -121,7 +123,7 @@ void ResourceMonitor::configure()
 {
   timer_.stop();
   if (enabled("library") || enabled("project")) {
-    const int minutes = std::clamp(preferences().value("minutes", 1).toInt(), 0, 1440);
+    const int minutes = std::clamp(preferences()->value("minutes", 1).toInt(), 0, 1440);
     timer_.start(minutes ? minutes * 60000 : 5000);
   }
 }

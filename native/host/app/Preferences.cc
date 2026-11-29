@@ -3,6 +3,7 @@
 #include "NumericLocale.hh"
 #include "Preferences.hh"
 #include "BlendLibraryPreferences.hh"
+#include "HostSettings.hh"
 #include <QFileDialog>
 #include <QListWidget>
 #include <QHBoxLayout>
@@ -31,42 +32,42 @@
 namespace bts {
 bool load_trackball_navigation()
 {
-  QSettings settings("mPainter", "Preferences");
-  return settings.value("Viewport/trackball", false).toBool();
+  auto settings = bts::host_settings("Preferences");
+  return settings->value("Viewport/trackball", false).toBool();
 }
 void save_trackball_navigation(bool enabled)
 {
-  QSettings settings("mPainter", "Preferences");
-  settings.setValue("Viewport/trackball", enabled);
-  settings.sync();
+  auto settings = bts::host_settings("Preferences");
+  settings->setValue("Viewport/trackball", enabled);
+  settings->sync();
 }
 ReferenceImagePreferences load_reference_image_preferences()
 {
-  QSettings settings("mPainter", "Preferences");
+  auto settings = bts::host_settings("Preferences");
   ReferenceImagePreferences result;
-  result.enabled = settings.value("Viewport/referenceImageEnabled", false).toBool();
-  result.path = settings.value("Viewport/referenceImagePath").toString();
-  result.center_x = settings.value("Viewport/referenceImageCenterX", 0.5).toDouble();
-  result.center_y = settings.value("Viewport/referenceImageCenterY", 0.5).toDouble();
+  result.enabled = settings->value("Viewport/referenceImageEnabled", false).toBool();
+  result.path = settings->value("Viewport/referenceImagePath").toString();
+  result.center_x = settings->value("Viewport/referenceImageCenterX", 0.5).toDouble();
+  result.center_y = settings->value("Viewport/referenceImageCenterY", 0.5).toDouble();
   result.vertical_extent = std::clamp(
-      settings.value("Viewport/referenceImageVerticalExtent", 1.15).toDouble(), 0.01, 10000.0);
+      settings->value("Viewport/referenceImageVerticalExtent", 1.15).toDouble(), 0.01, 10000.0);
   return result;
 }
 void save_reference_image_preferences(const ReferenceImagePreferences &preferences)
 {
-  QSettings settings("mPainter", "Preferences");
-  settings.setValue("Viewport/referenceImageEnabled", preferences.enabled);
-  settings.setValue("Viewport/referenceImagePath", preferences.path);
-  settings.setValue("Viewport/referenceImageCenterX", preferences.center_x);
-  settings.setValue("Viewport/referenceImageCenterY", preferences.center_y);
-  settings.setValue("Viewport/referenceImageVerticalExtent", preferences.vertical_extent);
-  settings.sync();
+  auto settings = bts::host_settings("Preferences");
+  settings->setValue("Viewport/referenceImageEnabled", preferences.enabled);
+  settings->setValue("Viewport/referenceImagePath", preferences.path);
+  settings->setValue("Viewport/referenceImageCenterX", preferences.center_x);
+  settings->setValue("Viewport/referenceImageCenterY", preferences.center_y);
+  settings->setValue("Viewport/referenceImageVerticalExtent", preferences.vertical_extent);
+  settings->sync();
 }
 ViewportClipping load_viewport_clipping()
 {
-  QSettings settings("mPainter", "Preferences");
-  ViewportClipping value{settings.value("Viewport/clipStart", .01).toDouble(),
-                         settings.value("Viewport/clipEnd", 1000.).toDouble()};
+  auto settings = bts::host_settings("Preferences");
+  ViewportClipping value{settings->value("Viewport/clipStart", .01).toDouble(),
+                         settings->value("Viewport/clipEnd", 1000.).toDouble()};
   return value.valid() ? value : ViewportClipping{};
 }
 QString default_user_assets_directory()
@@ -79,8 +80,8 @@ QString default_user_assets_directory()
 
 QString user_assets_directory()
 {
-  QSettings settings("mPainter", "Preferences");
-  const auto saved = settings.value("Assets/userDirectory").toString();
+  auto settings = bts::host_settings("Preferences");
+  const auto saved = settings->value("Assets/userDirectory").toString();
   const QFileInfo info(saved);
   if (info.isAbsolute() && info.isDir())
     return info.canonicalFilePath();
@@ -103,10 +104,10 @@ void save_user_assets_directory(const QString &path)
   }
   if (!info.isDir())
     throw std::invalid_argument("Choose an absolute, existing folder for user assets");
-  QSettings settings("mPainter", "Preferences");
-  settings.setValue("Assets/userDirectory", info.canonicalFilePath());
-  settings.sync();
-  if (settings.status() != QSettings::NoError)
+  auto settings = bts::host_settings("Preferences");
+  settings->setValue("Assets/userDirectory", info.canonicalFilePath());
+  settings->sync();
+  if (settings->status() != QSettings::NoError)
     throw std::runtime_error("Could not save the user assets directory");
 }
 
@@ -277,10 +278,10 @@ void show_preferences(QWidget *parent,
     catch (const std::exception &error) {
       library_error->setText(QString::fromUtf8(error.what()));
     }
-    QSettings settings("mPainter", "Preferences");
-    settings.setValue("Viewport/clipStart", clip_start->value());
-    settings.setValue("Viewport/clipEnd", clip_end->value());
-    settings.sync();
+    auto settings = bts::host_settings("Preferences");
+    settings->setValue("Viewport/clipStart", clip_start->value());
+    settings->setValue("Viewport/clipEnd", clip_end->value());
+    settings->sync();
   }
   else {
     preview(current);

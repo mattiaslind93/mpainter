@@ -157,14 +157,14 @@ if (workspace) {
   auto *pressure_overlay = input_menu->addAction("Show pen pressure");
   pressure_overlay->setObjectName("showPenPressure");
   pressure_overlay->setCheckable(true);
-  QSettings pointer_preferences("mPainter", "Preferences");
+  auto pointer_preferences = bts::host_settings("Preferences");
   pressure_overlay->setChecked(
-      pointer_preferences.value("Viewport/showPenPressure", false).toBool());
+      pointer_preferences->value("Viewport/showPenPressure", false).toBool());
   viewport->pressure_overlay_ = pressure_overlay->isChecked();
   QObject::connect(pressure_overlay, &QAction::toggled, workspace, [&](bool enabled) {
     viewport->pressure_overlay_ = enabled;
-    QSettings settings("mPainter", "Preferences");
-    settings.setValue("Viewport/showPenPressure", enabled);
+    auto settings = bts::host_settings("Preferences");
+    settings->setValue("Viewport/showPenPressure", enabled);
     viewport->update();
   });
   edit_menu->addSeparator();
@@ -405,7 +405,7 @@ if (workspace) {
   });
   // Every autosave stays in the store; only one newer than the last clean exit is news.
   if (const auto entry = recovery.unclean_entry(
-          QSettings("mPainter", "Recovery").value("dismissedNotice").toString()))
+          bts::host_settings("Recovery")->value("dismissedNotice").toString()))
   {
     const auto key = bts::RecoveryStore::notice_key(*entry);
     const auto when = QLocale::system().toString(QFileInfo(entry->path).lastModified(),
@@ -417,7 +417,7 @@ if (workspace) {
         [recover] { recover->trigger(); },
         "Discard",
         "Hide this notice. The snapshot stays available under File > Recover snapshot…",
-        [key] { QSettings("mPainter", "Recovery").setValue("dismissedNotice", key); });
+        [key] { bts::host_settings("Recovery")->setValue("dismissedNotice", key); });
   }
   menu->addSeparator();
   auto *save = menu->addAction("&Save");
