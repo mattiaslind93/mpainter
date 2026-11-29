@@ -58,7 +58,7 @@ inline GpuEffectRow gpu_generator_row(const MeshGeneratorSettings &effect,
             effect.position_influence,
             effect.normal_influence};
   row[9] = {effect.curvature_radius, 0, 0, 0};
-  if (effect.generator == 10)
+  if (effect.generator == 10 || effect.generator == 12)
     row[9] = {effect.curvature_radius,
               effect.pattern_radius,
               effect.pattern_softness,

@@ -22,6 +22,19 @@ inline float native_circles(
   return std::clamp((radius - distance) / std::max(softness, 1e-4f) + .5f, 0.f, 1.f);
 }
 
+// A square grid of square tiles: `tiles` per UV unit, tile half-size in cell units
+// (0.5 closes the joints), a soft edge of `softness` cell units, turned like circles.
+inline float native_squares(
+    float u, float v, float tiles, float half_size, float softness, float rotation)
+{
+  const float c = std::cos(rotation), s = std::sin(rotation);
+  const float du = u - .5f, dv = v - .5f;
+  const float x = (du * c - dv * s + .5f) * tiles, y = (du * s + dv * c + .5f) * tiles;
+  const float fx = x - std::floor(x) - .5f, fy = y - std::floor(y) - .5f;
+  const float distance = std::max(std::abs(fx), std::abs(fy));
+  return std::clamp((half_size - distance) / std::max(softness, 1e-4f) + .5f, 0.f, 1.f);
+}
+
 // Pixelated digital camouflage: square cells, `cells` per UV unit. Each cell gets
 // one of `tones` tones from three hashed scales (cell, 2x2 block, 4x4 block), so
 // tones clump into blocky patches. Pure integer arithmetic: the GPU and the CPU

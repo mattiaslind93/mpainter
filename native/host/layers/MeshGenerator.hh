@@ -37,7 +37,7 @@ struct MeshGeneratorSettings {
 };
 inline bool pattern_generator(int generator)
 {
-  return generator == 10 || generator == 11;
+  return generator == 10 || generator == 11 || generator == 12;
 }
 inline bool generator_has_anchors(const MeshGeneratorSettings &e)
 {
@@ -82,7 +82,7 @@ inline std::array<float, 4> sample_id_map(const MeshMap *map, double u, double v
       rgba[c] /= rgba[3];
   return rgba;
 }
-inline constexpr std::array<const char *, 12> mask_generator_names{"No generator selected",
+inline constexpr std::array<const char *, 13> mask_generator_names{"No generator selected",
                                                                    "World Height",
                                                                    "Curvature",
                                                                    "Ambient Occlusion",
@@ -93,7 +93,8 @@ inline constexpr std::array<const char *, 12> mask_generator_names{"No generator
                                                                    "Native Edge Wear",
                                                                    "Native Cavity Dirt",
                                                                    "Circles",
-                                                                   "Digital Camo"};
+                                                                   "Digital Camo",
+                                                                   "Squares"};
 inline int mask_generator_role(int generator)
 {
   return generator == 1                                     ? 5 :
@@ -286,6 +287,13 @@ inline std::optional<float> generated_mask(const MeshGeneratorSettings &effect,
     return shape(noise);
   if (effect.generator == 10)
     return shape(native_circles(float(u),
+                                float(v),
+                                effect.grunge_scale,
+                                effect.pattern_radius,
+                                effect.pattern_softness,
+                                effect.pattern_rotation));
+  if (effect.generator == 12)
+    return shape(native_squares(float(u),
                                 float(v),
                                 effect.grunge_scale,
                                 effect.pattern_radius,
@@ -558,7 +566,7 @@ inline MeshGeneratorSettings read_mesh_generator(const QJsonObject &o)
       }
     }
   }
-  const auto generator = number("generator", 0, 11), axis = number("axis", 0, 2);
+  const auto generator = number("generator", 0, 12), axis = number("axis", 0, 2);
   if (generator != std::floor(generator) || axis != std::floor(axis) || !o["invert"].isBool())
     fail();
   e.generator = int(generator);

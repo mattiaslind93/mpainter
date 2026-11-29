@@ -44,7 +44,8 @@ class MaskGeneratorPanel final : public QWidget {
                                              "generatorNativeEdgeWear",
                                              "generatorNativeCavityDirt",
                                              "generatorCircles",
-                                             "generatorDigitalCamo"};
+                                             "generatorDigitalCamo",
+                                             "generatorSquares"};
     for (int i = 0; i < int(mask_generator_names.size()); ++i) {
       auto *action = menu->addAction(mask_generator_names[i]);
       action->setObjectName(names[i]);

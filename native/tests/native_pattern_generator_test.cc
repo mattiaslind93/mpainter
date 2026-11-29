@@ -22,6 +22,14 @@ int main()
   assert(std::abs(turned - native_circles(.5f, .5f, 10, .3f, .02f, 0)) < 1e-5f &&
          "rotation turns the grid around the UV centre");
 
+  // Squares: a tile at the cell centre, a joint at the cell edge, square corners.
+  assert(native_squares(.5f / 8, .5f / 8, 8, .45f, .01f, 0) == 1 && "tile centre is inside");
+  assert(native_squares(.001f, .5f / 8, 8, .45f, .01f, 0) == 0 && "joint is outside");
+  assert(native_squares((.5f + .4f) / 8, (.5f + .4f) / 8, 8, .45f, .01f, 0) == 1 &&
+         "the tile reaches into its corners");
+  assert(native_circles((.5f + .4f) / 8, (.5f + .4f) / 8, 8, .45f, .01f, 0) == 0 &&
+         "a circle of the same size does not");
+
   // Digital camo: integer tones, cells, clumping, disjoint bands that cover the plane.
   std::set<int> seen;
   int same_as_right = 0, total = 0;
@@ -80,6 +88,16 @@ int main()
   assert(generated_mask(camo, &none, u, v, 1001).value() ==
              native_camo(u, v, 32, 3, 4, 2) &&
          "Digital Camo generator returns the requested band");
+  assert(generator_input_count(12) == 0 && mask_generator_maps_present(none, 12) &&
+         std::string(mask_generator_names[12]) == "Squares" && "Squares needs no mesh map");
+  MeshGeneratorSettings squares;
+  squares.generator = 12;
+  squares.grunge_scale = 8;
+  squares.pattern_radius = .45f;
+  squares.pattern_softness = .01f;
+  assert(generated_mask(squares, &none, .5 / 8, .5 / 8, 1001).value() == 1 &&
+         read_mesh_generator(mesh_generator_json(squares)).generator == 12 &&
+         "Squares generator evaluates and saves");
   assert(std::string(mask_generator_names[10]) == "Circles" &&
          std::string(mask_generator_names[11]) == "Digital Camo" &&
          "both generators have names in the generator menu");
