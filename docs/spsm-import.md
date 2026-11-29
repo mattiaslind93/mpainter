@@ -116,10 +116,13 @@ use). A procedural fill with projection 2 samples the native grunge tri-planar;
 other non-UV projections keep native UV coordinates and are reported. The
 ordinal meaning is an inference.
 
-Grunge `balance` is read as a level: raising it grows the mask. The package
-previews do not settle this. Damaged Metal 1 and Dusted Metal look closer with
-the opposite reading, Dirty Paint only with this one, so the original reading
-stays until the source semantics are known.
+Grunge `balance` is read as a level: raising it grows the mask. It is measured
+from the native pattern's own median (`native_grunge_median`), so at balance
+0.5 and no contrast half the mask is above 0.5. The noise and streak patterns
+have a median of 0.5, the spot pattern 0.30 and the leak pattern 0.12; measured
+from 0.5 grey, a leak mask at balance 0.52 covered under 2 % of the surface,
+which turned Dusted Metal's dust layer into sparse specks. Dirty Paint's preview
+(green paint over a grunge at balance 0.97) still needs the level reading.
 
 Circles (10), Digital Camo (11), Squares (12) and UV Border Distance (13) are mPainter's own generators with a GPU
 implementation and an exact CPU reference (`assets/NativePatterns.hh`). Digital

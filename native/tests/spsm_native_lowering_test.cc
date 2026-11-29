@@ -1315,6 +1315,47 @@ void legacy_mask_color_slot()
   require(std::abs(named(balanced, "editor").mask->effects[0].bias + .25f) < 1e-6f,
           "a mask generator's balance keeps level semantics");
 
+  // Leaks and spots are mostly dark; their balance is centred on the pattern's median.
+  Builder c;
+  const auto centred = [&](const char *name, const char *package, float value) {
+    const auto tweak = c.object("DataTweakFloat",
+                                {{"identifier", c.text("balance")}, {"value", c.scalar(value)}});
+    const auto proc = c.object(
+        "DataProcedural", {{"urlToSbsRes", c.text(package)}, {"tweaks", c.array({tweak})}});
+    return c.layer(name,
+                   {c.fill({c.uniform(1, {.5f, .5f, .5f})})},
+                   {c.fill({c.object("DataSourceProcedural",
+                                     {{"channelTypes", c.integer(0)}, {"procedural", proc}})})},
+                   0);
+  };
+  const auto leak_layer = centred("leak", "/grunge_leaky_paint/grunge_leaky_paint", .52f);
+  const auto spot_layer = centred("spots", "/noise_spots/noise_spots", .5f);
+  const auto noise_layer = centred("noise", "/noise_fractal_sum_1/noise_fractal_sum_1", .64f);
+  const auto medians = prepare_spsm_material(
+      sem::inspect_archive(c.archive(c.folder("root", {leak_layer, spot_layer, noise_layer}))),
+      options);
+  const auto &leak = named(medians, "leak").mask->effects[0];
+  require(leak.grunge_pattern == 3 &&
+              std::abs(leak.bias - (.52f - native_grunge_median(3))) < 1e-6f,
+          "a leak grunge's balance is measured from the leak pattern's median");
+  const auto &spot = named(medians, "spots").mask->effects[0];
+  require(spot.grunge_pattern == 1 &&
+              std::abs(spot.bias - (.5f - native_grunge_median(1))) < 1e-6f,
+          "a spots grunge at balance 0.5 puts the spots pattern's median at mask 0.5");
+  const auto &noise = named(medians, "noise").mask->effects[0];
+  require(noise.grunge_pattern == 0 && std::abs(noise.bias - .14f) < 1e-6f,
+          "noise is already centred on 0.5");
+  // At balance 0.5 and no contrast, half the leak mask is above 0.5, not almost none of it.
+  int above = 0, total = 0;
+  for (int y = 0; y < 128; ++y)
+    for (int x = 0; x < 128; ++x, ++total) {
+      const float noise_value = native_grunge(x / 128.f, y / 128.f, 3, 0, 3);
+      if (noise_value - .5f + (.5f - native_grunge_median(3)) + .5f > .5f)
+        ++above;
+    }
+  require(above > total * 4 / 10 && above < total * 6 / 10,
+          "the leak median constant matches the sampled pattern");
+
   Builder r;
   const auto float_tweak = [&](const char *id, float value) {
     return r.object("DataTweakFloat", {{"identifier", r.text(id)}, {"value", r.scalar(value)}});

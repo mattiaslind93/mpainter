@@ -796,6 +796,9 @@ class Lowerer {
       e.grunge_pattern = 3;
       e.triplanar_grunge = true;
     }
+    // A grunge's balance moves its histogram: at 0.5 the pattern's own median sits at mask 0.5.
+    if (e.generator == 7)
+      e.bias = level - native_grunge_median(e.grunge_pattern);
     note(
         proc.source,
         SpsmDiagnosticKind::Assumption,

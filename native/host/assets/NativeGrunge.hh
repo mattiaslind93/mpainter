@@ -58,6 +58,14 @@ inline float native_grunge(float u, float v, float scale, int seed, int pattern)
     result = std::clamp((result - .35f) * 2.f, 0.f, 1.f);
   return result;
 }
+// Median of native_grunge over UV per pattern (four seeds, 40,000 samples each;
+// bts-spsm-native-lowering-tests checks the leak value). Spots and leaks are mostly dark,
+// so a level of 0.5 measured from the 0.5 grey would leave them almost empty.
+// Importers centre a source balance on this value instead.
+inline float native_grunge_median(int pattern)
+{
+  return pattern == 1 ? .30f : pattern == 3 ? .12f : .5f;
+}
 // Original 2D noise projected from three spatial axes. Position is in one
 // shared object-normalized frame, never a UV coordinate or island-local frame.
 inline float native_grunge_triplanar(const std::array<float, 3> &position,
