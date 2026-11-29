@@ -95,11 +95,12 @@ def main() -> int:
     parser.add_argument('--timeout', type=int, default=1200)
     parser.add_argument('--export-maps', action='store_true',
                         help='Also export the flattened channel maps into work/<name>/gpu-export-0')
-    parser.add_argument('fixtures', nargs='+', type=Path, help='.spsm files or folders of them')
+    parser.add_argument('fixtures', nargs='+', type=Path,
+                        help='.spsm files or folders searched recursively')
     a = parser.parse_args()
     files = []
     for item in a.fixtures:
-        files += sorted(item.glob('*.spsm')) if item.is_dir() else [item]
+        files += sorted(item.rglob('*.spsm')) if item.is_dir() else [item]
     if not files:
         print('SKIP: no .spsm files')
         return 0
