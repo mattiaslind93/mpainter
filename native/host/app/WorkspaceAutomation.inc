@@ -258,7 +258,7 @@ if (workspace)
                           break;
                         }
                     if (!found)
-                      throw std::invalid_argument("Resource is not in Shelf");
+                      throw std::invalid_argument("Resource is not in Assets");
                     if (pack && result.scope != bts::AssetScope::Project) {
                       result.id = QUuid::createUuid();
                       result.scope = bts::AssetScope::Project;

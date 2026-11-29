@@ -3,8 +3,10 @@
 #include "Preferences.hh"
 #include "ReferenceImage.hh"
 #include "TextureDocument.hh"
+#include "HostSettings.hh"
 
 #include <QApplication>
+#include <QStandardPaths>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <cassert>
@@ -25,6 +27,7 @@ bool close_color(const PickerColor &a, const PickerColor &b, float eps = 0.015f)
 
 int main(int argc, char **argv)
 {
+  QStandardPaths::setTestModeEnabled(true);
   QApplication app(argc, argv);
   QSettings::setDefaultFormat(QSettings::IniFormat);
 

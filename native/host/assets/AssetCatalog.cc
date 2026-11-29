@@ -739,6 +739,11 @@ void AssetCatalog::load_user_library()
   validate_resources(candidate);
   assets_ = std::move(candidate);
 }
+void AssetCatalog::use_directory(QString directory)
+{
+  directory_ = std::move(directory);
+  load_user_library();
+}
 void AssetCatalog::replace_project(std::vector<StudioAsset> project)
 {
   auto candidate = assets_;

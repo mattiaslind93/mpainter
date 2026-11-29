@@ -100,7 +100,6 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
   auto *load_template = new QPushButton("Browse…", this);
   load_template->setObjectName("browseProjectTemplate");
   template_row->addWidget(load_template);
-  layout->addLayout(template_row);
   for (const auto &name :
        QDir(project_template_directory()).entryList({"*.btst"}, QDir::Files, QDir::Name))
   {
@@ -148,6 +147,7 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
               tr("Use Shader_Ball_JL_01 by JLRIN / Craneo (CC BY 4.0)"));
   file_row->addWidget(select_mesh_);
   layout->addLayout(file_row);
+  layout->addLayout(template_row);
   blend_ = new BlendLibraryPanel(mesh_path_, {}, this);
   layout->addWidget(blend_);
   blend_->changed = [this] {
@@ -155,7 +155,7 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
       validate_options();
   };
 
-  layout->addWidget(section(tr("Project Settings"), this));
+  layout->addWidget(section(tr("Project settings"), this));
   auto *settings = new QFormLayout;
   settings->setContentsMargins(16, 0, 0, 0);
   settings->setHorizontalSpacing(14);
@@ -198,7 +198,7 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
   layout->addWidget(usd_);
   units_ = new UnitsPanel(mesh_path_, {}, {}, this);
   layout->addWidget(units_);
-  layout->addWidget(section(tr("UV Tile Settings (UDIMs)"), this));
+  layout->addWidget(section(tr("UV tile settings (UDIMs)"), this));
   auto *uv_settings = new QVBoxLayout;
   uv_settings->setContentsMargins(16, 0, 0, 0);
   uv_settings->setSpacing(8);

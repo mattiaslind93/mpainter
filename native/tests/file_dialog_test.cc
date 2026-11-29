@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "FileDialogs.hh"
 #include "FileBrowser.hh"
+#include "HostSettings.hh"
 #include <QFileIconProvider>
 #include <QFileSystemModel>
 #include <QCryptographicHash>
@@ -14,6 +15,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <QApplication>
+#include <QStandardPaths>
 #include <QDir>
 #include <QDropEvent>
 #include <QElapsedTimer>
@@ -303,8 +305,8 @@ void state_roundtrip(QApplication &app, const QString &root, bool read)
   bts::FileDialog::prepare_directory_thread();
   const int maximum = pool->maxThreadCount();
   pool->setMaxThreadCount(1);
-  QSettings state_settings("mPainter", "FileDialogState");
-  QLockFile held(state_settings.fileName() + ".lock");
+  auto state_settings = bts::host_settings("FileDialogState");
+  QLockFile held(state_settings->fileName() + ".lock");
   assert(held.tryLock());
   {
     auto *latest = new bts::FileDialog(nullptr, "Latest chooser", second);
@@ -424,6 +426,7 @@ int main(int argc, char **argv)
   qputenv("XDG_DATA_HOME", (root + "/data").toUtf8());
   QSettings::setDefaultFormat(QSettings::IniFormat);
   QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, root + "/config");
+  QStandardPaths::setTestModeEnabled(true);
   QApplication app(argc, argv);
   bts::FileDialog::prepare_directory_thread();
   const bool read = argc > 1 && QString(argv[1]) == "--read";
@@ -527,18 +530,18 @@ int main(int argc, char **argv)
   app.processEvents();
   reopened.grab().save(root + "/file-browser.png");
   {
-    QSettings settings("mPainter", "Preferences");
+    auto settings = bts::host_settings("Preferences");
     const auto original = bts::FileDialog::pinned_folders();
     auto missing = original;
     missing << root + "/unavailable-volume";
-    settings.setValue("fileBrowser/pinnedFolders", missing);
-    settings.sync();
+    settings->setValue("fileBrowser/pinnedFolders", missing);
+    settings->sync();
     bts::FileDialog absent;
     auto *list = absent.findChild<QListWidget *>("fileBrowserPinned");
     assert(list->count() == 4 && !list->item(3)->data(Qt::UserRole + 1).toBool());
     assert(list->item(3)->toolTip().contains("unavailable"));
-    settings.setValue("fileBrowser/pinnedFolders", original);
-    settings.sync();
+    settings->setValue("fileBrowser/pinnedFolders", original);
+    settings->sync();
   }
   bts::FileDialog::remember_folder_async(first);
   QThreadPool::globalInstance()->waitForDone();

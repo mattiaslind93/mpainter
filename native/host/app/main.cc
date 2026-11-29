@@ -112,6 +112,7 @@
 #include "HarnessContext.hh"
 #include "CompositeStatus.hh"
 #include "Preferences.hh"
+#include "HostSettings.hh"
 #include "TabletDiagnostics.hh"
 #include <QPointer>
 #include <QSettings>
@@ -334,6 +335,7 @@ int main(int argc, char **argv)
     const auto config = qEnvironmentVariable("XDG_CONFIG_HOME");
     if (config.isEmpty())
       qFatal("Offscreen editor requires an isolated XDG_CONFIG_HOME");
+    QStandardPaths::setTestModeEnabled(true);
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, config);
     QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, config);
@@ -371,7 +373,7 @@ int main(int argc, char **argv)
   parser.addOption(
       {"autosave-seconds", "Idle recovery interval (1–3600 seconds)", "seconds", "120"});
   parser.addOption({"recovery-dir", "Recovery snapshot directory", "directory"});
-  parser.addOption({"library-dir", "Use a specific user shelf directory", "directory"});
+  parser.addOption({"library-dir", "Use a specific user assets directory", "directory"});
   // Demo, acceptance and test switches live with the harness.
   bts::harness::add_harness_options(parser);
   parser.process(app);

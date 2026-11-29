@@ -13,7 +13,7 @@ inline void require_material_layer_udim_originals(const FillTexture &source,
     return;
   if (files.empty())
     throw std::invalid_argument(
-        "UDIM material inputs require original per-tile files; legacy bundled Shelf images remain available to ordinary Fill layers");
+        "UDIM material inputs require original per-tile files; legacy bundled Assets images remain available to ordinary Fill layers");
   validate_texture_sources(files);
   if (files.size() != source.tiles->size())
     throw std::invalid_argument("UDIM original file count differs from its decoded members");

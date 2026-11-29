@@ -3,6 +3,7 @@
 #include "FileDialogs.hh"
 #include "FileBrowser.hh"
 #include "Performance.hh"
+#include "HostSettings.hh"
 #include <QtGui/private/qfilesystemmodel_p.h>
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -48,11 +49,11 @@ DialogState &cached_state()
   // Keep this separate from Preferences.conf: QSettings holds its per-file
   // mutex across fsync, and GUI Recent/Pinned readers must never wait for it.
   static DialogState state = [] {
-    QSettings settings("mPainter", "FileDialogState");
-    return DialogState{settings.value(state_key).toByteArray(),
-                       settings.value(directory_key).toString(),
-                       settings.value(presentation_key, 0).toInt(),
-                       settings.value(thumbnail_size_key, 96).toInt()};
+    auto settings = bts::host_settings("FileDialogState");
+    return DialogState{settings->value(state_key).toByteArray(),
+                       settings->value(directory_key).toString(),
+                       settings->value(presentation_key, 0).toInt(),
+                       settings->value(thumbnail_size_key, 96).toInt()};
   }();
   return state;
 }
@@ -87,15 +88,15 @@ void queue_state(DialogState state)
         next = std::move(state_writer.pending);
         state_writer.pending = {};
       }
-      QSettings settings("mPainter", "FileDialogState");
-      settings.setValue(state_key, next.bytes);
-      settings.setValue(directory_key, next.directory);
-      settings.setValue(presentation_key, next.presentation);
-      settings.setValue(thumbnail_size_key, next.thumbnail_size);
-      settings.sync();
-      if (settings.status() != QSettings::NoError)
+      auto settings = bts::host_settings("FileDialogState");
+      settings->setValue(state_key, next.bytes);
+      settings->setValue(directory_key, next.directory);
+      settings->setValue(presentation_key, next.presentation);
+      settings->setValue(thumbnail_size_key, next.thumbnail_size);
+      settings->sync();
+      if (settings->status() != QSettings::NoError)
         std::fprintf(
-            stderr, "BTS_FILE_DIALOG_STATE_WRITE_FAILED status=%d\n", int(settings.status()));
+            stderr, "BTS_FILE_DIALOG_STATE_WRITE_FAILED status=%d\n", int(settings->status()));
     }
   });
 }
@@ -151,14 +152,14 @@ QString normalized(const QString &path)
 }
 QStringList stored(const char *key)
 {
-  QSettings settings("mPainter", "Preferences");
-  return settings.value(key).toStringList();
+  auto settings = bts::host_settings("Preferences");
+  return settings->value(key).toStringList();
 }
 void store(const char *key, const QStringList &paths)
 {
-  QSettings settings("mPainter", "Preferences");
-  settings.setValue(key, paths);
-  settings.sync();
+  auto settings = bts::host_settings("Preferences");
+  settings->setValue(key, paths);
+  settings->sync();
 }
 class FolderList : public QListWidget {
  public:
@@ -336,21 +337,26 @@ FileDialog::FileDialog(QWidget *parent,
                                         QFileInfo(directory).fileName() :
                                         QString();
   const auto state = cached_state();
+  const auto usable_start = [](const QString &path) {
+    if (path.isEmpty())
+      return false;
+    const QFileInfo info(path);
+    if (!info.isDir())
+      return false;
+    return !QDir(info.absoluteFilePath()).isRoot();
+  };
+  const QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
   if (!state.bytes.isEmpty() && restoreState(state.bytes)) {
-    if (!directory.isEmpty()) {
+    if (!directory.isEmpty() && usable_start(initial_directory)) {
       setDirectory(initial_directory);
       if (!initial_selection.isEmpty())
         selectFile(initial_selection);
     }
-    else if (QFileInfo(state.directory).isDir())
+    else if (usable_start(state.directory))
       setDirectory(state.directory);
   }
-  if (directory.isEmpty() && !QFileInfo(state.directory).isDir()) {
-    // No caller directory and no saved folder: never start in "/".
-    const QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    if (QFileInfo(documents).isDir())
-      setDirectory(documents);
-  }
+  if (!usable_start(this->directory().absolutePath()) && usable_start(documents))
+    setDirectory(documents);
   auto *pane = new QWidget(this);
   pane->setObjectName("fileBrowserFolders");
   pane->setMinimumWidth(180);
@@ -596,6 +602,12 @@ void FileDialog::move_pin(int offset)
   pinned_->insertItem(next, item);
   pinned_->setCurrentRow(next);
   save_pins();
+}
+
+void FileDialog::setAcceptMode(AcceptMode mode)
+{
+  QFileDialog::setAcceptMode(mode);
+  setLabelText(Accept, mode == AcceptSave ? QStringLiteral("Save") : QStringLiteral("Open"));
 }
 QStringList FileDialog::getOpenFileNames(QWidget *parent,
                                          const QString &caption,

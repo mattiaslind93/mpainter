@@ -49,7 +49,7 @@ bts::SymmetrySettings symmetry, fill_display_symmetry;
 bts::AssetCatalog assets(
     parser.isSet("library-dir") ?
         QFileInfo(parser.value("library-dir")).absoluteFilePath() :
-        QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("shelf"));
+        bts::user_assets_directory());
 if (!parser.value("environment").isEmpty()) {
   const auto source = bts::read_image_resource(
       QFileInfo(parser.value("environment")).absoluteFilePath(), false);

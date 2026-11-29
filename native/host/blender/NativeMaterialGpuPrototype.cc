@@ -269,7 +269,7 @@ void verify_native_material_gpu_prototype(const blender::Main &reference)
                                                                         BKE_main_free);
               reference->colorspace = colorspace;
               auto asset = native_material_asset(
-                  "Renamed Shelf item", packed.bytes, packed.description);
+                  "Renamed Assets item", packed.bytes, packed.description);
               auto restored_asset = asset_metadata_read(asset_metadata(asset));
               restored_asset.bytes = asset.bytes;
               if (restored_asset.bytes.constData() != asset.bytes.constData())

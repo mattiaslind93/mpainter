@@ -188,7 +188,7 @@ QImage build_thumbnail(const StudioAsset &asset, bool &native_missing)
               reinterpret_cast<const unsigned char *>(source.constData()),
               source.size(),
               blender::ImBufFlags::NoColorspaceConvert | blender::ImBufFlags::AlphaChannelPacked,
-              "Shelf thumbnail"),
+              "Assets thumbnail"),
           blender::IMB_freeImBuf);
       if (native && native->x > 0 && native->y > 0 &&
           (native->float_data() || native->byte_data()))

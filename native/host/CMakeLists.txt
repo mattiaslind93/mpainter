@@ -247,12 +247,14 @@ if(APPLE)
   target_sources(bts-host PRIVATE ${_viewport_moc}
     ${BTS_HOST_SOURCE_DIR}/blender/macos/MetalContextOwner.mm
     ${BTS_HOST_SOURCE_DIR}/blender/macos/MetalSharedContext.mm
-    ${BTS_HOST_SOURCE_DIR}/blender/macos/MetalRhiViewport.mm)
+    ${BTS_HOST_SOURCE_DIR}/blender/macos/MetalRhiViewport.mm
+    ${BTS_HOST_SOURCE_DIR}/ui/theme/MacAppearance.mm)
   target_include_directories(bts-host PRIVATE ${BTS_HOST_SOURCE_DIR}/blender/macos
     ${CMAKE_SOURCE_DIR}/source/blender/gpu/metal)
   target_compile_options(bts-host PRIVATE -mmacosx-version-min=12.0)
   target_link_options(bts-host PRIVATE -mmacosx-version-min=12.0
     "LINKER:-force_load,${FREETYPE_LIBRARY_RELEASE}" "LINKER:-unexported_symbol,_FT_*")
+  target_link_libraries(bts-host PRIVATE "-framework AppKit")
 endif()
 set_source_files_properties(${BTS_HOST_SOURCE_DIR}/blender/BlendAssetLibrary.cc PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/source/blender/asset_system")
 # Immutable geometry owner captures real ObjectInfos using stock draw resource sync.

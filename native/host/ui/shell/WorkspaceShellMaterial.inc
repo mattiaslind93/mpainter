@@ -188,7 +188,7 @@ roughness_control_->setEnabled(false);
 roughness_control_->setToolTip("No editable material selected.");
 roughness_label->setBuddy(roughness_control_);
 roughness_layout->addWidget(roughness_control_, 1);
-material_layout->addWidget(roughness_row);
+// Roughness joins the Material section below.
 roughness_slider_ = new QSlider(Qt::Horizontal, material);
 roughness_slider_->setObjectName("roughnessSlider");
 roughness_slider_->setRange(0, 1000);
@@ -197,12 +197,12 @@ roughness_slider_->setPageStep(100);
 roughness_slider_->setAccessibleName("Material roughness");
 roughness_slider_->setEnabled(false);
 roughness_slider_->setToolTip("No editable material selected.");
-material_layout->addWidget(roughness_slider_);
+// Hidden slider stays with the Material section.
 roughness_row_->setProperty("fillHideInFill", true);
 roughness_slider_->setProperty("fillHideInFill", true);
 auto *roughness_gradient = new FillGradient(roughness_slider_, roughness_control_, material);
 roughness_gradient->setObjectName("fillGradientRoughness");
-material_layout->addWidget(roughness_gradient);
+// Gradient joins the Material section below.
 normal_label_ = new QLabel("Normal", material);
 normal_label_->setProperty("fillCaption", true);
 material_layout->addWidget(normal_label_);
@@ -272,7 +272,7 @@ bump_gradient->setToolTip(
 bump_box->addWidget(bump_gradient);
 bump_control_->setProperty("fillHideInFill", true);
 bump_slider->setProperty("fillHideInFill", true);
-material_layout->addWidget(bump_editor);
+// Bump joins the Material section below.
 bump_editor->hide();
 connect(bump_slider, &QSlider::valueChanged, this, [this](int value) {
   bump_control_->setValue(value / 1000.);
@@ -475,6 +475,13 @@ std::vector<std::pair<QDoubleSpinBox *, QSlider *>> channel_rows{
     {disp_value, disp_slider}};
 for (int slot = 0; slot < custom_channel_count; ++slot)
   channel_rows.push_back({user_values_[slot], user_sliders_[slot]});
+auto *material_section = make_section("Material", material);
+material_section->add(roughness_row);
+material_section->add(roughness_slider_);
+material_section->add(roughness_gradient);
+material_section->add(bump_editor);
+material_layout->addWidget(material_section);
+
 for (auto *row : std::initializer_list<QWidget *>{color_row_,
                                                   metallic_row_,
                                                   roughness_row_,
@@ -483,6 +490,13 @@ for (auto *row : std::initializer_list<QWidget *>{color_row_,
                                                   bump_editor,
                                                   normal_row_})
   row->setSizePolicy(row->sizePolicy().horizontalPolicy(), QSizePolicy::Maximum);
+const int material_value_height = roughness_control_->sizeHint().height();
+roughness_control_->setMinimumHeight(material_value_height);
+bump_control_->setMinimumHeight(material_value_height);
+roughness_row_->setMinimumHeight(material_value_height);
+roughness_row_->setSizePolicy(roughness_row_->sizePolicy().horizontalPolicy(),
+                              QSizePolicy::Preferred);
+bump_editor->setSizePolicy(bump_editor->sizePolicy().horizontalPolicy(), QSizePolicy::Preferred);
 for (const auto &[field, slider] : channel_rows) {
   if (auto *numeric = dynamic_cast<bts::NumericSpinBox *>(field)) {
     numeric->set_track(true);

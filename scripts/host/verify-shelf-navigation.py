@@ -15,6 +15,6 @@ for locale in ['sv_SE','en_US']:
  proof=json.loads((out/'shelf-navigation.json').read_text());assert proof['locale']==locale
  assert [c['category']for c in proof['categories']]==expected
  assert all(c['query_cleared']and c['reset_disabled']for c in proof['categories'])
- for key in ['project_scope','shelf_locations_readonly_in_open_project','baked_project_scope_and_sort','user_scope_and_reload','session_scope','chip_removal','layer_selection_unchanged','resource_selection_remembered','skin_thematic_across_types','no_resource_applied_by_browsing']:assert proof[key],key
+ for key in ['project_scope','user_assets_applies_to_new_projects','baked_project_scope_and_sort','user_scope_and_reload','session_scope','chip_removal','layer_selection_unchanged','resource_selection_remembered','skin_thematic_across_types','no_resource_applied_by_browsing']:assert proof[key],key
  results[locale]=proof
 (a.output/'verified.json').write_text(json.dumps({'production_qt_widgets':True,'display_connection':False,'results':results},indent=2)+'\n');print('Shelf navigation: 19 categories, chips, scopes, query/reset, themes, selection and user-library reload PASS in sv_SE/en_US')

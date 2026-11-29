@@ -10,6 +10,8 @@ layer_settings_tabs_->setDocumentMode(true);
 layer_settings_tabs_->tabBar()->setDrawBase(false);
 auto *layers = new QWidget(layer_settings_tabs_);
 auto *layers_layout = column(layers);
+layers_layout->setContentsMargins(bts::theme::SpaceLoose, bts::theme::SpaceLoose,
+                                  bts::theme::SpaceLoose, bts::theme::SpaceLoose);
 // Two rows: the channel context on its own line, so the combo is never squeezed
 // into "Base Colo", and the action buttons below it, all one 28 x 28 tool size.
 auto *layer_actions = new QWidget(layers);
@@ -256,9 +258,7 @@ layers_layout->addWidget(material_count);
 auto *empty = new QFrame(layers);
 empty->setObjectName("emptyLayersView");
 auto *empty_layout = new QVBoxLayout(empty);
-const QString new_shortcut = QKeySequence(QKeySequence::New).toString(QKeySequence::NativeText);
-auto *empty_label = new QLabel(
-    QStringLiteral("No project – File → New (%1) / File → Open").arg(new_shortcut), empty);
+auto *empty_label = new QLabel(QStringLiteral("No project open"), empty);
 empty_label->setObjectName("emptyLayersMessage");
 empty_label->setWordWrap(true);
 empty_layout->addWidget(empty_label);
