@@ -1252,6 +1252,30 @@ void normal_map_combine()
   for (const auto &d : prepared.diagnostics)
     require(d.code != "unsupported-blend-mode", "Normal Map Combine is not reported unsupported");
 }
+void legacy_mask_color_slot()
+{
+  Builder b;
+  const auto proc = b.object("DataProcedural",
+                             {{"urlToSbsRes", b.text("/grunge_leaky_paint/grunge_leaky_paint")},
+                              {"tweaks", b.array({})}});
+  const auto source = b.object(
+      "DataSourceProcedural", {{"channelTypes", b.integer(1)}, {"procedural", proc}});
+  const auto mask_fill = b.fill({source});
+  const auto layer = b.layer("stains", {b.fill({b.uniform(1, {.1f, .2f, .2f})})}, {mask_fill}, 0);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  const auto &out = named(prepared, "stains");
+  require(out.mask && out.mask->effects.size() == 1 &&
+              out.mask->effects[0].kind == MaskEffectKind::Generator &&
+              out.mask->effects[0].generator == 7,
+          "a mask source in the Base Color slot becomes the mask generator");
+  require(std::any_of(prepared.diagnostics.begin(),
+                      prepared.diagnostics.end(),
+                      [](const auto &d) { return d.code == "native-mask-color-slot"; }),
+          "the slot reading is reported");
+}
 void unmapped_and_named_procedurals()
 {
   Builder b;
@@ -2226,6 +2250,7 @@ int main(int argc, char **argv)
     grouped_action_mixes();
     ordered_generator_filters();
     normal_map_combine();
+    legacy_mask_color_slot();
     unmapped_and_named_procedurals();
     procedural_output_channels();
     mixed_bitmap_actions();

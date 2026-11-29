@@ -1004,7 +1004,15 @@ class Lowerer {
             continue;
           const auto &source = *found->second;
           if (is_mask) {
-            if (mask(field(id, "channelTypes")) == 0 || source.kind == sem::Source::Kind::Bitmap ||
+            // Older exports keep a mask fill's source in the Base Color slot (bit 1)
+            // instead of the auxiliary slot 0; a mask has only one value either way.
+            const auto slot = mask(field(id, "channelTypes"));
+            if (slot == 1 && source.kind != sem::Source::Kind::Bitmap && !standalone_mask())
+              note(id,
+                   SpsmDiagnosticKind::Assumption,
+                   "native-mask-color-slot",
+                   "Mask fill source stored in the Base Color slot is read as the mask value, as in older exports");
+            if (slot == 0 || slot == 1 || source.kind == sem::Source::Kind::Bitmap ||
                 standalone_mask())
             {
               if (standalone_mask() && mask(field(id, "channelTypes")) != 0)
