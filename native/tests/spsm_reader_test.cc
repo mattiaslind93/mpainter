@@ -143,6 +143,127 @@ Writer sample()
   writer.end(root);
   return writer;
 }
+// Header flag 1: classes described once, then values in field order without keys.
+struct SchemaWriter : Writer {
+  SchemaWriter(std::uint32_t classes)
+  {
+    patch(4, 1);
+    put<std::uint32_t>(18);
+    put<std::uint32_t>(classes);
+  }
+  std::size_t begin()
+  {
+    const auto end = bytes.size();
+    put<std::uint32_t>(0);
+    return end;
+  }
+  void define(std::string_view name,
+              std::initializer_list<std::pair<std::string_view, std::uint32_t>> fields)
+  {
+    put<std::int32_t>(-1);
+    text(name);
+    put<std::uint32_t>(std::uint32_t(fields.size()));
+    for (const auto &[field, tag] : fields) {
+      text(field);
+      put<std::uint32_t>(tag);
+    }
+  }
+};
+SchemaWriter schema_sample()
+{
+  SchemaWriter w(3);
+  const auto root = w.begin();
+  w.define("DataLayersPreset",
+           {{"mask", 22}, {"level", 9}, {"rows", 17}, {"items", 19}, {"missing", 18}, {"label", 16}});
+  w.put<std::uint64_t>(0x400000);
+  w.put<std::uint64_t>(0);
+  w.put<std::int32_t>(-3);
+  w.put<std::uint32_t>(2);
+  w.define("DataBlending", {{"blendingMode", 9}, {"opacity", 1}, {"enabled", 10}});
+  for (int row = 0; row < 2; ++row) {
+    w.put<std::int32_t>(row + 2);
+    w.put<std::uint32_t>(std::bit_cast<std::uint32_t>(.5f * float(row + 1)));
+    w.tag(row ? 0 : 255);
+  }
+  w.put<std::uint32_t>(2);
+  for (int item = 0; item < 2; ++item) {
+    const auto end = w.begin();
+    if (item == 0)
+      w.define("DataSourceUniform", {{"channelTypes", 22}, {"uid", 12}});
+    else
+      w.put<std::int32_t>(2);
+    w.put<std::uint64_t>(UINT64_MAX);
+    w.put<std::uint64_t>(UINT64_MAX);
+    w.put<std::uint64_t>(10 + item);
+    w.end(end);
+  }
+  w.put<std::uint32_t>(0);
+  w.text("Cavity");
+  w.end(root);
+  return w;
+}
+void schema_tests()
+{
+  const auto w = schema_sample();
+  const auto preset = parse_preset(w.bytes);
+  require(preset.header_flags == 1 && preset.wire_version == 45, "schema header is kept");
+  const auto &root = std::get<Object>(preset.nodes[preset.root].value);
+  require(root.class_name == "DataLayersPreset" && root.fields.size() == 6,
+          "schema root object keeps its class and every field");
+  require(std::get<std::uint64_t>(preset.field(preset.root, "mask")->value) == 0x400000,
+          "128-bit channel mask keeps its low 64 bits");
+  require(std::get<std::int64_t>(preset.field(preset.root, "level")->value) == -3,
+          "schema tag 9 is a signed 32-bit value");
+  const auto &rows = std::get<Array>(preset.field(preset.root, "rows")->value);
+  require(rows.elements.size() == 2, "homogeneous array keeps every element");
+  for (std::size_t i = 0; i < 2; ++i) {
+    const auto row = rows.elements[i];
+    require(std::get<Object>(preset.nodes[row].value).class_name == "DataBlending",
+            "array elements share the class named once");
+    require(std::get<std::int64_t>(preset.field(row, "blendingMode")->value) == int(i) + 2 &&
+                std::get<FloatValues>(preset.field(row, "opacity")->value).values[0] ==
+                    .5f * float(i + 1) &&
+                std::get<bool>(preset.field(row, "enabled")->value) == (i == 0),
+            "array element fields are read in class order");
+  }
+  const auto &items = std::get<Array>(preset.field(preset.root, "items")->value);
+  require(items.elements.size() == 2, "framed object array keeps every element");
+  for (std::size_t i = 0; i < 2; ++i) {
+    const auto item = items.elements[i];
+    require(std::get<Object>(preset.nodes[item].value).class_name == "DataSourceUniform" &&
+                std::get<std::uint64_t>(preset.field(item, "channelTypes")->value) ==
+                    UINT64_MAX &&
+                std::get<std::uint64_t>(preset.field(item, "uid")->value) == 10 + i,
+            "a class referenced by index reads like its definition");
+  }
+  require(std::holds_alternative<std::monostate>(preset.field(preset.root, "missing")->value),
+          "end offset zero is a null object");
+  require(std::get<std::string>(preset.field(preset.root, "label")->value) == "Cavity",
+          "text after nested containers is kept");
+  for (std::size_t i = 0; i < w.bytes.size(); ++i)
+    rejects([&] { parse_preset(std::span(w.bytes).first(i)); });
+  auto bad = w.bytes;
+  bad[24] = bad[25] = bad[26] = bad[27] = 0;  // Root names class 0 before defining it.
+  rejects([&] { parse_preset(bad); }, "before its definition");
+  bad = w.bytes;
+  bad[16] = 1;  // Header declares one class; the sample defines three.
+  rejects([&] { parse_preset(bad); }, "more class definitions");
+  bad = w.bytes;
+  bad[12] = 16;  // Root must be an object.
+  rejects([&] { parse_preset(bad); }, "not an object");
+  bad = w.bytes;
+  bad.push_back(0);
+  rejects([&] { parse_preset(bad); });
+  SchemaWriter wide(1);
+  const auto end = wide.begin();
+  wide.define("DataLayersPreset", {{"mask", 22}});
+  wide.put<std::uint64_t>(1);
+  wide.put<std::uint64_t>(1);
+  wide.end(end);
+  rejects([&] { parse_preset(wide.bytes); }, "beyond the first 64");
+  std::cout << "PASS schema presets: class table, index references, homogeneous arrays, "
+               "null objects, 128-bit masks, truncation\n";
+}
 void parser_tests()
 {
   auto writer = sample();
@@ -684,6 +805,7 @@ int main(int argc, char **argv)
     H5Eset_auto2(H5E_DEFAULT, nullptr, nullptr);  // Malformed fixture tests are expected.
     if (argc == 1) {
       parser_tests();
+      schema_tests();
       hdf_tests();
     }
     else if (argc == 2 && std::string_view(argv[1]) == "--parallel")

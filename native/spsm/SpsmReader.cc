@@ -227,6 +227,209 @@ class Parser {
     return id;
   }
 
+  // Header flag 1: the same values, but each class is described once, the first
+  // time it is used (class name, then field names with their wire tags). Later
+  // objects name the class by index and store only the field values, in order.
+  // Objects in a tag-17 array share one class reference and carry no end offset.
+  struct SchemaClass {
+    std::string name;
+    std::vector<std::pair<std::string, std::uint8_t>> fields;
+  };
+  struct SchemaFrame {
+    NodeId node;
+    std::uint64_t end;  // Absolute end, or the enclosing limit for an unframed object.
+    std::size_t schema;
+    std::uint32_t next, remaining;
+    bool array, framed;
+  };
+  std::vector<SchemaClass> schema;
+  std::uint32_t declared_classes = 0;
+  std::vector<SchemaFrame> schema_stack;
+  static bool schema_tag(std::uint32_t tag)
+  {
+    return tag >= 1 && tag <= 22;
+  }
+  std::size_t schema_class()
+  {
+    const auto reference = std::bit_cast<std::int32_t>(number<std::uint32_t>());
+    if (reference >= 0) {
+      if (std::size_t(reference) >= schema.size())
+        fail("class reference before its definition");
+      return std::size_t(reference);
+    }
+    if (reference != -1)
+      fail("invalid class reference");
+    if (schema.size() >= declared_classes)
+      fail("more class definitions than the header declares");
+    SchemaClass definition;
+    definition.name = text(true);
+    const auto count = number<std::uint32_t>();
+    // Each field needs a name length, at least one name byte and a tag.
+    if (count > (bound - pos) / 9)
+      fail("class field count cannot fit before its end");
+    sizes.items(count, sizeof(definition.fields[0]));
+    definition.fields.reserve(count);
+    std::vector<std::string_view> names;
+    for (std::uint32_t i = 0; i < count; ++i) {
+      auto name = text(true);
+      const auto tag = number<std::uint32_t>();
+      if (!schema_tag(tag))
+        fail("unknown wire tag in class definition");
+      definition.fields.emplace_back(std::move(name), std::uint8_t(tag));
+    }
+    for (const auto &field : definition.fields)
+      names.push_back(field.first);
+    std::sort(names.begin(), names.end());
+    if (std::adjacent_find(names.begin(), names.end()) != names.end())
+      fail("duplicate object field");
+    sizes.items(2, sizeof(SchemaClass));
+    schema.push_back(std::move(definition));
+    return schema.size() - 1;
+  }
+  NodeId push_node(Node &&node)
+  {
+    sizes.items(2, sizeof(Node));
+    if (result.nodes.size() == result.nodes.max_size())
+      fail("node arena exceeds native representation");
+    result.nodes.push_back(std::move(node));
+    return result.nodes.size() - 1;
+  }
+  NodeId schema_object(std::size_t cls, std::uint64_t end, bool framed, std::uint64_t offset)
+  {
+    Node node;
+    node.offset = offset;
+    node.wire_tag = 18;
+    Object object;
+    object.class_name = schema[cls].name;
+    sizes.items(schema[cls].fields.size(), sizeof(Field));
+    object.fields.reserve(schema[cls].fields.size());
+    node.value = std::move(object);
+    const auto id = push_node(std::move(node));
+    sizes.items(2, sizeof(SchemaFrame));
+    schema_stack.push_back({id, end, cls, 0, 0, false, framed});
+    return id;
+  }
+  NodeId schema_value(std::uint8_t tag)
+  {
+    const auto offset = pos;
+    Node node;
+    node.offset = offset;
+    node.wire_tag = tag;
+    if ((tag >= 1 && tag <= 4) || tag == 13 || tag == 14) {
+      FloatValues values;
+      values.count = tag <= 4 ? tag : (tag == 13 ? 9 : 16);
+      for (unsigned i = 0; i < values.count; ++i)
+        values.values[i] = std::bit_cast<float>(number<std::uint32_t>());
+      node.value = values;
+    }
+    else if (tag >= 5 && tag <= 8) {
+      IntValues values;
+      values.count = tag - 4;
+      for (unsigned i = 0; i < values.count; ++i)
+        values.values[i] = std::bit_cast<std::int32_t>(number<std::uint32_t>());
+      node.value = values;
+    }
+    else if (tag == 9)  // 32-bit here, 64-bit in the keyed format.
+      node.value = std::int64_t(std::bit_cast<std::int32_t>(number<std::uint32_t>()));
+    else if (tag == 10) {
+      const auto flag = number<std::uint8_t>();
+      if (flag != 0 && flag != 255)
+        fail("unsupported boolean encoding");
+      node.value = flag != 0;
+    }
+    else if (tag == 11)
+      node.value = std::uint64_t(number<std::uint32_t>());
+    else if (tag == 12 || tag == 21)
+      node.value = number<std::uint64_t>();
+    else if (tag == 15)
+      node.value = Opaque64{number<std::uint64_t>()};
+    else if (tag == 16)
+      node.value = text();
+    else if (tag == 22) {
+      // A 128-bit channel mask. The low half keeps the bit meanings of the
+      // 64-bit masks; all ones means every channel.
+      const auto low = number<std::uint64_t>(), high = number<std::uint64_t>();
+      if (high != 0 && !(high == UINT64_MAX && low == UINT64_MAX))
+        fail("channel mask uses bits beyond the first 64");
+      node.value = low;
+    }
+    else if (tag == 18 || tag == 20) {
+      const auto end = number<std::uint32_t>();
+      if (end == 0) {
+        node.end = pos;
+        return push_node(std::move(node));  // Null object.
+      }
+      if (end < pos || end > bound)
+        fail("object absolute end outside parent");
+      const auto limit = bound;
+      bound = end;
+      const auto cls = schema_class();
+      bound = limit;
+      return schema_object(cls, end, true, offset);
+    }
+    else if (tag == 17 || tag == 19) {
+      const auto count = number<std::uint32_t>();
+      // Every element needs at least one byte; an object element at least four.
+      if (count > bound - pos)
+        fail("array count cannot fit before its end");
+      if (count > Array{}.elements.max_size())
+        fail("array exceeds native representation");
+      sizes.items(count, sizeof(NodeId));
+      node.value = Array{};
+      std::get<Array>(node.value).elements.reserve(count);
+      const auto id = push_node(std::move(node));
+      const auto cls = tag == 17 && count ? schema_class() : 0;
+      sizes.items(2, sizeof(SchemaFrame));
+      schema_stack.push_back({id, bound, cls, 0, count, true, false});
+      return id;
+    }
+    else
+      fail("unknown wire tag; cannot safely skip unframed value");
+    node.end = pos;
+    return push_node(std::move(node));
+  }
+  Preset run_schema()
+  {
+    const auto root_tag = number<std::uint32_t>();
+    declared_classes = number<std::uint32_t>();
+    if (root_tag != 18 && root_tag != 20)
+      fail("schema preset root is not an object");
+    result.root = schema_value(std::uint8_t(root_tag));
+    while (!schema_stack.empty()) {
+      const auto frame = schema_stack.back();
+      bound = frame.end;
+      if (frame.array) {
+        if (!frame.remaining) {
+          result.nodes[frame.node].end = pos;
+          schema_stack.pop_back();
+          continue;
+        }
+        --schema_stack.back().remaining;
+        // schema_value may grow both vectors; never retain references across it.
+        const auto child = result.nodes[frame.node].wire_tag == 17 ?
+                               schema_object(frame.schema, frame.end, false, pos) :
+                               schema_value(18);
+        std::get<Array>(result.nodes[frame.node].value).elements.push_back(child);
+        continue;
+      }
+      const auto &fields = schema[frame.schema].fields;
+      if (frame.next == fields.size()) {
+        if (frame.framed && pos != frame.end)
+          fail("container end does not match its declared absolute offset");
+        result.nodes[frame.node].end = pos;
+        schema_stack.pop_back();
+        continue;
+      }
+      ++schema_stack.back().next;
+      auto name = fields[frame.next].first;
+      const auto child = schema_value(fields[frame.next].second);
+      std::get<Object>(result.nodes[frame.node].value).fields.push_back({std::move(name), child});
+    }
+    if (pos != result.encoded.size())
+      fail("trailing bytes after root value");
+    return std::move(result);
+  }
+
  public:
   Parser(std::vector<std::uint8_t> bytes, SizeAccounting &b) : sizes(b)
   {
@@ -239,6 +442,8 @@ class Parser {
       fail("incorrect preset magic");
     result.header_flags = number<std::uint32_t>();
     result.wire_version = number<std::uint32_t>();
+    if (result.header_flags == 1)
+      return run_schema();
     result.root = value();
     while (!stack.empty()) {
       if (!stack.back().remaining) {
