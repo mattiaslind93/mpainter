@@ -371,7 +371,7 @@ int main(int argc, char **argv)
   parser.addOption(
       {"autosave-seconds", "Idle recovery interval (1–3600 seconds)", "seconds", "120"});
   parser.addOption({"recovery-dir", "Recovery snapshot directory", "directory"});
-  parser.addOption({"library-dir", "Use a specific user shelf directory", "directory"});
+  parser.addOption({"library-dir", "Use a specific user assets directory", "directory"});
   // Demo, acceptance and test switches live with the harness.
   bts::harness::add_harness_options(parser);
   parser.process(app);

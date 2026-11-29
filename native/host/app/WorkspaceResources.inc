@@ -26,7 +26,7 @@ const auto texture_target = [&](int channel, bool insert = false) {
     throw std::runtime_error("No project open — File → New / File → Open");
   const auto &set = document->set(snapshot.materials[selected_material].session_id);
   if (set.material_layering.enabled)
-    throw std::runtime_error("File/Shelf textures are unavailable in uniform four-material mode");
+    throw std::runtime_error("File/Assets textures are unavailable in uniform four-material mode");
   return bts::texture_load_target(document->id(), set, channel, insert, document_revision);
 };
 const auto texture_channel_hint = [&](const QString &path) {

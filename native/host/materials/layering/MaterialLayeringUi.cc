@@ -433,11 +433,11 @@ bool MaterialLayeringUi::consume_shelf(const StudioAsset &asset)
     auto request = std::move(*shelf_);
     shelf_.reset();
     if (!load_target_current(request.target))
-      throw std::runtime_error("Material Shelf target changed; choose a source slot again");
+      throw std::runtime_error("Material Assets target changed; choose a source slot again");
     if (!asset.usages.contains("texture"))
-      throw std::invalid_argument("Choose a Shelf resource with Usage Texture");
+      throw std::invalid_argument("Choose an Assets resource with Usage Texture");
     if (!hooks_.load_asset)
-      throw std::logic_error("Material Shelf loading is unavailable");
+      throw std::logic_error("Material Assets loading is unavailable");
     hooks_.load_asset(request.target, asset, request.space);
   }
   catch (const std::exception &e) {
@@ -513,7 +513,7 @@ void MaterialLayeringUi::open()
         shelf_cancelled_ = false;
         if (!file) {
           shelf_ = Shelf{target, space};
-          dialog_->show_error("Choose a texture from the Shelf for this input and channel");
+          dialog_->show_error("Choose a texture from Assets for this input and channel");
           if (hooks_.shelf)
             hooks_.shelf();
           return;

@@ -986,7 +986,7 @@ if (use_workspace) {
               document->set(snapshot.materials[selected_material].session_id)
                   .material_layering.enabled)
             throw std::runtime_error(
-                "File/Shelf resources are unavailable in uniform four-material mode");
+                "File/Assets resources are unavailable in uniform four-material mode");
           if (bts::is_spsm_archive_asset(source_asset)) {
             apply_spsm_asset(source_asset, target, above, replace);
             return;
@@ -1099,7 +1099,7 @@ if (use_workspace) {
            bts::is_native_material_asset(source_asset) ||
            bts::is_spsm_archive_asset(source_asset)))
         throw std::runtime_error(
-            "File/Shelf material resources are unavailable in uniform four-material mode");
+            "File/Assets material resources are unavailable in uniform four-material mode");
       if (native_image_ui && native_image_ui->consume_shelf(source_asset))
         return;
       if (bts::is_spsm_archive_asset(source_asset)) {
@@ -2454,7 +2454,7 @@ if (use_workspace) {
                                       assets.assets().end(),
                                       [&](const auto &asset) { return asset.id == QUuid(id); });
       if (found == assets.assets().end() || !found->usages.contains("texture"))
-        throw std::runtime_error("Choose a Shelf resource with Usage Texture");
+        throw std::runtime_error("Choose an Assets resource with Usage Texture");
       texture_loader->from_asset(texture_target(channel), *found);
     }
     catch (const std::exception &error) {
