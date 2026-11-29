@@ -2,6 +2,7 @@
 #pragma once
 #include "MeshMaps.hh"
 #include "NativeGrunge.hh"
+#include "NativePatterns.hh"
 #include "AnchorReference.hh"
 #include "FillProjection.hh"
 #include <QJsonArray>
@@ -27,7 +28,17 @@ struct MeshGeneratorSettings {
   bool triplanar_grunge = false, surface_fallback = false;  // Legacy files stay UV/strict.
   std::array<float, 3> light_direction{0, 0, 1};
   bool invert = false;
+  // Pattern generators (10 Circles, 11 Digital Camo). Circles: dot radius and edge
+  // softness in cell units, grid rotation in radians; grunge_scale is the dot count.
+  // Camo: grunge_scale cells, grunge_seed, pattern_tones tones, pattern_band the one
+  // tone to output (or -1 for the tone index scaled to [0, 1]).
+  float pattern_radius = .4f, pattern_softness = .02f, pattern_rotation = 0;
+  int pattern_band = -1, pattern_tones = 3;
 };
+inline bool pattern_generator(int generator)
+{
+  return generator == 10 || generator == 11 || generator == 12 || generator == 13;
+}
 inline bool generator_has_anchors(const MeshGeneratorSettings &e)
 {
   return std::any_of(e.input_anchors.begin(), e.input_anchors.end(), [](const auto &ref) {
@@ -37,7 +48,7 @@ inline bool generator_has_anchors(const MeshGeneratorSettings &e)
 inline int generator_input_count(int generator)
 {
   return generator == 5 || generator == 8 || generator == 9 ? 2 :
-         generator == 7                                     ? 0 :
+         generator == 7 || pattern_generator(generator)    ? 0 :
          generator > 0                                      ? 1 :
                                                               0;
 }
@@ -71,7 +82,7 @@ inline std::array<float, 4> sample_id_map(const MeshMap *map, double u, double v
       rgba[c] /= rgba[3];
   return rgba;
 }
-inline constexpr std::array<const char *, 10> mask_generator_names{"No generator selected",
+inline constexpr std::array<const char *, 14> mask_generator_names{"No generator selected",
                                                                    "World Height",
                                                                    "Curvature",
                                                                    "Ambient Occlusion",
@@ -80,7 +91,11 @@ inline constexpr std::array<const char *, 10> mask_generator_names{"No generator
                                                                    "Light (World Normal)",
                                                                    "Native Grunge",
                                                                    "Native Edge Wear",
-                                                                   "Native Cavity Dirt"};
+                                                                   "Native Cavity Dirt",
+                                                                   "Circles",
+                                                                   "Digital Camo",
+                                                                   "Squares",
+                                                                   "UV Border Distance"};
 inline int mask_generator_role(int generator)
 {
   return generator == 1                                     ? 5 :
@@ -104,7 +119,9 @@ inline unsigned mask_generator_inputs(int generator)
 inline bool mask_generator_maps_present(const MeshMaps &maps, int generator)
 {
   const auto required = mask_generator_inputs(generator);
-  if (generator == 7)
+  if (generator == 13)
+    return bool(maps[5]);
+  if (generator == 7 || pattern_generator(generator))
     return true;
   if (!required)
     return false;
@@ -152,6 +169,41 @@ inline std::array<float, 4> sample_generator_map(
     for (int c = 0; c < 3; ++c)
       result[c] /= result[3];
   return result;
+}
+// Distance from a covered texel to the nearest uncovered one (the UV island edge),
+// scaled by `max_distance` UV units: eight directions, sixteen steps each, nearest
+// texel of the baked Position map. Mirrored by native_uv_border in the GLSL.
+inline float native_uv_border(
+    const MeshMap *position, double u, double v, int tile, float max_distance)
+{
+  if (!position || !(max_distance > 0))
+    return 0;
+  const auto covered = [&](double x, double y) {
+    return x >= 0 && x <= 1 && y >= 0 && y <= 1 && sample_id_map(position, x, y, tile)[3] > 1e-8f;
+  };
+  if (!covered(u, v))
+    return 0;
+  constexpr float diagonal = .707106781f;
+  constexpr std::array<std::array<float, 2>, 8> directions{{{1, 0},
+                                                            {diagonal, diagonal},
+                                                            {0, 1},
+                                                            {-diagonal, diagonal},
+                                                            {-1, 0},
+                                                            {-diagonal, -diagonal},
+                                                            {0, -1},
+                                                            {diagonal, -diagonal}}};
+  float best = max_distance;
+  for (const auto &d : directions)
+    for (int step = 1; step <= 16; ++step) {
+      const float t = max_distance * float(step) / 16;
+      if (t >= best)
+        break;
+      if (!covered(u + d[0] * t, v + d[1] * t)) {
+        best = t;
+        break;
+      }
+    }
+  return best / max_distance;
 }
 struct GeneratorSurface {
   std::array<float, 3> position{}, normal{};
@@ -271,6 +323,31 @@ inline std::optional<float> generated_mask(const MeshGeneratorSettings &effect,
                                                               effect.grunge_pattern);
   if (effect.generator == 7)
     return shape(noise);
+  if (effect.generator == 10)
+    return shape(native_circles(float(u),
+                                float(v),
+                                effect.grunge_scale,
+                                effect.pattern_radius,
+                                effect.pattern_softness,
+                                effect.pattern_rotation));
+  if (effect.generator == 13)
+    return shape(maps && (*maps)[5] ?
+                     native_uv_border(&*(*maps)[5], u, v, tile, effect.pattern_radius) :
+                     0.f);
+  if (effect.generator == 12)
+    return shape(native_squares(float(u),
+                                float(v),
+                                effect.grunge_scale,
+                                effect.pattern_radius,
+                                effect.pattern_softness,
+                                effect.pattern_rotation));
+  if (effect.generator == 11)
+    return shape(native_camo(float(u),
+                             float(v),
+                             effect.grunge_scale,
+                             effect.grunge_seed,
+                             effect.pattern_tones,
+                             effect.pattern_band));
   const int role = mask_generator_role(effect.generator);
   if (role < 0)
     return {};
@@ -491,6 +568,12 @@ inline QJsonObject mesh_generator_json(const MeshGeneratorSettings &e)
     o["grunge_projection"] = "triplanar";
   if (e.surface_fallback)
     o["surface_fallback"] = true;
+  if (pattern_generator(e.generator))
+    o["pattern"] = QJsonArray{e.pattern_radius,
+                              e.pattern_softness,
+                              e.pattern_rotation,
+                              e.pattern_band,
+                              e.pattern_tones};
   write_generator_anchors(o, e);
   return o;
 }
@@ -525,7 +608,7 @@ inline MeshGeneratorSettings read_mesh_generator(const QJsonObject &o)
       }
     }
   }
-  const auto generator = number("generator", 0, 9), axis = number("axis", 0, 2);
+  const auto generator = number("generator", 0, 13), axis = number("axis", 0, 2);
   if (generator != std::floor(generator) || axis != std::floor(axis) || !o["invert"].isBool())
     fail();
   e.generator = int(generator);
@@ -572,6 +655,25 @@ inline MeshGeneratorSettings read_mesh_generator(const QJsonObject &o)
       e.normal_influence = value(7, 0, 1);
       e.thickness_influence = value(8, 0, 1);
     }
+  }
+  if (o.contains("pattern")) {
+    const auto a = o["pattern"].toArray();
+    if (a.size() != 5)
+      fail();
+    const auto value = [&](int i, double lo, double hi) {
+      if (!a[i].isDouble() || !std::isfinite(a[i].toDouble()) || a[i].toDouble() < lo ||
+          a[i].toDouble() > hi)
+        fail();
+      return a[i].toDouble();
+    };
+    e.pattern_radius = float(value(0, 0, 1));
+    e.pattern_softness = float(value(1, 0, 1));
+    e.pattern_rotation = float(value(2, -7, 7));
+    const auto band = value(3, -1, 7), tones = value(4, 1, 8);
+    if (band != std::floor(band) || tones != std::floor(tones))
+      fail();
+    e.pattern_band = int(band);
+    e.pattern_tones = int(tones);
   }
   if (o.contains("dirt_curvature"))
     e.dirt_curvature = number("dirt_curvature", 0, 1);

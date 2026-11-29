@@ -120,7 +120,7 @@ Archive fixture()
                                {"label", b.text("Nested mask")},
                                {"perChannelBlending", b.array({b.blending(1)})}});
   const auto unknown = b.object(
-      "DataActionFuture", {{"label", b.text("Do not drop")}, {"opaque", b.add(Blob{0, 2}, 15)}});
+      "DataActionFuture", {{"label", b.text("Do not drop")}, {"opaque", b.add(Opaque64{2}, 15)}});
   const auto layer = b.object(
       "DataLayerColor",
       {{"label", b.text("Dirt")},

@@ -115,9 +115,7 @@ void tests()
       [](auto &b) { b.set(b.fill, "depthCulling", b.flag(true)); },
       [](auto &b) { b.set(b.fill, "tags", b.integer(1)); },
       [](auto &b) {
-        s::Blob v;
-        v.size = 1;
-        b.set(b.fill, "selection", b.add(v));
+        b.set(b.fill, "selection", b.add(s::Opaque64{1}));
       },
       [](auto &b) { b.set(b.leaf_id, "enabledUVTileList", b.array({b.integer(1001)})); },
       [](auto &b) { b.set(b.root, "enabledMeshDefault", b.flag(false)); },

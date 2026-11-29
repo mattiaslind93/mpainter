@@ -1180,6 +1180,559 @@ void grouped_action_mixes()
   std::cout
       << "PASS nested group mixes: independent channel opacity, Disabled channels, ordered Fill/Levels/HSL/grunge, sibling scope, scalar all-channel mask groups, codec and independent CPU arithmetic\n";
 }
+void procedural_output_channels()
+{
+  Builder b;
+  const auto output = [&](std::uint64_t bits) {
+    return b.object("DataProceduralOutput", {{"channelTypes", b.integer(bits)}});
+  };
+  const auto proc = b.object("DataProcedural",
+                             {{"urlToSbsRes", b.text("/matfinish_rough/matfinish_rough")},
+                              {"tweaks", b.array({})},
+                              {"outputs", b.array({output(4194304), output(128)})}});
+  const auto finish = b.object("DataActionFilterProcedural",
+                               {{"channelTypes", b.integer(UINT64_MAX)},
+                                {"enabled", b.boolean(true)},
+                                {"procedural", proc}});
+  const auto initial =
+      b.fill({b.uniform(1, {.2f, .3f, .4f}), b.uniform(128, {.5f, .5f, .5f})});
+  const auto layer = b.layer("finish", {initial, finish}, {b.fill({b.uniform(0, {1, 1, 1})})}, 1);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  std::vector<int> channels;
+  for (const auto &e : named(prepared, "finish").effects)
+    if (e.kind == ContentEffectKind::Generator)
+      channels.push_back(e.channel);
+  require(channels == std::vector<int>{2},
+          "a roughness finish writes only the channels its outputs declare");
+
+  Builder c;
+  const auto rust_proc = c.object(
+      "DataProcedural",
+      {{"urlToSbsRes", c.text("/matfx_rust_weathering/matfx_rust_weathering")},
+       {"tweaks", c.array({})}});
+  const auto rust = c.object("DataActionFilterProcedural",
+                             {{"channelTypes", c.integer(1 | 128)},
+                              {"enabled", c.boolean(true)},
+                              {"procedural", rust_proc},
+                              {"perChannelBlending", c.array({c.blend(1, 2, 1), c.blend(128, 2, 1)})}});
+  const auto base = c.fill({c.uniform(1, {.8f, .9f, .9f}), c.uniform(128, {.2f, .2f, .2f})});
+  const auto metal = c.layer("rust", {base, rust}, {c.fill({c.uniform(0, {1, 1, 1})})}, 1);
+  const auto weathered =
+      prepare_spsm_material(sem::inspect_archive(c.archive(c.folder("root", {metal}))), options);
+  channels.clear();
+  for (const auto &e : named(weathered, "rust").effects)
+    if (e.kind == ContentEffectKind::Generator)
+      channels.push_back(e.channel);
+  require(channels == std::vector<int>{2},
+          "an untinted Normal-blend generator filter leaves Base Color to the authored fill");
+  require(std::any_of(weathered.diagnostics.begin(),
+                      weathered.diagnostics.end(),
+                      [](const auto &d) { return d.code == "native-generator-color-untinted"; }),
+          "the skipped Base Color contribution is reported");
+}
+void normal_map_combine()
+{
+  Builder b;
+  const auto layer = b.layer("normal",
+                             {b.fill({b.uniform(1, {.2f, .3f, .4f})},
+                                     {b.blend(1, 2, 1), b.blend(4194304, 27, 1)})},
+                             {},
+                             1,
+                             {b.blend(1, 2, 1), b.blend(4194304, 27, .6f)});
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  const auto &out = named(prepared, "normal");
+  require(out.blending[3] == LayerBlend::NormalCombine && out.opacity[3] == .6f,
+          "source blend 27 on the Normal row maps to Normal Combine with its opacity");
+  for (const auto &d : prepared.diagnostics)
+    require(d.code != "unsupported-blend-mode", "Normal Map Combine is not reported unsupported");
+}
+void legacy_mask_color_slot()
+{
+  Builder b;
+  const auto proc = b.object("DataProcedural",
+                             {{"urlToSbsRes", b.text("/grunge_leaky_paint/grunge_leaky_paint")},
+                              {"tweaks", b.array({})}});
+  const auto source = b.object(
+      "DataSourceProcedural", {{"channelTypes", b.integer(1)}, {"procedural", proc}});
+  const auto mask_fill = b.fill({source});
+  const auto layer = b.layer("stains", {b.fill({b.uniform(1, {.1f, .2f, .2f})})}, {mask_fill}, 0);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  const auto &out = named(prepared, "stains");
+  require(out.mask && out.mask->effects.size() == 1 &&
+              out.mask->effects[0].kind == MaskEffectKind::Generator &&
+              out.mask->effects[0].generator == 7,
+          "a mask source in the Base Color slot becomes the mask generator");
+  require(std::any_of(prepared.diagnostics.begin(),
+                      prepared.diagnostics.end(),
+                      [](const auto &d) { return d.code == "native-mask-color-slot"; }),
+          "the slot reading is reported");
+
+  Builder t;
+  const auto grunge = t.object("DataProcedural",
+                               {{"urlToSbsRes", t.text("/grunge_rust_fine/grunge_rust_fine")},
+                                {"tweaks", t.array({})}});
+  const auto triplanar_fill = t.object(
+      "DataActionFill",
+      {{"channelTypes", t.integer(0)},
+       {"enabled", t.boolean(true)},
+       {"sources",
+        t.array({t.object("DataSourceProcedural",
+                          {{"channelTypes", t.integer(0)}, {"procedural", grunge}})})},
+       {"projection", t.integer(2)}});
+  const auto spots = t.layer("spots", {t.fill({t.uniform(1, {.1f, .2f, .2f})})}, {triplanar_fill}, 0);
+  const auto projected =
+      prepare_spsm_material(sem::inspect_archive(t.archive(t.folder("root", {spots}))), options);
+  const auto &mask = *named(projected, "spots").mask;
+  require(mask.effects.size() == 1 && mask.effects[0].triplanar_grunge,
+          "a projection 2 procedural mask fill samples its grunge tri-planar");
+
+  Builder g;
+  const auto balance = [&](const char *package, float value) {
+    const auto tweak = g.object("DataTweakFloat",
+                                {{"identifier", g.text("balance")}, {"value", g.scalar(value)}});
+    const auto proc = g.object(
+        "DataProcedural", {{"urlToSbsRes", g.text(package)}, {"tweaks", g.array({tweak})}});
+    return g.fill({g.object("DataSourceProcedural",
+                            {{"channelTypes", g.integer(0)}, {"procedural", proc}})});
+  };
+  const auto low = g.layer("low", {g.fill({g.uniform(1, {.5f, .5f, .5f})})},
+                           {balance("/grunge_concrete_burnt/grunge_concrete_burnt", .25f)}, 0);
+  const auto editor = g.layer("editor", {g.fill({g.uniform(1, {.5f, .5f, .5f})})},
+                              {balance("/mg_mask_editor/mg_mask_editor", .25f)}, 0);
+  const auto balanced = prepare_spsm_material(
+      sem::inspect_archive(g.archive(g.folder("root", {low, editor}))), options);
+  require(std::abs(named(balanced, "low").mask->effects[0].bias + .25f) < 1e-6f,
+          "a grunge balance keeps level semantics: low balance, narrow mask");
+  require(std::abs(named(balanced, "editor").mask->effects[0].bias + .25f) < 1e-6f,
+          "a mask generator's balance keeps level semantics");
+
+  // Leaks and spots are mostly dark; their balance is centred on the pattern's median.
+  Builder c;
+  const auto centred = [&](const char *name, const char *package, float value) {
+    const auto tweak = c.object("DataTweakFloat",
+                                {{"identifier", c.text("balance")}, {"value", c.scalar(value)}});
+    const auto proc = c.object(
+        "DataProcedural", {{"urlToSbsRes", c.text(package)}, {"tweaks", c.array({tweak})}});
+    return c.layer(name,
+                   {c.fill({c.uniform(1, {.5f, .5f, .5f})})},
+                   {c.fill({c.object("DataSourceProcedural",
+                                     {{"channelTypes", c.integer(0)}, {"procedural", proc}})})},
+                   0);
+  };
+  const auto leak_layer = centred("leak", "/grunge_leaky_paint/grunge_leaky_paint", .52f);
+  const auto spot_layer = centred("spots", "/noise_spots/noise_spots", .5f);
+  const auto noise_layer = centred("noise", "/noise_fractal_sum_1/noise_fractal_sum_1", .64f);
+  const auto medians = prepare_spsm_material(
+      sem::inspect_archive(c.archive(c.folder("root", {leak_layer, spot_layer, noise_layer}))),
+      options);
+  const auto &leak = named(medians, "leak").mask->effects[0];
+  require(leak.grunge_pattern == 3 &&
+              std::abs(leak.bias - (.52f - native_grunge_median(3))) < 1e-6f,
+          "a leak grunge's balance is measured from the leak pattern's median");
+  const auto &spot = named(medians, "spots").mask->effects[0];
+  require(spot.grunge_pattern == 1 &&
+              std::abs(spot.bias - (.5f - native_grunge_median(1))) < 1e-6f,
+          "a spots grunge at balance 0.5 puts the spots pattern's median at mask 0.5");
+  const auto &noise = named(medians, "noise").mask->effects[0];
+  require(noise.grunge_pattern == 0 && std::abs(noise.bias - .14f) < 1e-6f,
+          "noise is already centred on 0.5");
+  // At balance 0.5 and no contrast, half the leak mask is above 0.5, not almost none of it.
+  int above = 0, total = 0;
+  for (int y = 0; y < 128; ++y)
+    for (int x = 0; x < 128; ++x, ++total) {
+      const float noise_value = native_grunge(x / 128.f, y / 128.f, 3, 0, 3);
+      if (noise_value - .5f + (.5f - native_grunge_median(3)) + .5f > .5f)
+        ++above;
+    }
+  require(above > total * 4 / 10 && above < total * 6 / 10,
+          "the leak median constant matches the sampled pattern");
+
+  Builder r;
+  const auto float_tweak = [&](const char *id, float value) {
+    return r.object("DataTweakFloat", {{"identifier", r.text(id)}, {"value", r.scalar(value)}});
+  };
+  const auto color_tweak = [&](const char *id, std::array<float, 3> rgb) {
+    return r.object("DataTweakFloat3", {{"identifier", r.text(id)}, {"value", r.rgb(rgb)}});
+  };
+  const auto ring_proc = r.object(
+      "DataProcedural",
+      {{"urlToSbsRes", r.text("/circles/circles")},
+       {"tweaks", r.array({float_tweak("tile", 12), float_tweak("Balance", .8f),
+                           float_tweak("Contrast", .6f)})}});
+  const auto camo_tweaks = [&] {
+    return r.array({float_tweak("default_size", 4),
+                    color_tweak("color_01", {.5f, .6f, .6f}),
+                    color_tweak("color_02", {.2f, .3f, .4f}),
+                    color_tweak("color_03", {.4f, .5f, .5f})});
+  };
+  const auto camo_proc = r.object(
+      "DataProcedural", {{"urlToSbsRes", r.text("/camo_ucp/camo_ucp")}, {"tweaks", camo_tweaks()}});
+  const auto mask_of = [&](s::NodeId proc) {
+    return r.fill({r.object("DataSourceProcedural",
+                            {{"channelTypes", r.integer(0)}, {"procedural", proc}})});
+  };
+  const auto rings = r.layer("rings", {r.fill({r.uniform(1, {.5f, .5f, .5f})})}, {mask_of(ring_proc)}, 0);
+  const auto camo = r.layer("camo", {r.fill({r.uniform(1, {.5f, .5f, .5f})})}, {mask_of(camo_proc)}, 0);
+  const auto paint_proc = r.object(
+      "DataProcedural", {{"urlToSbsRes", r.text("/camo_ucp/camo_ucp")}, {"tweaks", camo_tweaks()}});
+  const auto paint = r.layer(
+      "paint",
+      {r.fill({r.object("DataSourceProcedural",
+                        {{"channelTypes", r.integer(1)}, {"procedural", paint_proc}})})},
+      {r.fill({r.uniform(0, {1, 1, 1})})},
+      1);
+  const auto patterns = prepare_spsm_material(
+      sem::inspect_archive(r.archive(r.folder("root", {rings, camo, paint}))), options);
+  const auto &ring = named(patterns, "rings").mask->effects;
+  require(ring.size() == 1 && ring[0].generator == 10 && ring[0].grunge_scale == 12 &&
+              std::abs(ring[0].pattern_radius - .4f) < 1e-6f &&
+              std::abs(ring[0].pattern_softness - .1f) < 1e-6f && !ring[0].triplanar_grunge,
+          "circles drive the native Circles generator with tile, balance and contrast");
+  const auto &tone_mask = named(patterns, "camo").mask->effects;
+  require(tone_mask.size() == 1 && tone_mask[0].generator == 11 &&
+              tone_mask[0].pattern_band == -1 && tone_mask[0].pattern_tones == 3 &&
+              tone_mask[0].grunge_scale == 64,
+          "a camouflage mask is the Digital Camo tone index with one tone per colour");
+  require(std::none_of(patterns.diagnostics.begin(),
+                       patterns.diagnostics.end(),
+                       [](const auto &d) { return d.code == "native-procedural-unmapped"; }),
+          "neither pattern is reported unmapped any more");
+  std::vector<std::pair<int, int>> paint_effects;
+  for (const auto &e : named(patterns, "paint").effects)
+    if (e.channel == 0)
+      paint_effects.push_back({int(e.kind), e.kind == ContentEffectKind::Generator ? e.pattern_band : -2});
+  const std::vector<std::pair<int, int>> expected_paint{{int(ContentEffectKind::Fill), -2},
+                                                        {int(ContentEffectKind::Generator), 0},
+                                                        {int(ContentEffectKind::Generator), 1},
+                                                        {int(ContentEffectKind::Generator), 2}};
+  require(paint_effects == expected_paint,
+          "camouflage Base Color is a black fill plus one tinted band per colour");
+  for (const auto &e : named(patterns, "paint").effects)
+    if (e.kind == ContentEffectKind::Generator)
+      require(e.blending == LayerBlend::LinearDodge && e.generator_color &&
+                  (*e.generator_color)[2] > 0,
+              "each camouflage band adds its own colour");
+
+  Builder q;
+  const auto tile_proc = q.object(
+      "DataProcedural",
+      {{"urlToSbsRes", q.text("/fabric_square_sharp/fabric_square_sharp")},
+       {"tweaks",
+        q.array({q.object("DataTweakFloat", {{"identifier", q.text("tile")}, {"value", q.scalar(8)}}),
+                 q.object("DataTweakFloat", {{"identifier", q.text("Size")}, {"value", q.scalar(.46f)}})})}});
+  const auto tiles = q.layer(
+      "tiles",
+      {q.fill({q.uniform(1, {.4f, .3f, .2f})})},
+      {q.fill({q.object("DataSourceProcedural",
+                        {{"channelTypes", q.integer(1)}, {"procedural", tile_proc}})})},
+      0);
+  const auto tiled =
+      prepare_spsm_material(sem::inspect_archive(q.archive(q.folder("root", {tiles}))), options);
+  const auto &tile_mask = named(tiled, "tiles").mask->effects;
+  require(tile_mask.size() == 1 && tile_mask[0].generator == 12 && tile_mask[0].grunge_scale == 8 &&
+              std::abs(tile_mask[0].pattern_radius - .46f) < 1e-6f,
+          "a square tile pattern drives the native Squares generator");
+}
+void recorded_mask_strokes()
+{
+  const auto stamps = spsm_stroke_stamps({{.1, .5}, {.32, .5}, {.32, .6}}, .05);
+  require(stamps.size() == 7 && std::abs(stamps[4][0] - .3) < 1e-9 &&
+              std::abs(stamps[5][1] - .53) < 1e-9 && std::abs(stamps[6][1] - .58) < 1e-9,
+          "stamps follow the path at the recorded spacing, across segments");
+  require(spsm_stroke_stamps({{.4, .4}}, .05).size() == 1, "a single point is one dab");
+
+  Builder b;
+  const auto key = [&](float x, float y) {
+    return b.object("DataStrokeKey", {{"position", b.add([&] {
+                                         s::FloatValues v;
+                                         v.count = 2;
+                                         v.values[0] = x;
+                                         v.values[1] = y;
+                                         return v;
+                                       }())}});
+  };
+  const auto shape = b.object(
+      "DataProcedural",
+      {{"urlToSbsRes", b.text("/shape/shape")},
+       {"tweaks", b.array({b.object("DataTweakFloat",
+                                    {{"identifier", b.text("hardness")},
+                                     {"value", b.scalar(.8f)}})})}});
+  const auto emitter = b.object("DataEmitterStroke", {{"spacing", b.scalar(.2f)}});
+  const auto brush = b.object("DataBrush",
+                              {{"brushSize", b.scalar(.1f)},
+                               {"flow", b.scalar(1)},
+                               {"stampsEmitter", emitter}});
+  const auto stroke = b.object(
+      "DataStroke",
+      {{"viewType", b.integer(1)}, {"points", b.array({key(.25f, .75f), key(.75f, .75f)})}});
+  const auto paint = b.object(
+      "DataActionPaint",
+      {{"enabled", b.boolean(true)},
+       {"opacity", b.scalar(1)},
+       {"brush", brush},
+       {"sourceColor", b.array({b.uniform(0, {1, 1, 1})})},
+       {"sourceTransparent",
+        b.array({b.object("DataSourceProcedural",
+                          {{"channelTypes", b.integer(0)}, {"procedural", shape}})})},
+       {"strokes", b.array({stroke})}});
+  const auto layer = b.layer("painted", {b.fill({b.uniform(1, {.5f, .2f, .1f})})}, {paint}, 0);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  const auto &mask = *named(prepared, "painted").mask;
+  require(mask.effects.size() == 1 && mask.effects[0].kind == MaskEffectKind::Paint,
+          "a recorded mask stroke becomes a native Paint mask effect");
+  const auto &pixels = mask.effects[0].paint.pixels;
+  const int size = mask.effects[0].paint.resolution;
+  const auto at = [&](double u, double v) {
+    const auto ink = pixels.sample(2, int(u * size), int(v * size));
+    return ink[3] > 0 ? ink[0] / ink[3] * ink[3] : 0.f;
+  };
+  require(at(.5, .75) > .99f && at(.25, .75) > .99f, "the stroke covers its path in UV");
+  require(at(.5, .25) == 0 && at(.5, .83) == 0, "the mask is empty away from the stroke");
+  require(std::none_of(prepared.diagnostics.begin(),
+                       prepared.diagnostics.end(),
+                       [](const auto &d) { return d.code == "native-subaction-omitted"; }),
+          "the paint action is no longer skipped");
+
+  const auto tip = spsm_procedural_alpha(.5f, .8f, 3, false);
+  int lit = 0, dark = 0;
+  for (int y = 24; y < 40; ++y)
+    for (int x = 24; x < 40; ++x)
+      (tip->sample((x + .5) / 64, (y + .5) / 64, false) > .5f ? lit : dark)++;
+  require(lit > 0 && dark > 0, "a procedural tip is broken up inside its dab");
+  require(tip->sample(.01, .01, false) == 0, "a procedural tip is round");
+  require(spsm_procedural_alpha(.5f, 0, 3, false)->sample(.5, .5, false) > .99f,
+          "without breakup the tip is the plain dab");
+
+  Builder c;
+  const auto content_key = [&](float x, float y) {
+    s::FloatValues v;
+    v.count = 2;
+    v.values[0] = x;
+    v.values[1] = y;
+    return c.object("DataStrokeKey", {{"position", c.add(v)}});
+  };
+  const auto content_brush = c.object("DataBrush",
+                                      {{"brushSize", c.scalar(.1f)},
+                                       {"flow", c.scalar(1)},
+                                       {"stampsEmitter", c.object("DataEmitterStroke",
+                                                                  {{"spacing", c.scalar(.2f)}})}});
+  const auto content_stroke = c.object(
+      "DataStroke",
+      {{"viewType", c.integer(1)},
+       {"points", c.array({content_key(.25f, .5f), content_key(.75f, .5f)})}});
+  const auto content_paint = c.object(
+      "DataActionPaint",
+      {{"enabled", c.boolean(true)},
+       {"opacity", c.scalar(1)},
+       {"brush", content_brush},
+       {"sourceColor", c.array({c.uniform(128, {.9f, .9f, .9f})})},
+       {"strokes", c.array({content_stroke})}});
+  const auto painted_layer = c.layer(
+      "content", {c.fill({c.uniform(128, {.2f, .2f, .2f})}), content_paint}, {}, 1);
+  const auto content = prepare_spsm_material(
+      sem::inspect_archive(c.archive(c.folder("root", {painted_layer}))), options);
+  const auto &cl = named(content, "content");
+  const auto found = std::find_if(cl.effects.begin(), cl.effects.end(), [](const auto &e) {
+    return e.kind == ContentEffectKind::Paint;
+  });
+  require(found != cl.effects.end(), "a content stroke becomes a native Paint effect");
+  const int csize = found->paint.resolution;
+  const auto ink = found->paint.pixels.sample(2, csize / 2, csize / 2);
+  require(ink[3] > .99f && std::abs(ink[0] / ink[3] - .9f) < 1e-4f,
+          "the content stroke carries its roughness value along its path");
+}
+void anchors_and_references()
+{
+  Builder b;
+  const auto anchor = [&](const char *label, std::uint64_t uid) {
+    return b.object("DataActionAnchor",
+                    {{"label", b.text(label)}, {"enabled", b.boolean(true)}, {"uid", b.integer(uid)}});
+  };
+  const auto reference = [&](std::uint64_t uid) {
+    const auto ref = b.object("DataReference", {{"source", b.add(s::Opaque64{uid})}});
+    return b.fill({b.object("DataSourceReference",
+                            {{"channelTypes", b.integer(0)}, {"reference", ref}})});
+  };
+  const auto source = b.layer("source",
+                              {b.fill({b.uniform(1, {.3f, .3f, .3f})}), anchor("Paint", 12)},
+                              {b.fill({b.uniform(0, {.7f, .7f, .7f})}), anchor("Paint mask", 34)},
+                              0);
+  const auto user = b.layer("user", {b.fill({b.uniform(1, {.9f, .1f, .1f})})}, {reference(34)}, 0);
+  const auto orphan = b.layer("orphan", {b.fill({b.uniform(1, {.1f, .9f, .1f})})}, {reference(99)}, 0);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared = prepare_spsm_material(
+      sem::inspect_archive(b.archive(b.folder("root", {source, user, orphan}))), options);
+  const auto &src = named(prepared, "source");
+  require(src.mask->effects.size() == 2 && src.mask->effects[1].kind == MaskEffectKind::Anchor &&
+              src.mask->effects[1].anchor_name == "Paint mask",
+          "a mask anchor keeps its place and label");
+  require(std::any_of(src.effects.begin(),
+                      src.effects.end(),
+                      [](const auto &e) {
+                        return e.kind == ContentEffectKind::Anchor && e.anchor_name == "Paint";
+                      }),
+          "a content anchor keeps its place and label");
+  const auto &use = named(prepared, "user").mask->effects;
+  require(use.size() == 1 && use[0].kind == MaskEffectKind::Fill &&
+              use[0].anchor_source == src.mask->effects[1].id,
+          "a reference by uid reads the matching native anchor");
+  require(named(prepared, "orphan").mask->effects.empty() &&
+              std::any_of(prepared.diagnostics.begin(),
+                          prepared.diagnostics.end(),
+                          [](const auto &d) { return d.code == "native-anchor-unresolved"; }),
+          "a reference to an anchor outside the material is reported and skipped");
+}
+void layer_passthrough()
+{
+  Builder b;
+  const auto fill = b.fill({b.uniform(1, {.8f, .2f, .1f}), b.uniform(128, {.3f, .3f, .3f})});
+  const auto plain = b.layer(
+      "plain", {fill}, {}, 1, {b.blend(1, 25, 1), b.blend(128, 2, .5f)});
+  const auto proc = b.object("DataProcedural",
+                             {{"urlToSbsRes", b.text("/matfinish_rough/matfinish_rough")},
+                              {"tweaks", b.array({})}});
+  const auto filter = b.object("DataActionFilterProcedural",
+                               {{"channelTypes", b.integer(128)},
+                                {"enabled", b.boolean(true)},
+                                {"procedural", proc}});
+  const auto filtering = b.layer("filter layer", {filter}, {}, 1, {b.blend(128, 25, 1)});
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared = prepare_spsm_material(
+      sem::inspect_archive(b.archive(b.folder("root", {plain, filtering}))), options);
+  const auto &out = named(prepared, "plain");
+  require(out.blending[0] == LayerBlend::Disabled && !out.channels[0],
+          "Passthrough on a layer without filters leaves the channel to the stack below");
+  require(out.blending[2] == LayerBlend::Normal && out.opacity[2] == .5f && out.channels[2],
+          "the layer's other channels keep their own blend");
+  const auto &filter_layer = named(prepared, "filter layer");
+  require(filter_layer.blending[2] == LayerBlend::Passthrough &&
+              filter_layer.kind == LayerKind::Paint,
+          "a Passthrough filter layer is a native Passthrough layer without content");
+
+  require(std::none_of(prepared.diagnostics.begin(),
+                       prepared.diagnostics.end(),
+                       [](const auto &d) { return d.code == "unsupported-blend-mode"; }),
+          "Passthrough on a layer is no longer reported unsupported");
+}
+void selection_fills()
+{
+  Builder b;
+  const auto hit = [&](int granularity) {
+    return b.object("DataDecalHitPunctual", {{"granularity", b.integer(granularity)}});
+  };
+  const auto selection = [&](float value, std::vector<s::NodeId> hits, const char *label) {
+    return b.object("DataActionDecal",
+                    {{"enabled", b.boolean(true)},
+                     {"label", b.text(label)},
+                     {"opacity", b.scalar(1)},
+                     {"blendingMode", b.integer(2)},
+                     {"hits", b.array(std::move(hits))},
+                     {"sources", b.array({b.uniform(UINT64_MAX, {value, value, value})})}});
+  };
+  const auto layer = b.layer("selected",
+                             {b.fill({b.uniform(1, {.6f, .1f, .1f})})},
+                             {selection(1, {hit(2), hit(2), hit(2)}, ""),
+                              selection(0, {hit(3)}, "Bolts"),
+                              selection(.75f, {}, "")},
+                             0);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  const auto &mask = *named(prepared, "selected").mask;
+  require(mask.effects.size() == 3 &&
+              std::all_of(mask.effects.begin(),
+                          mask.effects.end(),
+                          [](const auto &e) { return e.kind == MaskEffectKind::Paint; }),
+          "polygon-fill selections become Paint mask effects in stack order");
+  require(mask.effects[0].name == "Selection (3 mesh parts)" &&
+              mask.effects[1].name == "Selection: Bolts (1 UV island)" &&
+              mask.effects[2].name == "Selection",
+          "each Paint effect is labelled with its source selection");
+  for (const auto &e : mask.effects) {
+    const int size = e.paint.resolution;
+    for (const auto [x, y] : {std::pair{0, 0}, {size - 1, 0}, {0, size - 1}, {size - 1, size - 1},
+                              {size / 2, size / 3}})
+      require(e.paint.pixels.tile(1001).sample(2, x, y)[3] == 1,
+              "the selection is pre-filled over the whole tile, corners included");
+  }
+  require(std::abs(mask.effects[0].paint.pixels.tile(1001).sample(2, 7, 9)[0] - 1) < 1e-6f &&
+              mask.effects[1].paint.pixels.tile(1001).sample(2, 7, 9)[0] == 0,
+          "each selection carries its own value");
+  for (const auto [x, y] : {std::pair{0, 0}, {15, 15}, {8, 3}})
+    require(std::abs(mask.value(x, y, 1001, 16, 16) - .75f) < 1e-5f,
+            "the last selection decides the mask everywhere");
+  const auto skipped = prepared.diagnostics;
+  require(std::any_of(skipped.begin(),
+                      skipped.end(),
+                      [](const auto &d) { return d.code == "native-selection-whole-surface"; }),
+          "the whole-surface reading is reported");
+}
+void unmapped_and_named_procedurals()
+{
+  Builder b;
+  const auto filter = [&](const char *uri) {
+    const auto proc =
+        b.object("DataProcedural", {{"urlToSbsRes", b.text(uri)}, {"tweaks", b.array({})}});
+    return b.object("DataActionFilterProcedural",
+                    {{"channelTypes", b.integer(1)},
+                     {"enabled", b.boolean(true)},
+                     {"procedural", proc},
+                     {"perChannelBlending", b.array({b.blend(1, 11, 1)})}});
+  };
+  const auto initial = b.fill({b.uniform(1, {.2f, .3f, .4f})});
+  const auto mask = b.fill({b.uniform(0, {1, 1, 1})});
+  const auto layer = b.layer("named",
+                             {initial,
+                              filter("/invert/invert?version=a.sbsar"),
+                              filter("/marble_fine/marble_fine?version=b.sbsar"),
+                              filter("/gradient_linear_1/gradient_linear_1?version=c.sbsar"),
+                              filter("/matfx_hbao/matfx_hbao?version=d.sbsar"),
+                              filter("/no_such_pattern/no_such_pattern?version=e.sbsar")},
+                             {mask},
+                             1);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  const auto &out = named(prepared, "named");
+  std::vector<std::pair<ContentEffectKind, int>> kinds;
+  for (const auto &e : out.effects)
+    if (e.kind == ContentEffectKind::Filter)
+      kinds.push_back({e.kind, e.filter.resource});
+    else if (e.kind == ContentEffectKind::Generator)
+      kinds.push_back({e.kind, e.generator});
+  const std::vector<std::pair<ContentEffectKind, int>> expected{
+      {ContentEffectKind::Filter, 1},
+      {ContentEffectKind::Generator, 7},
+      {ContentEffectKind::Generator, 1},
+      {ContentEffectKind::Generator, 3}};
+  require(kinds == expected, "invert, marble, gradient and hbao map to their native equivalents");
+  int unmapped = 0;
+  for (const auto &d : prepared.diagnostics)
+    if (d.code == "native-procedural-unmapped") {
+      ++unmapped;
+      require(d.kind == SpsmDiagnosticKind::Omission &&
+                  d.detail.find("'/no_such_pattern/no_such_pattern'") != std::string::npos,
+              "unmapped filter is reported by package name");
+    }
+  require(unmapped == 1, "exactly the unmapped filter is reported");
+  require(prepared.partial, "an unmapped filter marks the import partial");
+}
 void ordered_generator_filters()
 {
   Builder b;
@@ -2102,6 +2655,14 @@ int main(int argc, char **argv)
     procedural_color_controls();
     grouped_action_mixes();
     ordered_generator_filters();
+    normal_map_combine();
+    legacy_mask_color_slot();
+    unmapped_and_named_procedurals();
+    recorded_mask_strokes();
+    anchors_and_references();
+    layer_passthrough();
+    selection_fills();
+    procedural_output_channels();
     mixed_bitmap_actions();
     mixed_bitmap_actions(true);
     internal_normal();

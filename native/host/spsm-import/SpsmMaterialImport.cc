@@ -2,8 +2,10 @@
 #include "SpsmMaterialImport.hh"
 #include "SpsmNativeSemantics.hh"
 #include "ResourceAvailability.hh"
+#include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <map>
 
 namespace bts {
@@ -146,7 +148,7 @@ struct Compiler {
                   std::optional<std::size_t> preset = {})
   {
     sizes.items<SpsmImportDiagnostic>();
-    result.diagnostics.push_back({preset.value_or(pi), id, kind, code, detail});
+    result.diagnostics.push_back({preset.value_or(pi), id, kind, code, std::string(detail)});
     if (kind != SpsmDiagnosticKind::SourceMetadata)
       result.partial = true;
   }
@@ -181,6 +183,9 @@ struct Compiler {
   {
     // Named public Shader API constants; their identity with DataBlending is an
     // explicit inference, never a cast between source/native ordinals.
+    // 27 is the default of every observed layer's Normal row: Normal Map Combine.
+    if (channel == 3 && mode == 27)
+      return LayerBlend::NormalCombine;
     if (channel == 4) {
       switch (mode) {
         case 0:
@@ -265,7 +270,8 @@ struct Compiler {
                 float &op,
                 LayerBlend &mode,
                 bool folder,
-                bool initial_fill = false)
+                bool initial_fill = false,
+                std::optional<LayerBlend> layer_passthrough = {})
   {
     bool okay = true, found = false;
     for (const auto &row : rows) {
@@ -283,9 +289,18 @@ struct Compiler {
       }
       found = true;
       const auto raw = bits(row.source_mode);
-      const auto mapped = raw ? mapped_blend(*raw, c, folder) : std::nullopt;
+      auto mapped = raw ? mapped_blend(*raw, c, folder) : std::nullopt;
+      if (raw && *raw == 25 && !folder && layer_passthrough) {
+        mapped = layer_passthrough;
+        diagnostic(row.source,
+                   SpsmDiagnosticKind::Assumption,
+                   "layer-passthrough",
+                   *layer_passthrough == LayerBlend::Disabled ?
+                       "Passthrough on a layer without filters passes the channel through unchanged (native Disabled)" :
+                       "Passthrough on a filter layer: a native Passthrough layer without content whose effects read the composite below");
+      }
       const bool identity = raw && (*raw == 1 || *raw == 2 || (c == 4 && *raw == 10) ||
-                                    (c == 5 && *raw == 4));
+                                    (c == 5 && *raw == 4) || (c == 3 && *raw == 27));
       if (!mapped || (initial_fill && !identity)) {
         omit(row.source,
              "unsupported-blend-mode",
@@ -300,10 +315,20 @@ struct Compiler {
   }
   void layer_blending(const sem::Layer &src, TextureLayer &out)
   {
+    // A layer in Passthrough ignores its own content and applies its filters to the
+    // stack below. Without filters that is the stack below unchanged.
+    const bool filters = std::any_of(src.actions.begin(), src.actions.end(), [&](std::size_t i) {
+      const auto &a = ir.actions.at(i);
+      return boolean(a.enabled, true) && (a.kind == sem::ActionKind::ProceduralFilter ||
+                                          a.kind == sem::ActionKind::Levels);
+    });
+    // A filter layer becomes a native Passthrough layer with no content of its own
+    // (see lower_layer), so its effects read the composite below.
+    const auto passthrough = filters ? LayerBlend::Passthrough : LayerBlend::Disabled;
     for (int c = 0; c < 6; ++c) {
       float op = 1;
       auto mode = LayerBlend::Normal;
-      if (!blending(src.blending, c, op, mode, src.group))
+      if (!blending(src.blending, c, op, mode, src.group, false, passthrough))
         enable(out, c, false);
       else {
         opacity(out, c) = op;
@@ -559,8 +584,8 @@ struct Compiler {
         }
       }
     if (const auto sel = field(action.source, "selection")) {
-      const auto *blob = std::get_if<Blob>(&node(*sel).value);
-      if (!blob || blob->size) {
+      const auto *selection = std::get_if<Opaque64>(&node(*sel).value);
+      if (!selection || selection->value) {
         omit(*sel, "fill-selection", "Nonempty source fill selection is not lowered");
         return false;
       }
@@ -684,6 +709,12 @@ struct Compiler {
         out.channels.fill(false);
         out.ao_enabled = false;
         okay = false;
+        // Without a fill of its own, a Passthrough filter layer is an empty paint
+        // layer: no coverage, so its effects see the stack below.
+        if (std::any_of(out.blending.begin(), out.blending.end(), [](LayerBlend b) {
+              return b == LayerBlend::Passthrough;
+            }))
+          out.kind = LayerKind::Paint;
       }
     }
     if (!mask(src, out))

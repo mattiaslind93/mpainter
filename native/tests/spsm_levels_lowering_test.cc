@@ -139,7 +139,7 @@ struct Builder {
                          {{"channelTypes", integer(128)},
                           {"enabled", flag(true)},
                           {"levels", curves[i]},
-                          {"selection", add(s::Blob{})},
+                          {"selection", add(s::Opaque64{})},
                           {"tags", integer(0)}});
     }
     leaf_id = object("DataLayerColor",
@@ -286,9 +286,7 @@ void tests()
       [](auto &b) { b.set(b.layers[1], "opacity", b.scalar(.5f)); },
       [](auto &b) { b.set(b.layers[1], "tags", b.integer(1)); },
       [](auto &b) {
-        s::Blob blob;
-        blob.size = 1;
-        b.set(b.layers[1], "selection", b.add(blob));
+        b.set(b.layers[1], "selection", b.add(s::Opaque64{1}));
       },
       [](auto &b) { b.set(b.layers[1], "channelTypes", b.integer(129)); },
       [](auto &b) { b.action_list({b.layers[0], b.fill, b.layers[1]}); },

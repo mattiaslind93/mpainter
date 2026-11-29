@@ -133,6 +133,19 @@ Unicode project save/backup/conflict handling, and signed warp-tangent dragging
 under Wine. They use the Qt probe's runtime staging directory and do not depend
 on a linked application. Failed checks stop the script.
 
+SPSM unit tests use the same staging directory:
+
+```sh
+bash scripts/cross-windows/spsm-tests.sh
+```
+
+The script copies the six `bts-spsm-*.exe` tests into `qt-smoke`, closes unresolved
+PE imports from `toolchains/windows/deps/bin` (so `hdf5.dll` sits beside the
+executables), and runs them under `wine-headless.sh`. It does not pass
+`-platform` on the command line: `bts-spsm-native-lowering-tests` and
+`bts-spsm-fixture-import-tests` treat argv as optional fixture directories.
+`QT_QPA_PLATFORM=offscreen` is set instead.
+
 After a completed build and install:
 
 ```sh

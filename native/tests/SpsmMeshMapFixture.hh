@@ -141,7 +141,7 @@ struct Builder {
                    {"backfaceCulling", flag(false)},
                    {"depthCulling", flag(false)},
                    {"tags", integer(0)},
-                   {"selection", add(s::Blob{})}});
+                   {"selection", add(s::Opaque64{})}});
     leaf_id = object("DataLayerColor",
                      {{"label", add(std::string("Occlusion"))},
                       {"enabled", flag(true)},

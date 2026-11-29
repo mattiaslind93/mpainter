@@ -53,7 +53,7 @@ inline void hydrate_spsm_native_bitmaps(PreparedSpsm &prepared,
                         SpsmDiagnosticKind kind,
                         std::string_view code,
                         std::string_view detail) {
-    prepared.diagnostics.push_back({pi, id, kind, code, detail});
+    prepared.diagnostics.push_back({pi, id, kind, code, std::string(detail)});
     prepared.partial = true;
   };
   const auto mapping = [&](const spsm::semantic::Action &a) {

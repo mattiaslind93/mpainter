@@ -89,18 +89,22 @@ inline Plane output(Plane input, Domain domain)
   }
   return input;
 }
-inline double compare(const Plane &actual,
-                      const Plane &expected,
-                      const char *name,
-                      double tolerance = 3e-5)
+struct Error {
+  double maximum = 0, mean = 0;
+};
+inline Error compare(const Plane &actual,
+                     const Plane &expected,
+                     const char *name,
+                     double tolerance = 3e-5)
 {
   if (actual.width != expected.width || actual.height != expected.height)
     throw std::runtime_error("Neighborhood plane dimensions differ");
-  double maximum = 0;
+  double maximum = 0, sum = 0;
   for (std::size_t i = 0; i < actual.pixels.size(); ++i)
     for (int c = 0; c < 4; ++c) {
       const double delta = std::abs(double(actual.pixels[i][c]) - expected.pixels[i][c]);
       maximum = std::max(maximum, delta);
+      sum += delta;
       if (!std::isfinite(actual.pixels[i][c]) || delta > tolerance)
         throw std::runtime_error(std::string("Neighborhood ") + name +
                                  " mismatch x=" + std::to_string(i % actual.width) + " y=" +
@@ -108,7 +112,7 @@ inline double compare(const Plane &actual,
                                  " actual=" + std::to_string(actual.pixels[i][c]) +
                                  " expected=" + std::to_string(expected.pixels[i][c]));
     }
-  return maximum;
+  return {maximum, sum / double(std::max<std::size_t>(1, actual.pixels.size() * 4))};
 }
 inline std::vector<float> source(int size, bool scalar, int seed = 0)
 {
@@ -193,7 +197,17 @@ inline FilterSettings settings(int resource)
   filter.resource = resource;
   filter.radius = resource == 7 ? 1.6f : resource == 8 ? 2.4f : 1.7f;
   filter.hue = .137f;
-  filter.value_scale = 1.35f;
+  // Outline reads value_scale as its width in UV; .12 gives rings of 3.84 and 1.92 texels
+  // on the 32 texel fixtures.
+  filter.value_scale = resource == 11 ? .12f : 1.35f;
+  return filter;
+}
+// Outline widths whose ring offsets land exactly on a half texel (2.5 and 1.25 texels on
+// 32, 1.5 on 16): CPU lround and GPU rounding must pick the same texel.
+inline FilterSettings outline(float width)
+{
+  auto filter = settings(11);
+  filter.value_scale = width;
   return filter;
 }
 inline QJsonObject run()
@@ -201,16 +215,20 @@ inline QJsonObject run()
   QJsonArray records;
   double maximum = 0;
   int cases = 0;
-  const auto record = [&](const char *name, double error) {
-    maximum = std::max(maximum, error);
+  const auto record = [&](const char *name, Error error, int resource = -1) {
+    maximum = std::max(maximum, error.maximum);
     ++cases;
-    records.append(QJsonObject{{"case", name}, {"maximum_error", error}});
+    QJsonObject entry{
+        {"case", name}, {"maximum_error", error.maximum}, {"mean_error", error.mean}};
+    if (resource >= 0)
+      entry["filter"] = resource;
+    records.append(entry);
   };
   // Each baseline is a readback of the production source prefix. Only the
   // neighborhood operation is predicted by the independent CPU reference.
   for (const auto extent : {std::array{32, 16}, std::array{16, 32}})
     for (auto domain : {Domain::RGB, Domain::Scalar, Domain::Mask})
-      for (int resource = 7; resource <= 10; ++resource)
+      for (int resource = 7; resource <= 11; ++resource)
         for (const auto mix : {std::pair{LayerBlend::Normal, 1.f},
                                std::pair{LayerBlend::Overlay, .37f},
                                std::pair{LayerBlend::Multiply, .63f}})
@@ -223,13 +241,26 @@ inline QJsonObject run()
           const auto expected = output(
               diagnostic_spatial::filter(input, filter, domain, mix.first, mix.second), domain);
           record("independent-kernel",
-                 compare(render(preview, set, channel(domain)), expected, "kernel"));
+                 compare(render(preview, set, channel(domain)), expected, "kernel"),
+                 resource);
         }
+  for (const auto width : {.078125f, .046875f, .0390625f, .5f})
+    for (auto domain : {Domain::RGB, Domain::Mask}) {
+      auto set = fixture(32, 16, domain);
+      Renderer preview;
+      const auto input = prefix(render(preview, set, channel(domain)), domain);
+      append(set, outline(width), domain, LayerBlend::Normal, 1);
+      record("outline-half-texel-width",
+             compare(render(preview, set, channel(domain)),
+                     output(diagnostic_spatial::filter(input, outline(width), domain), domain),
+                     "outline width"),
+             11);
+    }
   for (auto domain : {Domain::RGB, Domain::Scalar, Domain::Mask}) {
     auto set = fixture(32, 16, domain);
     Renderer preview;
     auto expected = prefix(render(preview, set, channel(domain)), domain);
-    for (int resource : {8, 9, 7, 10}) {
+    for (int resource : {8, 11, 9, 7, 10}) {
       const auto filter = settings(resource);
       append(set, filter, domain, LayerBlend::Normal, .73f);
       expected = diagnostic_spatial::filter(expected, filter, domain, LayerBlend::Normal, .73f);
@@ -310,7 +341,7 @@ inline QJsonObject run()
   // A single edited author page ends at x=255. Neighbor kernels can affect
   // x>=256: cached output must match a fresh production recomputation, then Undo.
   for (auto domain : {Domain::RGB, Domain::Mask})
-    for (int resource = 7; resource <= 10; ++resource) {
+    for (int resource = 7; resource <= 11; ++resource) {
       auto set = fixture(512, 512, domain, 512);
       append(set, settings(resource), domain, LayerBlend::Normal, 1);
       const auto before = set;
@@ -367,13 +398,15 @@ inline QJsonObject run()
                                  {"output_y", witness_y},
                                  {"output_change", witness}});
       record("cached-edit-at-256",
-             compare(render(cached, set, channel(domain)), reference, "cached edit"));
+             compare(render(cached, set, channel(domain)), reference, "cached edit"),
+             resource);
       set = before;
       Renderer undo;
       record("cached-undo-at-256",
              compare(render(cached, set, channel(domain)),
                      render(undo, set, channel(domain)),
-                     "cached undo"));
+                     "cached undo"),
+             resource);
     }
 
   return {

@@ -1,3 +1,11 @@
 # TODO
 
-Öppna poster, en rad vardera, med en stabil kod (T1, T2, …) som aldrig återanvänds. Klara poster tas bort, inte bockas.
+Open items, one line each, with a stable code (T1, T2, …) that is never reused. Finished items are removed, not ticked.
+
+- T3 SPSM: generator filters have no tint for their own colours (rust weathering); find a native way to carry a colour with a scalar generator.
+- T5 SPSM: run the fixture import and shaderball renders on Linux and Windows; only macOS (Metal) was run.
+- T6 SPSM: the older verify-spsm-*.py proofs expect five or four specific fixture files that are not in spsm-local; they were not run.
+- T7 SPSM: grunge balance is read as a level, measured from the native pattern's median (8c9aae3); Dirty Paint needs this direction and Dusted Metal now matches its preview with it. Left: the native patterns' spread and scale are our own, so contrast and feature size can differ from the source (Dusted Metal's dust is coarser than its preview).
+- T9 SPSM: polygon-fill selections (DataActionDecal) pick mesh parts by screen hits; mPainter imports each as a Paint mask pre-filled over the whole surface for the user to paint out (14f4d92). Still open: picking the parts automatically (per-texel element ids, re-projecting the hits with the stored camera and a depth test, or the UV island in the 2D view), and selections in content stacks, which are skipped.
+- T14 Viewport: largely fixed (4039be7). The cause was EEVEE's ray-trace radiance feedback and temporal denoise history, which survive sampling resets; SPSM renders now capture from a fresh viewport. Left: five fixed screen pixels on the shaderball ring ((232,288), (201,296), (207,278), (231,288), (232,287) at 714x819) sometimes differ by 1 to 3/255, in any material and between fresh viewports in one process, so it is not history. Cause not found; one mesh object, so not draw order between objects. Candidate, unverified: GPU-side ordering inside EEVEE (atomics). Batch: 28/29 bit-identical across processes.
+- T15 SPSM: 3D-view strokes (none in the local files) and content strokes with a procedural colour source (jacket) are not replayed.

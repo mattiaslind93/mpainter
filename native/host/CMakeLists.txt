@@ -529,6 +529,10 @@ add_executable(bts-fragment-tangents-tests ${BTS_HOST_SOURCE_DIR}/../tests/fragm
 target_include_directories(bts-fragment-tangents-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
 target_compile_features(bts-fragment-tangents-tests PRIVATE cxx_std_20)
 
+add_executable(bts-native-pattern-generator-tests ${BTS_HOST_SOURCE_DIR}/../tests/native_pattern_generator_test.cc)
+target_compile_features(bts-native-pattern-generator-tests PRIVATE cxx_std_20)
+target_link_libraries(bts-native-pattern-generator-tests PRIVATE Qt6::Gui)
+
 add_executable(bts-trackball-tests ${BTS_HOST_SOURCE_DIR}/../tests/trackball_test.cc ${BTS_HOST_SOURCE_DIR}/viewport/OrbitCamera.cc)
 target_include_directories(bts-trackball-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
 target_compile_features(bts-trackball-tests PRIVATE cxx_std_20)
@@ -1599,6 +1603,18 @@ target_compile_options(bts-spsm-native-lowering-tests PRIVATE "$<IF:$<CXX_COMPIL
 target_link_libraries(bts-spsm-native-lowering-tests PRIVATE bts-spsm-native-lowering-cpu)
 add_dependencies(bts-cpu-tests bts-spsm-native-lowering-tests)
 add_test(NAME spmsk-native-synthetic-boundaries COMMAND bts-spsm-native-lowering-tests)
+add_executable(bts-spsm-passthrough-composite-tests
+  ${BTS_HOST_SOURCE_DIR}/../tests/spsm_passthrough_composite_test.cc
+  ${BTS_HOST_SOURCE_DIR}/document/TextureDocument.cc
+  ${BTS_HOST_SOURCE_DIR}/layers/AmbientOcclusion.cc)
+target_compile_options(bts-spsm-passthrough-composite-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")
+target_link_libraries(bts-spsm-passthrough-composite-tests PRIVATE bts-spsm-native-lowering-cpu bts-export-config)
+# Local third-party .spsm files (gitignored); the program skips when there are none.
+add_executable(bts-spsm-fixture-import-tests ${BTS_HOST_SOURCE_DIR}/../tests/spsm_fixture_import_test.cc)
+target_compile_options(bts-spsm-fixture-import-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")
+target_compile_definitions(bts-spsm-fixture-import-tests PRIVATE
+  BTS_SPSM_LOCAL_FIXTURES="${BTS_HOST_SOURCE_DIR}/../tests/fixtures/spsm-local")
+target_link_libraries(bts-spsm-fixture-import-tests PRIVATE bts-spsm-native-lowering-cpu)
 set(BTS_SPMSK_FIXTURE_DIR "" CACHE PATH "Optional local directory containing the fourteen DataSmartMask fixtures")
 if(BTS_SPMSK_FIXTURE_DIR)
  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/spmsk-empty-material-fixtures")
