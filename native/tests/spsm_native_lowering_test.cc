@@ -1486,6 +1486,36 @@ void anchors_and_references()
                           [](const auto &d) { return d.code == "native-anchor-unresolved"; }),
           "a reference to an anchor outside the material is reported and skipped");
 }
+void layer_passthrough()
+{
+  Builder b;
+  const auto fill = b.fill({b.uniform(1, {.8f, .2f, .1f}), b.uniform(128, {.3f, .3f, .3f})});
+  const auto plain = b.layer(
+      "plain", {fill}, {}, 1, {b.blend(1, 25, 1), b.blend(128, 2, .5f)});
+  const auto proc = b.object("DataProcedural",
+                             {{"urlToSbsRes", b.text("/matfinish_rough/matfinish_rough")},
+                              {"tweaks", b.array({})}});
+  const auto filter = b.object("DataActionFilterProcedural",
+                               {{"channelTypes", b.integer(128)},
+                                {"enabled", b.boolean(true)},
+                                {"procedural", proc}});
+  const auto filtering = b.layer("filter layer", {filter}, {}, 1, {b.blend(128, 25, 1)});
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared = prepare_spsm_material(
+      sem::inspect_archive(b.archive(b.folder("root", {plain, filtering}))), options);
+  const auto &out = named(prepared, "plain");
+  require(out.blending[0] == LayerBlend::Disabled && !out.channels[0],
+          "Passthrough on a layer without filters leaves the channel to the stack below");
+  require(out.blending[2] == LayerBlend::Normal && out.opacity[2] == .5f && out.channels[2],
+          "the layer's other channels keep their own blend");
+  require(named(prepared, "filter layer").blending[2] == LayerBlend::Normal,
+          "Passthrough on a filter layer composites its native generator with Normal");
+  require(std::none_of(prepared.diagnostics.begin(),
+                       prepared.diagnostics.end(),
+                       [](const auto &d) { return d.code == "unsupported-blend-mode"; }),
+          "Passthrough on a layer is no longer reported unsupported");
+}
 void unmapped_and_named_procedurals()
 {
   Builder b;
@@ -2464,6 +2494,7 @@ int main(int argc, char **argv)
     unmapped_and_named_procedurals();
     recorded_mask_strokes();
     anchors_and_references();
+    layer_passthrough();
     procedural_output_channels();
     mixed_bitmap_actions();
     mixed_bitmap_actions(true);

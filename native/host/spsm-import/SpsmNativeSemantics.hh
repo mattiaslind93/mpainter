@@ -1119,6 +1119,10 @@ class Lowerer {
   }
   void channel(TextureLayer &out, int channel)
   {
+    // A channel whose layer blend is Disabled (authored Disable, or Passthrough on a
+    // layer without filters) stays off; its effects do not reach the stack.
+    if ((channel == 5 ? out.ao_blending : out.blending[channel]) == LayerBlend::Disabled)
+      return;
     if (channel == 5) {
       out.ao_enabled = true;
       result.material.set.ao_channel = true;

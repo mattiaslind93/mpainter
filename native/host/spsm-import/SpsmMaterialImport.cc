@@ -2,8 +2,10 @@
 #include "SpsmMaterialImport.hh"
 #include "SpsmNativeSemantics.hh"
 #include "ResourceAvailability.hh"
+#include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <map>
 
 namespace bts {
@@ -268,7 +270,8 @@ struct Compiler {
                 float &op,
                 LayerBlend &mode,
                 bool folder,
-                bool initial_fill = false)
+                bool initial_fill = false,
+                std::optional<LayerBlend> layer_passthrough = {})
   {
     bool okay = true, found = false;
     for (const auto &row : rows) {
@@ -286,7 +289,16 @@ struct Compiler {
       }
       found = true;
       const auto raw = bits(row.source_mode);
-      const auto mapped = raw ? mapped_blend(*raw, c, folder) : std::nullopt;
+      auto mapped = raw ? mapped_blend(*raw, c, folder) : std::nullopt;
+      if (raw && *raw == 25 && !folder && layer_passthrough) {
+        mapped = layer_passthrough;
+        diagnostic(row.source,
+                   SpsmDiagnosticKind::Assumption,
+                   "layer-passthrough",
+                   *layer_passthrough == LayerBlend::Disabled ?
+                       "Passthrough on a layer without filters passes the channel through unchanged (native Disabled)" :
+                       "Passthrough on a filter layer: its native generators are composited with Normal; true filters on the stack below are not evaluated");
+      }
       const bool identity = raw && (*raw == 1 || *raw == 2 || (c == 4 && *raw == 10) ||
                                     (c == 5 && *raw == 4) || (c == 3 && *raw == 27));
       if (!mapped || (initial_fill && !identity)) {
@@ -303,10 +315,18 @@ struct Compiler {
   }
   void layer_blending(const sem::Layer &src, TextureLayer &out)
   {
+    // A layer in Passthrough ignores its own content and applies its filters to the
+    // stack below. Without filters that is the stack below unchanged.
+    const bool filters = std::any_of(src.actions.begin(), src.actions.end(), [&](std::size_t i) {
+      const auto &a = ir.actions.at(i);
+      return boolean(a.enabled, true) && (a.kind == sem::ActionKind::ProceduralFilter ||
+                                          a.kind == sem::ActionKind::Levels);
+    });
+    const auto passthrough = filters ? LayerBlend::Normal : LayerBlend::Disabled;
     for (int c = 0; c < 6; ++c) {
       float op = 1;
       auto mode = LayerBlend::Normal;
-      if (!blending(src.blending, c, op, mode, src.group))
+      if (!blending(src.blending, c, op, mode, src.group, false, passthrough))
         enable(out, c, false);
       else {
         opacity(out, c) = op;
