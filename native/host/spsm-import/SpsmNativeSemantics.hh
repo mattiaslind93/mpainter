@@ -504,18 +504,28 @@ class Lowerer {
     else
       return {};
     const bool leak = name.find("leak") != name.npos || name.find("drip") != name.npos;
-    const float level = tweak(t,
-                              {"dirtlevel",
-                               "wearlevel",
-                               "peelinglevel",
-                               "rustspreading",
-                               "level",
-                               "balance",
-                               "globalbalance",
-                               "histogramposition"},
-                              e.generator == 7 ? .5f : .35f,
-                              0,
-                              1);
+    float level = tweak(t,
+                        {"dirtlevel",
+                         "wearlevel",
+                         "peelinglevel",
+                         "rustspreading",
+                         "level",
+                         "balance",
+                         "globalbalance",
+                         "histogramposition"},
+                        e.generator == 7 ? .5f : .35f,
+                        0,
+                        1);
+    // A grunge or noise texture's balance moves a threshold up its histogram, so
+    // raising it shrinks the mask. Mask generators (mg_*) keep level semantics.
+    static constexpr std::array<const char *, 5> levels{
+        "dirtlevel", "wearlevel", "peelinglevel", "rustspreading", "level"};
+    static constexpr std::array<const char *, 3> thresholds{
+        "balance", "globalbalance", "histogramposition"};
+    const auto has = [&](const char *n) { return t.contains(n); };
+    if (name.find("mg_") == name.npos && std::none_of(levels.begin(), levels.end(), has) &&
+        std::any_of(thresholds.begin(), thresholds.end(), has))
+      level = 1 - level;
     e.contrast = 1 + 7 * tweak(t,
                                {"dirtcontrast",
                                 "wearcontrast",
@@ -742,6 +752,28 @@ class Lowerer {
           channels |= mask(field(id, "channelTypes"));
     return channels ? channels : ~std::uint64_t(0);
   }
+  // Fill projection 2 is read as tri-planar: it is what the procedural grunges of
+  // smart masks use, and projection 6 carries the grid of a warp projection. The
+  // native grunge has its own tri-planar mode; other projections keep UV.
+  void projected(const sem::Action &action, MeshGeneratorSettings &settings)
+  {
+    const auto projection = field(action.source, "projection");
+    if (!projection || mask(projection) == 0)
+      return;
+    if (mask(projection) == 2) {
+      settings.triplanar_grunge = true;
+      note(*projection,
+           SpsmDiagnosticKind::Assumption,
+           "native-procedural-triplanar",
+           "Fill projection 2 is read as tri-planar; the native generator samples its grunge tri-planar in object space");
+      return;
+    }
+    note(
+        *projection,
+        SpsmDiagnosticKind::Assumption,
+        "native-procedural-projection",
+        "Authored procedural projection has no direct native graph mapping; native generator coordinates are used and the original projection value is retained");
+  }
   const sem::Procedural *procedure(NodeId id) const
   {
     const auto found = procedurals.find(id);
@@ -866,13 +898,6 @@ class Lowerer {
       e.fill = (*value)[0];
     }
     else if (source.kind == sem::Source::Kind::Procedural && source.procedural) {
-      if (const auto projection = field(action.source, "projection");
-          projection && mask(projection) != 0)
-        note(
-            *projection,
-            SpsmDiagnosticKind::Assumption,
-            "native-procedural-projection",
-            "Authored procedural projection has no direct native graph mapping; native generator coordinates are used and the original projection value is retained");
       const auto proc = procedure(*source.procedural);
       if (!proc)
         return false;
@@ -881,6 +906,7 @@ class Lowerer {
         unmapped(*proc, "generator");
         return false;
       }
+      projected(action, *settings);
       const auto pname = package(*proc);
       e.kind = MaskEffectKind::Generator;
       static_cast<MeshGeneratorSettings &>(e) = *settings;
@@ -1056,11 +1082,12 @@ class Lowerer {
                 const auto proc = procedure(*source.procedural);
                 if (!proc)
                   continue;
-                const auto settings = generator(*proc);
+                auto settings = generator(*proc);
                 if (!settings) {
                   unmapped(*proc, "generator");
                   continue;
                 }
+                projected(a, *settings);
                 e.kind = ContentEffectKind::Generator;
                 static_cast<MeshGeneratorSettings &>(e) = *settings;
                 e.name = package(*proc);

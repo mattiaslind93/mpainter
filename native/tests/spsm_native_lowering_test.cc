@@ -1275,6 +1275,45 @@ void legacy_mask_color_slot()
                       prepared.diagnostics.end(),
                       [](const auto &d) { return d.code == "native-mask-color-slot"; }),
           "the slot reading is reported");
+
+  Builder t;
+  const auto grunge = t.object("DataProcedural",
+                               {{"urlToSbsRes", t.text("/grunge_rust_fine/grunge_rust_fine")},
+                                {"tweaks", t.array({})}});
+  const auto triplanar_fill = t.object(
+      "DataActionFill",
+      {{"channelTypes", t.integer(0)},
+       {"enabled", t.boolean(true)},
+       {"sources",
+        t.array({t.object("DataSourceProcedural",
+                          {{"channelTypes", t.integer(0)}, {"procedural", grunge}})})},
+       {"projection", t.integer(2)}});
+  const auto spots = t.layer("spots", {t.fill({t.uniform(1, {.1f, .2f, .2f})})}, {triplanar_fill}, 0);
+  const auto projected =
+      prepare_spsm_material(sem::inspect_archive(t.archive(t.folder("root", {spots}))), options);
+  const auto &mask = *named(projected, "spots").mask;
+  require(mask.effects.size() == 1 && mask.effects[0].triplanar_grunge,
+          "a projection 2 procedural mask fill samples its grunge tri-planar");
+
+  Builder g;
+  const auto balance = [&](const char *package, float value) {
+    const auto tweak = g.object("DataTweakFloat",
+                                {{"identifier", g.text("balance")}, {"value", g.scalar(value)}});
+    const auto proc = g.object(
+        "DataProcedural", {{"urlToSbsRes", g.text(package)}, {"tweaks", g.array({tweak})}});
+    return g.fill({g.object("DataSourceProcedural",
+                            {{"channelTypes", g.integer(0)}, {"procedural", proc}})});
+  };
+  const auto low = g.layer("low", {g.fill({g.uniform(1, {.5f, .5f, .5f})})},
+                           {balance("/grunge_concrete_burnt/grunge_concrete_burnt", .25f)}, 0);
+  const auto editor = g.layer("editor", {g.fill({g.uniform(1, {.5f, .5f, .5f})})},
+                              {balance("/mg_mask_editor/mg_mask_editor", .25f)}, 0);
+  const auto balanced = prepare_spsm_material(
+      sem::inspect_archive(g.archive(g.folder("root", {low, editor}))), options);
+  require(std::abs(named(balanced, "low").mask->effects[0].bias - .25f) < 1e-6f,
+          "a low grunge balance gives a wide mask (balance is a histogram threshold)");
+  require(std::abs(named(balanced, "editor").mask->effects[0].bias + .25f) < 1e-6f,
+          "a mask generator's balance keeps level semantics");
 }
 void unmapped_and_named_procedurals()
 {
