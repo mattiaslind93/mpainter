@@ -1310,8 +1310,8 @@ void legacy_mask_color_slot()
                               {balance("/mg_mask_editor/mg_mask_editor", .25f)}, 0);
   const auto balanced = prepare_spsm_material(
       sem::inspect_archive(g.archive(g.folder("root", {low, editor}))), options);
-  require(std::abs(named(balanced, "low").mask->effects[0].bias - .25f) < 1e-6f,
-          "a low grunge balance gives a wide mask (balance is a histogram threshold)");
+  require(std::abs(named(balanced, "low").mask->effects[0].bias + .25f) < 1e-6f,
+          "a grunge balance keeps level semantics: low balance, narrow mask");
   require(std::abs(named(balanced, "editor").mask->effects[0].bias + .25f) < 1e-6f,
           "a mask generator's balance keeps level semantics");
 

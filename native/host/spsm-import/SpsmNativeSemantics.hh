@@ -505,28 +505,18 @@ class Lowerer {
     else
       return {};
     const bool leak = name.find("leak") != name.npos || name.find("drip") != name.npos;
-    float level = tweak(t,
-                        {"dirtlevel",
-                         "wearlevel",
-                         "peelinglevel",
-                         "rustspreading",
-                         "level",
-                         "balance",
-                         "globalbalance",
-                         "histogramposition"},
-                        e.generator == 7 ? .5f : .35f,
-                        0,
-                        1);
-    // A grunge or noise texture's balance moves a threshold up its histogram, so
-    // raising it shrinks the mask. Mask generators (mg_*) keep level semantics.
-    static constexpr std::array<const char *, 5> levels{
-        "dirtlevel", "wearlevel", "peelinglevel", "rustspreading", "level"};
-    static constexpr std::array<const char *, 3> thresholds{
-        "balance", "globalbalance", "histogramposition"};
-    const auto has = [&](const char *n) { return t.contains(n); };
-    if (name.find("mg_") == name.npos && std::none_of(levels.begin(), levels.end(), has) &&
-        std::any_of(thresholds.begin(), thresholds.end(), has))
-      level = 1 - level;
+    const float level = tweak(t,
+                              {"dirtlevel",
+                               "wearlevel",
+                               "peelinglevel",
+                               "rustspreading",
+                               "level",
+                               "balance",
+                               "globalbalance",
+                               "histogramposition"},
+                              e.generator == 7 ? .5f : .35f,
+                              0,
+                              1);
     e.contrast = 1 + 7 * tweak(t,
                                {"dirtcontrast",
                                 "wearcontrast",
