@@ -155,7 +155,7 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
       validate_options();
   };
 
-  layout->addWidget(section(tr("Project Settings"), this));
+  layout->addWidget(section(tr("Project settings"), this));
   auto *settings = new QFormLayout;
   settings->setContentsMargins(16, 0, 0, 0);
   settings->setHorizontalSpacing(14);
@@ -198,7 +198,7 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
   layout->addWidget(usd_);
   units_ = new UnitsPanel(mesh_path_, {}, {}, this);
   layout->addWidget(units_);
-  layout->addWidget(section(tr("UV Tile Settings (UDIMs)"), this));
+  layout->addWidget(section(tr("UV tile settings (UDIMs)"), this));
   auto *uv_settings = new QVBoxLayout;
   uv_settings->setContentsMargins(16, 0, 0, 0);
   uv_settings->setSpacing(8);

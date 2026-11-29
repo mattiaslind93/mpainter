@@ -32,7 +32,7 @@ bool configure_project_mesh(QWidget *parent,
 {
   QDialog dialog(parent);
   dialog.setObjectName("projectConfigurationDialog");
-  dialog.setWindowTitle("Project Configuration");
+  dialog.setWindowTitle("Project configuration");
   dialog.resize(540, 650);
   auto *outer = new QVBoxLayout(&dialog);
   auto *scroll = new QScrollArea(&dialog);

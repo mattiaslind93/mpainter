@@ -500,7 +500,7 @@ void browse_blend_asset_library(QWidget *owner, BlendAssetBrowserHooks hooks)
     choices.append("Choose a .blend file…");
     bool accepted = false;
     const auto choice = QInputDialog::getItem(owner,
-                                              "Material Libraries",
+                                              "Material libraries",
                                               "Choose an explicitly configured library",
                                               choices,
                                               0,

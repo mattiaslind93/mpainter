@@ -350,7 +350,7 @@ if (use_workspace) {
     viewport->end_paint(false);
     const QString path = bts::FileDialog::getOpenFileName(
         workspace,
-        "Open Reference Image",
+        "Open reference image",
         viewport->reference_image.path,
         "Images (*.png *.jpg *.jpeg *.webp *.tif *.tiff *.tga *.bmp *.exr *.hdr)");
     if (path.isEmpty())
