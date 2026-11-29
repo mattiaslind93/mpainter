@@ -1381,6 +1381,69 @@ void legacy_mask_color_slot()
                   (*e.generator_color)[2] > 0,
               "each camouflage band adds its own colour");
 }
+void recorded_mask_strokes()
+{
+  const auto stamps = spsm_stroke_stamps({{.1, .5}, {.32, .5}, {.32, .6}}, .05);
+  require(stamps.size() == 7 && std::abs(stamps[4][0] - .3) < 1e-9 &&
+              std::abs(stamps[5][1] - .53) < 1e-9 && std::abs(stamps[6][1] - .58) < 1e-9,
+          "stamps follow the path at the recorded spacing, across segments");
+  require(spsm_stroke_stamps({{.4, .4}}, .05).size() == 1, "a single point is one dab");
+
+  Builder b;
+  const auto key = [&](float x, float y) {
+    return b.object("DataStrokeKey", {{"position", b.add([&] {
+                                         s::FloatValues v;
+                                         v.count = 2;
+                                         v.values[0] = x;
+                                         v.values[1] = y;
+                                         return v;
+                                       }())}});
+  };
+  const auto shape = b.object(
+      "DataProcedural",
+      {{"urlToSbsRes", b.text("/shape/shape")},
+       {"tweaks", b.array({b.object("DataTweakFloat",
+                                    {{"identifier", b.text("hardness")},
+                                     {"value", b.scalar(.8f)}})})}});
+  const auto emitter = b.object("DataEmitterStroke", {{"spacing", b.scalar(.2f)}});
+  const auto brush = b.object("DataBrush",
+                              {{"brushSize", b.scalar(.1f)},
+                               {"flow", b.scalar(1)},
+                               {"stampsEmitter", emitter}});
+  const auto stroke = b.object(
+      "DataStroke",
+      {{"viewType", b.integer(1)}, {"points", b.array({key(.25f, .75f), key(.75f, .75f)})}});
+  const auto paint = b.object(
+      "DataActionPaint",
+      {{"enabled", b.boolean(true)},
+       {"opacity", b.scalar(1)},
+       {"brush", brush},
+       {"sourceColor", b.array({b.uniform(0, {1, 1, 1})})},
+       {"sourceTransparent",
+        b.array({b.object("DataSourceProcedural",
+                          {{"channelTypes", b.integer(0)}, {"procedural", shape}})})},
+       {"strokes", b.array({stroke})}});
+  const auto layer = b.layer("painted", {b.fill({b.uniform(1, {.5f, .2f, .1f})})}, {paint}, 0);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  const auto &mask = *named(prepared, "painted").mask;
+  require(mask.effects.size() == 1 && mask.effects[0].kind == MaskEffectKind::Paint,
+          "a recorded mask stroke becomes a native Paint mask effect");
+  const auto &pixels = mask.effects[0].paint.pixels;
+  const int size = mask.effects[0].paint.resolution;
+  const auto at = [&](double u, double v) {
+    const auto ink = pixels.sample(2, int(u * size), int(v * size));
+    return ink[3] > 0 ? ink[0] / ink[3] * ink[3] : 0.f;
+  };
+  require(at(.5, .75) > .99f && at(.25, .75) > .99f, "the stroke covers its path in UV");
+  require(at(.5, .25) == 0 && at(.5, .83) == 0, "the mask is empty away from the stroke");
+  require(std::none_of(prepared.diagnostics.begin(),
+                       prepared.diagnostics.end(),
+                       [](const auto &d) { return d.code == "native-subaction-omitted"; }),
+          "the paint action is no longer skipped");
+}
 void unmapped_and_named_procedurals()
 {
   Builder b;
@@ -2357,6 +2420,7 @@ int main(int argc, char **argv)
     normal_map_combine();
     legacy_mask_color_slot();
     unmapped_and_named_procedurals();
+    recorded_mask_strokes();
     procedural_output_channels();
     mixed_bitmap_actions();
     mixed_bitmap_actions(true);

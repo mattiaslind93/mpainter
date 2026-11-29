@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "SpsmPaintReplay.hh"
 #include "SpsmMaterialImport.hh"
 #include "SpsmLevelsParser.hh"
 #include <QCryptographicHash>
@@ -11,6 +12,8 @@
 extern int qInitResources_builtin_grunges();
 namespace bts {
 namespace spsm_native_detail {
+// Mask strokes rasterize at this size; masks resample to the document size.
+inline constexpr int spsm_paint_resolution = 2048;
 namespace sem = spsm::semantic;
 inline std::shared_ptr<FillTexture> spsm_grunge_texture(std::string_view hint)
 {
@@ -877,6 +880,86 @@ class Lowerer {
         "native-procedural-projection",
         "Authored procedural projection has no direct native graph mapping; native generator coordinates are used and the original projection value is retained");
   }
+  // A recorded mask stroke (2D/UV view) replayed with mPainter's round brush into a
+  // Paint mask effect. Brush alphas other than the plain shape are drawn round.
+  bool mask_paint(const sem::Action &action, TextureLayer &out, float inherited)
+  {
+    const auto brush_id = field(action.source, "brush");
+    const auto strokes_id = field(action.source, "strokes");
+    const auto strokes = strokes_id ? std::get_if<spsm::Array>(&node(*strokes_id).value) : nullptr;
+    if (!brush_id || !strokes)
+      return false;
+    const auto first = [&](std::optional<NodeId> id, float fallback) {
+      return float(number(id).value_or(fallback));
+    };
+    SpsmPaintBrush brush;
+    brush.diameter = first(field(*brush_id, "brushSize"), .1f);
+    brush.flow = first(field(*brush_id, "flow"), 1);
+    if (const auto emitter = field(*brush_id, "stampsEmitter"))
+      brush.spacing = first(field(*emitter, "spacing"), .2f);
+    else
+      brush.spacing = .1f;
+    if (const auto colors = field(action.source, "sourceColor"))
+      if (const auto list = std::get_if<spsm::Array>(&node(*colors).value); list && !list->elements.empty())
+        if (const auto source = sources.find(list->elements.front()); source != sources.end())
+          if (const auto value = uniform(*source->second, 2))
+            brush.value = (*value)[0];
+    bool round_alpha = false;
+    if (const auto alphas = field(action.source, "sourceTransparent"))
+      if (const auto list = std::get_if<spsm::Array>(&node(*alphas).value); list && !list->elements.empty())
+        if (const auto proc_id = field(list->elements.front(), "procedural"))
+          if (const auto proc = procedure(*proc_id)) {
+            const auto t = tweaks(*proc);
+            if (package_is(package(*proc), "shape")) {
+              brush.hardness = tweak(t, {"hardness"}, 0, 0, 1);
+              round_alpha = true;
+            }
+            else
+              brush.hardness = .3f;
+          }
+    std::vector<std::vector<std::array<double, 2>>> paths;
+    std::size_t skipped_views = 0;
+    for (const auto stroke : strokes->elements) {
+      if (mask(field(stroke, "viewType"), 1) != 1) {
+        ++skipped_views;
+        continue;
+      }
+      const auto points = field(stroke, "points");
+      const auto list = points ? std::get_if<spsm::Array>(&node(*points).value) : nullptr;
+      if (!list)
+        continue;
+      std::vector<std::array<double, 2>> path;
+      for (const auto key : list->elements)
+        if (const auto position = field(key, "position"))
+          if (const auto v = std::get_if<spsm::FloatValues>(&node(*position).value); v && v->count == 2)
+            path.push_back({v->values[0], v->values[1]});
+      if (!path.empty())
+        paths.push_back(std::move(path));
+    }
+    if (skipped_views)
+      note(action.source,
+           SpsmDiagnosticKind::Omission,
+           "native-paint-view",
+           "Strokes recorded in the 3D view are not replayed; only 2D (UV view) strokes are");
+    if (paths.empty())
+      return false;
+    MaskEffect e;
+    e.kind = MaskEffectKind::Paint;
+    e.name = "Paint";
+    if (!spsm_replay_mask_strokes(e.paint, paths, brush, spsm_paint_resolution))
+      return false;
+    const auto [op, mode] = blending(action, 2, true);
+    e.opacity = op * inherited * std::clamp(float(number(field(action.source, "opacity")).value_or(1)), 0.f, 1.f);
+    e.blending = mode;
+    out.mask->effects.push_back(std::move(e));
+    note(action.source,
+         SpsmDiagnosticKind::Assumption,
+         "native-paint-replay",
+         round_alpha ?
+             "Recorded UV strokes replayed with mPainter's round brush: stroke path, diameter, spacing, flow, hardness and value from the file; no pressure is recorded" :
+             "Recorded UV strokes replayed with mPainter's round brush; the source brush alpha is a procedural graph and is drawn as a round soft dab");
+    return true;
+  }
   const sem::Procedural *procedure(NodeId id) const
   {
     const auto found = procedurals.find(id);
@@ -1317,6 +1400,15 @@ class Lowerer {
         }
         catch (const SpsmLevelsUnsupported &) {
         }
+      }
+      else if (a.kind == sem::ActionKind::Paint) {
+        if (is_mask)
+          any = mask_paint(a, out, current.opacity[0]);
+        else
+          note(a.source,
+               SpsmDiagnosticKind::Omission,
+               "native-content-paint",
+               "Recorded content strokes are not replayed yet; mask strokes are");
       }
       else if (a.kind == sem::ActionKind::ProceduralFilter) {
         const auto ref = field(a.source, "procedural");
