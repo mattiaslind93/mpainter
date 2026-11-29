@@ -140,7 +140,7 @@ struct Lower {
   void note(s::NodeId id, SpsmDiagnosticKind kind, std::string_view code, std::string_view detail)
   {
     add(sizeof(SpsmImportDiagnostic) * 2);
-    result.diagnostics.push_back({pi, id, kind, code, detail});
+    result.diagnostics.push_back({pi, id, kind, code, std::string(detail)});
     result.partial = true;
     result.appearance_verified = false;
   }

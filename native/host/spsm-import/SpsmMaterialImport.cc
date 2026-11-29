@@ -146,7 +146,7 @@ struct Compiler {
                   std::optional<std::size_t> preset = {})
   {
     sizes.items<SpsmImportDiagnostic>();
-    result.diagnostics.push_back({preset.value_or(pi), id, kind, code, detail});
+    result.diagnostics.push_back({preset.value_or(pi), id, kind, code, std::string(detail)});
     if (kind != SpsmDiagnosticKind::SourceMetadata)
       result.partial = true;
   }

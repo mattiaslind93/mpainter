@@ -88,7 +88,7 @@ class Lowerer {
   std::shared_ptr<const LinearColorTransform> color_boundary;
   bool boundary_emitted = false;
   std::array<bool, 6> seen_content{};
-  std::set<NodeId> consumed_colors;
+  std::set<NodeId> consumed_colors, reported_unmapped;
   void emit_boundary(TextureLayer &out)
   {
     if (color_boundary && !boundary_emitted) {
@@ -158,9 +158,22 @@ class Lowerer {
   }
   void note(NodeId source, SpsmDiagnosticKind kind, std::string_view code, std::string_view detail)
   {
-    result.diagnostics.push_back({*result.source->primary_preset, source, kind, code, detail});
+    result.diagnostics.push_back(
+        {*result.source->primary_preset, source, kind, code, std::string(detail)});
     if (kind != SpsmDiagnosticKind::SourceMetadata)
       result.partial = true;
+  }
+  // A package with no native equivalent is skipped, never dropped silently: the
+  // report names it so the artist can see what is missing.
+  void unmapped(const sem::Procedural &proc, std::string_view role)
+  {
+    if (!reported_unmapped.insert(proc.source).second)
+      return;
+    note(proc.source,
+         SpsmDiagnosticKind::Omission,
+         "native-procedural-unmapped",
+         "No native equivalent for " + std::string(role) + " '" + package(proc) +
+             "'; skipped, original graph retained in source");
   }
   void lowered(NodeId source)
   {
@@ -470,8 +483,10 @@ class Lowerer {
       e.generator = 8;
     else if (name.find("curvature") != name.npos || name.find("edge_blur") != name.npos)
       e.generator = 2;
-    else if (name.find("ambient_occlusion") != name.npos)
+    else if (name.find("ambient_occlusion") != name.npos || name.find("hbao") != name.npos)
       e.generator = 3;
+    else if (name.find("gradient") != name.npos)
+      e.generator = 1;  // Nearest native ramp: the world-height gradient.
     else if (name.find("grunge") != name.npos || name.find("noise") != name.npos ||
              name.find("spots") != name.npos || name.find("cloud") != name.npos ||
              name.find("perlin") != name.npos || name.find("cells") != name.npos ||
@@ -479,7 +494,9 @@ class Lowerer {
              name.find("matfinish_rough") != name.npos ||
              name.find("microscope_view") != name.npos || name.find("concrete") != name.npos ||
              name.find("alpha_dirt") != name.npos || name.find("leak") != name.npos ||
-             name.find("drip") != name.npos || name.find("stain") != name.npos)
+             name.find("drip") != name.npos || name.find("stain") != name.npos ||
+             name.find("marble") != name.npos || name.find("crease") != name.npos ||
+             name.find("wool") != name.npos || name.find("weave") != name.npos)
       e.generator = 7;
     else
       return {};
@@ -648,7 +665,10 @@ class Lowerer {
     const auto name = package(proc);
     const auto t = tweaks(proc);
     FilterSettings f;
-    if (name.find("hsl_perceptive") != name.npos) {
+    if (name == "/invert/invert" || name == "invert/invert") {
+      f.resource = 1;
+    }
+    else if (name.find("hsl_perceptive") != name.npos) {
       f.resource = 4;
       f.hue = tweak(t, {"hue", "hueshift"}, 0, -1, 1);
       f.saturation = 2 * tweak(t, {"saturation"}, .5f, 0, 1);
@@ -842,8 +862,10 @@ class Lowerer {
       if (!proc)
         return false;
       auto settings = generator(*proc);
-      if (!settings)
+      if (!settings) {
+        unmapped(*proc, "generator");
         return false;
+      }
       const auto pname = package(*proc);
       e.kind = MaskEffectKind::Generator;
       static_cast<MeshGeneratorSettings &>(e) = *settings;
@@ -1012,8 +1034,10 @@ class Lowerer {
                 if (!proc)
                   continue;
                 const auto settings = generator(*proc);
-                if (!settings)
+                if (!settings) {
+                  unmapped(*proc, "generator");
                   continue;
+                }
                 e.kind = ContentEffectKind::Generator;
                 static_cast<MeshGeneratorSettings &>(e) = *settings;
                 e.name = package(*proc);
@@ -1207,6 +1231,8 @@ class Lowerer {
                   "Native scalar generator is mixed at this filter action's position on each selected supported channel; proprietary multi-output colors and input graph processing are not evaluated, and authored layer base/mask values remain unchanged");
             }
           }
+          else
+            unmapped(*proc, "filter");
         }
       }
       if (any)

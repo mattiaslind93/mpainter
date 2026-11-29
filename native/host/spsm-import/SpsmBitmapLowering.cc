@@ -151,7 +151,7 @@ struct Lower {
             std::string_view detail)
   {
     add(sizeof(SpsmImportDiagnostic) * 2);
-    result.diagnostics.push_back({pi, source, kind, code, detail});
+    result.diagnostics.push_back({pi, source, kind, code, std::string(detail)});
     result.partial = true;
     result.appearance_verified = false;
   }

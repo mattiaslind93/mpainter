@@ -1180,6 +1180,57 @@ void grouped_action_mixes()
   std::cout
       << "PASS nested group mixes: independent channel opacity, Disabled channels, ordered Fill/Levels/HSL/grunge, sibling scope, scalar all-channel mask groups, codec and independent CPU arithmetic\n";
 }
+void unmapped_and_named_procedurals()
+{
+  Builder b;
+  const auto filter = [&](const char *uri) {
+    const auto proc =
+        b.object("DataProcedural", {{"urlToSbsRes", b.text(uri)}, {"tweaks", b.array({})}});
+    return b.object("DataActionFilterProcedural",
+                    {{"channelTypes", b.integer(1)},
+                     {"enabled", b.boolean(true)},
+                     {"procedural", proc},
+                     {"perChannelBlending", b.array({b.blend(1, 2, 1)})}});
+  };
+  const auto initial = b.fill({b.uniform(1, {.2f, .3f, .4f})});
+  const auto mask = b.fill({b.uniform(0, {1, 1, 1})});
+  const auto layer = b.layer("named",
+                             {initial,
+                              filter("/invert/invert?version=a.sbsar"),
+                              filter("/marble_fine/marble_fine?version=b.sbsar"),
+                              filter("/gradient_linear_1/gradient_linear_1?version=c.sbsar"),
+                              filter("/matfx_hbao/matfx_hbao?version=d.sbsar"),
+                              filter("/mask_outline/mask_outline?version=e.sbsar")},
+                             {mask},
+                             1);
+  auto options = color_policy();
+  options.native_actions = true;
+  const auto prepared =
+      prepare_spsm_material(sem::inspect_archive(b.archive(b.folder("root", {layer}))), options);
+  const auto &out = named(prepared, "named");
+  std::vector<std::pair<ContentEffectKind, int>> kinds;
+  for (const auto &e : out.effects)
+    if (e.kind == ContentEffectKind::Filter)
+      kinds.push_back({e.kind, e.filter.resource});
+    else if (e.kind == ContentEffectKind::Generator)
+      kinds.push_back({e.kind, e.generator});
+  const std::vector<std::pair<ContentEffectKind, int>> expected{
+      {ContentEffectKind::Filter, 1},
+      {ContentEffectKind::Generator, 7},
+      {ContentEffectKind::Generator, 1},
+      {ContentEffectKind::Generator, 3}};
+  require(kinds == expected, "invert, marble, gradient and hbao map to their native equivalents");
+  int unmapped = 0;
+  for (const auto &d : prepared.diagnostics)
+    if (d.code == "native-procedural-unmapped") {
+      ++unmapped;
+      require(d.kind == SpsmDiagnosticKind::Omission &&
+                  d.detail.find("'/mask_outline/mask_outline'") != std::string::npos,
+              "unmapped filter is reported by package name");
+    }
+  require(unmapped == 1, "exactly the unmapped filter is reported");
+  require(prepared.partial, "an unmapped filter marks the import partial");
+}
 void ordered_generator_filters()
 {
   Builder b;
@@ -2102,6 +2153,7 @@ int main(int argc, char **argv)
     procedural_color_controls();
     grouped_action_mixes();
     ordered_generator_filters();
+    unmapped_and_named_procedurals();
     mixed_bitmap_actions();
     mixed_bitmap_actions(true);
     internal_normal();
