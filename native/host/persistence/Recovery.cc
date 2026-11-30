@@ -3,6 +3,7 @@
 #include "Recovery.hh"
 #include <QDateTime>
 #include <QDialog>
+#include <QLocale>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
@@ -148,13 +149,28 @@ QString choose_recovery(QWidget *parent, const RecoveryStore &store)
       &dialog));
   auto *list = new QListWidget(&dialog);
   list->setObjectName("recoverySnapshots");
+  // Long paths are cut in the middle so the folder and the file name both stay
+  // readable; the full path is in each row's tooltip. No sideways scrolling.
+  list->setTextElideMode(Qt::ElideMiddle);
+  list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  list->setWordWrap(false);
   layout->addWidget(list, 1);
   for (const auto &entry : store.entries()) {
     const auto name = entry.source.isEmpty() ? QString("Untitled") :
                                                QFileInfo(entry.source).fileName();
-    auto *item = new QListWidgetItem(name + " — " + entry.time + "\n" +
-                                         (entry.source.isEmpty() ? entry.path : entry.source),
-                                     list);
+    const QString path = entry.source.isEmpty() ? entry.path : entry.source;
+    // Stored in UTC with milliseconds; shown in the user's own time and format.
+    QString when = entry.time;
+    QDateTime stamp = QDateTime::fromString(entry.time, Qt::ISODateWithMs);
+    if (!stamp.isValid())
+      stamp = QDateTime::fromString(entry.time, Qt::ISODate);
+    if (stamp.isValid())
+      when = QLocale().toString(stamp.toLocalTime(), QLocale::ShortFormat);
+    auto *item = new QListWidgetItem(
+        name + "\n" + when + "  ·  " + QDir::toNativeSeparators(QFileInfo(path).absolutePath()),
+        list);
+    item->setToolTip(path);
+    item->setSizeHint(QSize(0, 40));
     item->setData(Qt::UserRole, entry.path);
   }
   if (list->count())

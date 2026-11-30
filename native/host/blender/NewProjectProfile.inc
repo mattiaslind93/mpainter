@@ -46,7 +46,7 @@ R"profile({
     "shadow_resolution_scale": 1.0,
     "shadow_step_count": 6,
     "taa_render_samples": 64,
-    "taa_samples": 12,
+    "taa_samples": 32,
     "use_bokeh_jittered": false,
     "use_fast_gi": true,
     "use_overscan": false,

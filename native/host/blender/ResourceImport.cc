@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "LongOperationCancel.hh"
+#include "DialogSizing.hh"
 #include "Theme.hh"
 #include "BrushPreset.hh"
 #include "ResourceImport.hh"
@@ -60,7 +61,6 @@ std::optional<StudioAsset> choose_resource_import(QWidget *parent,
   ImportDialog dialog(parent);
   dialog.setObjectName("resourceImportDialog");
   dialog.setWindowTitle("Import resources");
-  dialog.resize(560, 545);
   auto *layout = new QVBoxLayout(&dialog);
   // Policy controls can exceed a small laptop's height. Keep progress and the
   // cancel/import buttons visible while only the resource form scrolls.
@@ -361,6 +361,7 @@ std::optional<StudioAsset> choose_resource_import(QWidget *parent,
   });
   if (!initial_path.isEmpty())
     path->setText(initial_path);
+  bts::fit_dialog_to_scroll_content(dialog, *scroll, QSize(560, 545));
   return dialog.exec() == QDialog::Accepted ? result : std::nullopt;
 }
 }  // namespace bts

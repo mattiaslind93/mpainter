@@ -63,14 +63,23 @@ std::optional<std::vector<TextureSet>> choose_texture_set_assignment(
   TextureSetAssignment pending(document.texture_sets(), order);
   QDialog dialog(parent);
   dialog.setObjectName("textureSetReassignmentDialog");
-  dialog.setWindowTitle("Texture Sets Reassignment");
-  dialog.resize(650, 430);
+  // Same name as the menu command that opens it.
+  dialog.setWindowTitle("Reassign Texture Sets");
+  dialog.setMinimumWidth(600);
   auto *layout = new QVBoxLayout(&dialog);
+  layout->setContentsMargins(16, 16, 16, 16);
+  layout->setSpacing(12);
+  // Three columns with each heading 8 px above its column; the rows sit at the
+  // top and the spare height goes below them, so headings never float.
   auto *grid = new QGridLayout;
+  grid->setHorizontalSpacing(16);
+  grid->setVerticalSpacing(8);
   layout->addLayout(grid, 1);
-  grid->addWidget(new QLabel("Disabled Texture Sets", &dialog), 0, 0);
-  grid->addWidget(new QLabel("Project Texture Sets", &dialog), 0, 1);
-  grid->addWidget(new QLabel("Mesh Materials", &dialog), 0, 2);
+  grid->addWidget(new QLabel("Disabled Texture Sets", &dialog), 0, 0, Qt::AlignBottom);
+  grid->addWidget(new QLabel("Project Texture Sets", &dialog), 0, 1, Qt::AlignBottom);
+  grid->addWidget(new QLabel("Mesh materials", &dialog), 0, 2, Qt::AlignBottom);
+  for (int column = 0; column < 3; ++column)
+    grid->setColumnStretch(column, 1);
   auto *disabled = new SetList(&dialog);
   disabled->setObjectName("disabledTextureSets");
   disabled->setDragEnabled(true);
@@ -83,7 +92,7 @@ std::optional<std::vector<TextureSet>> choose_texture_set_assignment(
     for (const auto &set : document.texture_sets())
       choice->addItem(QString::fromStdString(set.name), set.id.toString());
     choices.push_back(choice);
-    grid->addWidget(choice, int(row) + 1, 1);
+    grid->addWidget(choice, int(row) + 1, 1, Qt::AlignTop);
     const auto uid = pending.destinations()[row];
     const auto material = std::find_if(snapshot.materials.begin(),
                                        snapshot.materials.end(),
@@ -92,8 +101,9 @@ std::optional<std::vector<TextureSet>> choose_texture_set_assignment(
       throw std::runtime_error("Assigned mesh material disappeared");
     auto *label = new QLabel(QString::fromStdString(material->name), &dialog);
     label->setObjectName(QString("assignmentMaterial%1").arg(row));
-    grid->addWidget(label, int(row) + 1, 2);
+    grid->addWidget(label, int(row) + 1, 2, Qt::AlignTop);
   }
+  grid->setRowStretch(int(pending.state().size()) + 1, 1);
   auto *instruction = new QLabel(
       "Drag a disabled Texture Set onto a project row, or choose a set from its list. Displaced stacks remain disabled. Apply changes the bindings; Cancel keeps the project unchanged.",
       &dialog);
@@ -105,15 +115,23 @@ std::optional<std::vector<TextureSet>> choose_texture_set_assignment(
   layout->addWidget(error);
   auto *footer = new QHBoxLayout;
   layout->addLayout(footer);
+  // Undo and Redo step through the edits made here; they are plain buttons on
+  // the left so Cancel and Apply stand alone at the bottom right.
   auto *undo = new QPushButton("Undo", &dialog), *redo = new QPushButton("Redo", &dialog);
   undo->setObjectName("undoSetAssignment");
   redo->setObjectName("redoSetAssignment");
+  for (auto *step : {undo, redo}) {
+    step->setFlat(true);
+    step->setAutoDefault(false);
+  }
   footer->addWidget(undo);
   footer->addWidget(redo);
   footer->addStretch();
-  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Apply | QDialogButtonBox::Cancel,
-                                       &dialog);
-  buttons->button(QDialogButtonBox::Apply)->setObjectName("applySetAssignment");
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+  auto *apply = buttons->button(QDialogButtonBox::Ok);
+  apply->setText("Apply");
+  apply->setObjectName("applySetAssignment");
+  apply->setDefault(true);
   footer->addWidget(buttons);
   const auto refresh = [&] {
     disabled->clear();
@@ -146,7 +164,7 @@ std::optional<std::vector<TextureSet>> choose_texture_set_assignment(
   });
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   std::optional<std::vector<TextureSet>> result;
-  QObject::connect(buttons->button(QDialogButtonBox::Apply), &QPushButton::clicked, &dialog, [&] {
+  QObject::connect(apply, &QPushButton::clicked, &dialog, [&] {
     try {
       result = pending.result();
       dialog.accept();
@@ -156,6 +174,7 @@ std::optional<std::vector<TextureSet>> choose_texture_set_assignment(
     }
   });
   refresh();
+  dialog.adjustSize();
   dialog.exec();
   return result;
 }

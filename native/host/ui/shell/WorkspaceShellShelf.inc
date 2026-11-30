@@ -47,7 +47,9 @@ connect(shelf_preferences, &QToolButton::clicked, this, [this] {
   if (callbacks_.shelf_preferences_requested)
     callbacks_.shelf_preferences_requested();
 });
-auto *shelf_preferences_action = new QAction("&Preferences…", this);
+// "Settings…" is the macOS 13+ name; the role puts it in the application menu.
+auto *shelf_preferences_action = new QAction("Settings…", this);
+shelf_preferences_action->setMenuRole(QAction::PreferencesRole);
 shelf_preferences_action->setObjectName("shelfPreferencesAction");
 shelf_preferences_action->setShortcut(QKeySequence::Preferences);
 addAction(shelf_preferences_action);

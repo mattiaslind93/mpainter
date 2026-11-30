@@ -220,7 +220,7 @@ void show_preferences(QWidget *parent,
   auto *library_layout = new QVBoxLayout(library_page);
   tabs->addTab(library_page, "Material libraries");
   auto *help = new QLabel(
-      "Only paths you add here are indexed. Your Blender default Asset Library is never changed. Open them with File → Browse Blender Asset Library…",
+      "Only paths you add here are indexed. Your Blender default Asset Library is never changed. Open them with File → Import → Browse Blender Asset Library…",
       library_page);
   help->setWordWrap(true);
   library_layout->addWidget(help);

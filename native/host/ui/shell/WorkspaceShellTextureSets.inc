@@ -9,7 +9,6 @@ workspace_splitter_->setStretchFactor(0, 1);
 workspace_splitter_->setStretchFactor(1, 0);
 auto *texture_panel = new QWidget;
 texture_panel->setObjectName("textureSetPanel");
-texture_panel->setMinimumHeight(195);
 auto *texture_layout = column(texture_panel);
 auto *set_header = header(texture_panel, "Texture sets");
 auto *set_settings = new QToolButton(set_header);
@@ -66,3 +65,25 @@ connect(uv_tiles_, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *item
 uv_tiles_->setMaximumHeight(100);
 uv_tiles_->hide();
 texture_layout->addWidget(uv_tiles_);
+// The list is as tall as its rows (28 px each, at most 240 px) so the settings
+// under it get the rest of the column instead of an empty list taking 400 px.
+const auto fit_set_list = [this, texture_panel, set_header] {
+  QTimer::singleShot(0, texture_panel, [this, texture_panel, set_header] {
+    const int rows = std::max(1, texture_sets_->count());
+    const int row_height = std::max(28, texture_sets_->sizeHintForRow(0));
+    const int list = std::min(240, rows * row_height + 8);
+    texture_sets_->setFixedHeight(list);
+    int panel = set_header->sizeHint().height() + list;
+    if (!uv_tiles_->isHidden())
+      panel += uv_tiles_->maximumHeight() + texture_panel->layout()->spacing();
+    const QMargins margins = texture_panel->layout()->contentsMargins();
+    texture_panel->setMaximumHeight(panel + texture_panel->layout()->spacing() + margins.top() +
+                                    margins.bottom());
+  });
+};
+for (QAbstractItemModel *model : {texture_sets_->model(), uv_tiles_->model()}) {
+  connect(model, &QAbstractItemModel::rowsInserted, texture_panel, fit_set_list);
+  connect(model, &QAbstractItemModel::rowsRemoved, texture_panel, fit_set_list);
+  connect(model, &QAbstractItemModel::modelReset, texture_panel, fit_set_list);
+}
+fit_set_list();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "LongOperationCancel.hh"
+#include "DialogSizing.hh"
 #include "TextureExtentChoices.hh"
 #include "GPU_capabilities.hh"
 #include "GPU_state.hh"
@@ -166,7 +167,6 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   QDialog settings(parent);
   settings.setObjectName("meshBakeDialog");
   settings.setWindowTitle("Baking");
-  settings.resize(620, 620);
   auto *layout = new QVBoxLayout(&settings);
   auto *body = new QHBoxLayout;
   layout->addLayout(body, 1);
@@ -206,7 +206,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
       }
     item->setExpanded(true);
   }
-  left->addWidget(new QLabel("Mesh Maps", &settings));
+  left->addWidget(new QLabel("Mesh maps", &settings));
   auto *maps = new QListWidget(&settings);
   maps->setObjectName("bakeMapTypes");
   for (int role = 0; role < 7; ++role) {
@@ -220,7 +220,8 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   auto *common = new QWidget(scroll);
   common->setObjectName("bakeCommonParameters");
   auto *right = new QFormLayout(common);
-  auto *common_title = new QLabel("Common Parameters", common);
+  right->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+  auto *common_title = new QLabel("Common parameters", common);
   common_title->setObjectName("bakeCommonParametersTitle");
   right->addRow(common_title);
   scroll->setWidget(common);
@@ -251,11 +252,11 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   });
   auto *sampling = new QComboBox(&settings);
   sampling->setObjectName("bakeAntialiasing");
-  sampling->addItem("None (1x1)", 1);
+  sampling->addItem("1x1 (None)", 1);
   for (int size : {2, 4, 8})
-    sampling->addItem(QString("Subsampling %1x%1").arg(size), size);
+    sampling->addItem(QString("%1x%1").arg(size), size);
   sampling->setCurrentIndex(sampling->findData(initial.options.sampling));
-  right->addRow("Subsampling (antialiasing)", sampling);
+  right->addRow("Subsampling", sampling);
   auto *rays = new QSpinBox(&settings);
   rays->setObjectName("bakeSecondaryRays");
   rays->setRange(1, 512);
@@ -286,7 +287,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   dilation->setObjectName("bakeDilation");
   dilation->setRange(0, 64);
   dilation->setValue(initial.options.dilation);
-  right->addRow("Dilation Width", dilation);
+  right->addRow("Dilation", dilation);
   auto *diffusion = new QCheckBox("Apply Diffusion", &settings);
   diffusion->setObjectName("bakeDiffusion");
   diffusion->setChecked(initial.options.diffusion);
@@ -299,7 +300,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   high_files->setObjectName("bakeHighMeshes");
   high_files->addItems(initial.high_files);
   high_files->setMaximumHeight(100);
-  right->addRow("High Definition Meshes", high_files);
+  right->addRow("High definition meshes", high_files);
   auto *high_buttons = new QHBoxLayout;
   auto *add_high = new QPushButton("Add mesh…", &settings);
   add_high->setObjectName("addBakeHighMesh");
@@ -312,7 +313,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   store_bake_source_options(source_recipe, initial.source);
   auto *source_controls = new BakeSourceControls(&settings, "bake", source_recipe);
   right->addRow(source_controls);
-  auto *use_cage = new QCheckBox("Use Cage", &settings);
+  auto *use_cage = new QCheckBox("Use cage", &settings);
   use_cage->setObjectName("bakeUseCage");
   use_cage->setChecked(initial.ray.use_cage);
   right->addRow(use_cage);
@@ -324,20 +325,20 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   choose_cage->setMaximumWidth(30);
   cage_row->addWidget(cage_file);
   cage_row->addWidget(choose_cage);
-  right->addRow("Cage File", cage_row);
+  right->addRow("Cage file", cage_row);
   const auto distance = [&](const char *name, double value) {
     auto *control = new bts::NumericSpinBox(&settings);
     control->setObjectName(name);
     control->setRange(0, 10000);
-    control->setDecimals(5);
+    control->setDecimals(3);
     control->setSingleStep(.01);
     control->setValue(value);
     return control;
   };
   auto *frontal = distance("bakeFrontalDistance", initial.ray.frontal),
        *rear = distance("bakeRearDistance", initial.ray.rear);
-  right->addRow("Max Frontal Distance", frontal);
-  right->addRow("Max Rear Distance", rear);
+  right->addRow("Max frontal distance", frontal);
+  right->addRow("Max rear distance", rear);
   auto *curve_radius = distance("bakeCurvatureRadius", initial.options.curvature_radius),
        *curve_scale = distance("bakeCurvatureScale", initial.options.curvature_scale),
        *ao_distance = distance("bakeAoDistance", initial.options.ao_distance),
@@ -382,7 +383,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   average->setObjectName("bakeAverageNormals");
   average->setChecked(initial.ray.average_normals);
   right->addRow(average);
-  auto *backface = new QCheckBox("Ignore Backface", &settings);
+  auto *backface = new QCheckBox("Ignore backface", &settings);
   backface->setObjectName("bakeIgnoreBackface");
   backface->setChecked(initial.ray.ignore_backface);
   backface->setToolTip(
@@ -396,7 +397,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   cage_state();
   QObject::connect(add_high, &QPushButton::clicked, &settings, [&] {
     const auto files = bts::FileDialog::getOpenFileNames(&settings,
-                                                         "High Definition Meshes",
+                                                         "High definition meshes",
                                                          {},
                                                          bake_mesh_filter,
                                                          nullptr,
@@ -410,7 +411,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   });
   QObject::connect(choose_cage, &QPushButton::clicked, &settings, [&] {
     const auto path = bts::FileDialog::getOpenFileName(
-        &settings, "Cage File", {}, bake_mesh_filter, nullptr, QFileDialog::DontUseNativeDialog);
+        &settings, "Cage file", {}, bake_mesh_filter, nullptr, QFileDialog::DontUseNativeDialog);
     if (!path.isEmpty())
       cage_file->setText(path);
   });
@@ -447,7 +448,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   layout->addWidget(count);
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &settings);
   auto *start = buttons->button(QDialogButtonBox::Ok);
-  start->setText("Bake selected textures");
+  start->setText("Bake selected");
   start->setObjectName("startMeshBake");
   auto *save = buttons->addButton("Save settings", QDialogButtonBox::ActionRole);
   save->setObjectName("saveBakeSettings");
@@ -490,7 +491,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
     if (!selected)
       reasons << "Select at least one texture set/tile";
     if (use_cage->isChecked() && cage_file->text().trimmed().isEmpty())
-      reasons << "Select a cage file or disable Use Cage";
+      reasons << "Select a cage file or turn off Use cage";
     const auto reason = reasons.join("\n");
     start->setEnabled(reasons.isEmpty());
     start->setToolTip(reason);
@@ -525,6 +526,8 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   QObject::connect(high_files->model(), &QAbstractItemModel::rowsInserted, &settings, selection);
   QObject::connect(high_files->model(), &QAbstractItemModel::rowsRemoved, &settings, selection);
   selection();
+  settings.setMinimumWidth(840);
+  bts::fit_dialog_to_scroll_content(settings, *scroll, QSize(840, 620));
   const int accepted = settings.exec();
   if (accepted == QDialog::Rejected)
     return {};

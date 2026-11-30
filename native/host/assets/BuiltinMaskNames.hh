@@ -21,6 +21,8 @@ inline constexpr std::array builtin_mask_names{
     BuiltinMaskName{"Surface Dust", "Settled Dust", "settled-dust", 6},
     BuiltinMaskName{"Position height", "Height Fade", "height-fade", 1},
     BuiltinMaskName{"Curvature edges", "Curvature Ridge", "curvature-ridge", 2},
+    BuiltinMaskName{"Rust Mask", "Rust Mask", "rust-mask", 8},
+    BuiltinMaskName{"Drip Grime", "Drip Grime", "drip-grime", 3},
 };
 inline std::string_view restored_builtin_mask_name(std::string_view name, int generator)
 {

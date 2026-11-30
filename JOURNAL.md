@@ -2,6 +2,15 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-11-30 Dialog sizing, popovers, smart masks, EEVEE samples (fix/new-project-dialog-size)
+
+- New project is a normal titled window (application modal, like Export) instead of a sheet, sized to its whole form so nothing is cut at 1x with Physical size open, even beside a 1000x712 main window. The file path elides in the middle, the scroll bar no longer shifts the columns, and it fades in over 150 ms and out over 120 ms (Esc reverses from where the fade is). 8afff1c
+- Shared dialog sizing (DialogSizing) fits scrolling dialogs to their content and the screen; used by New project, Project settings, Channel configuration, resource import and the ribbon panel. 8afff1c
+- Bake mesh maps opens at least 840 px wide with sentence-case labels; Texture Sets list height follows its rows and the settings wrap; Output templates elide long names; Reassign Texture Sets, Recover snapshot (local time, middle elide) and the Python console background are tidied. 8afff1c
+- Property sections fold over 220 ms on a critically damped curve with the heading held still; open sections keep their natural height. The color picker opens beside the swatch that was clicked; the toolbar overflow is a rounded popover with a short fade. 8afff1c
+- Escape pressed right after Cmd+N now cancels New project even before its window has appeared; a section folded at the end of a scrolled panel keeps its heading still (the spare room goes away as you scroll up); with macOS Reduce motion on, New project, section folds and the toolbar overflow switch at once. b5c9080
+- Two built-in smart masks, Rust Mask and Drip Grime, approximated from mPainter generators and bundled CC0 grunges. New projects use 32 EEVEE viewport samples instead of 12; existing projects keep theirs. 8afff1c
+
 ## 2026-11-30 EXR color space attributes with a length prefix (fix/exr-unknown-colorspace)
 
 - EXR textures whose `colorInteropID`/`colorSpace` value is stored as an int32 length followed by the characters (the `string` layout in the OpenEXR File Layout document, here "\x06\0\0\0acescg") import in their tagged space (ACEScg) instead of failing with "Unknown input color space/interop ID". The decoder's metadata copy stopped at the first NUL; mPainter now reads the attribute from the EXR header itself, and recognizes `acescg` as well as `lin_ap1_scene`. Primaries and the Linear Rec.709/sRGB default remain only for empty or unreadable tags, with a log line. 86d6ce7, 776c278

@@ -115,8 +115,10 @@ const auto show_color_pair = [this, pair = QPointer<ColorPairWidget>(tool_rail_c
 color_picker_->shown = show_color_pair;
 secondary_color_picker_->shown = show_color_pair;
 show_color_pair();
-tool_rail_color_pair_->primary_clicked = [this] { color_picker_->open_popup(); };
-tool_rail_color_pair_->secondary_clicked = [this] { secondary_color_picker_->open_popup(); };
+tool_rail_color_pair_->primary_clicked = [this] { color_picker_->open_popup(tool_rail_color_pair_); };
+tool_rail_color_pair_->secondary_clicked = [this] {
+  secondary_color_picker_->open_popup(tool_rail_color_pair_);
+};
 tool_rail_color_pair_->swap_clicked = swap_brush_colors;
 tool_rail_color_pair_->follow(color_row_);
 metallic_row_ = new QWidget(material);

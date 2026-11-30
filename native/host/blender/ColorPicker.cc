@@ -17,6 +17,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
+#include <QScreen>
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QTabletEvent>
@@ -491,7 +492,7 @@ ColorPicker::ColorPicker(QWidget *parent) : QWidget(parent)
     publish();
   };
   wheel_->finished = [this] { end(); };
-  connect(swatch_, &QPushButton::clicked, this, &ColorPicker::open_popup);
+  connect(swatch_, &QPushButton::clicked, this, [this] { open_popup(); });
   connect(old_swatch_, &QPushButton::clicked, this, [this] { edit(old_); });
   connect(new_swatch_, &QPushButton::clicked, popup_, &QDialog::hide);
   connect(hex_, &QLineEdit::editingFinished, this, [this] {
@@ -539,10 +540,25 @@ ColorPicker::~ColorPicker()
 {
   retire_callbacks();
 }
-void ColorPicker::open_popup()
+void ColorPicker::open_popup(QWidget *anchor)
 {
   old_ = color_;
   synchronize();
+  // Open beside the swatch it belongs to (right of it, or left when the screen
+  // ends), bottom-aligned with it, instead of wherever the window manager puts it.
+  popup_->adjustSize();
+  const QSize size = popup_->size();
+  const QWidget *by = anchor ? anchor : swatch_;
+  const QPoint swatch = by->mapToGlobal(QPoint(0, 0));
+  QPoint at(swatch.x() + by->width() + 8, swatch.y() + by->height() - size.height());
+  if (const QScreen *display = screen()) {
+    const QRect room = display->availableGeometry();
+    if (at.x() + size.width() > room.right())
+      at.setX(swatch.x() - 8 - size.width());
+    at.setX(std::clamp(at.x(), room.left(), std::max(room.left(), room.right() - size.width())));
+    at.setY(std::clamp(at.y(), room.top(), std::max(room.top(), room.bottom() - size.height())));
+  }
+  popup_->move(at);
   popup_->show();
   popup_->raise();
 }

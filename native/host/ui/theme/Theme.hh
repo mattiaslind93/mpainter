@@ -5,6 +5,13 @@
 #include <QString>
 class QApplication;
 namespace bts::theme {
+// Set by apply() where the platform reports "Reduce motion" (macOS). Read it
+// when a transition starts; when true, switch at once instead of animating.
+inline bool (*reduce_motion_source)() = nullptr;
+inline bool reduce_motion()
+{
+  return reduce_motion_source && reduce_motion_source();
+}
 // Turquoise Dark, Blender 5.1 interface_theme. See assets/theme/Turquoise_Dark.xml.
 // Region, panel and widget roles intentionally retain Blender's different grays.
 // Black/White are endpoints for value ramps, never panel backgrounds.

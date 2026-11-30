@@ -29,7 +29,7 @@ void choose_mesh_export(
 {
   QDialog dialog(parent);
   dialog.setObjectName("meshExportDialog");
-  dialog.setWindowTitle("Export Mesh");
+  dialog.setWindowTitle("Export mesh");
   dialog.resize(500, 250);
   auto *layout = new QVBoxLayout(&dialog);
   auto *base = new QRadioButton("Without displacement/tessellation", &dialog);
@@ -108,7 +108,7 @@ void choose_mesh_export(
         done.store(true, std::memory_order_release);
       });
       ExportWait wait(&dialog);
-      wait.setWindowTitle("Export Mesh");
+      wait.setWindowTitle("Export mesh");
       auto *wait_layout = new QVBoxLayout(&wait);
       wait_layout->addWidget(new QLabel("Exporting mesh…", &wait));
       wait.setWindowFlag(Qt::WindowCloseButtonHint, false);

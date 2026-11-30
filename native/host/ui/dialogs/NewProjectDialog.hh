@@ -13,6 +13,7 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
+class QPropertyAnimation;
 class QShowEvent;
 
 namespace bts {
@@ -58,6 +59,8 @@ class NewProjectDialog final : public QDialog {
   QLabel *validation_error_ = nullptr;
   QPushButton *ok_ = nullptr;
   std::optional<NewProjectOptions> accepted_options_;
+  QPropertyAnimation *fade_ = nullptr;
+  bool closing_ = false;
 };
 
 }  // namespace bts

@@ -348,9 +348,15 @@ bool choose_texture_export(QWidget *parent,
   auto *preset_list = new QListWidget(templates);
   preset_list->setObjectName("exportPresets");
   preset_list->setMaximumWidth(260);
+  // Long template names end in "…" with the whole name in the tooltip; the list
+  // never scrolls sideways.
+  preset_list->setTextElideMode(Qt::ElideRight);
+  preset_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   preset_list->addItem("Document channels");
   for (const auto &entry : custom)
     preset_list->addItem(entry.name);
+  for (int row = 0; row < preset_list->count(); ++row)
+    preset_list->item(row)->setToolTip(preset_list->item(row)->text());
   template_body->addWidget(preset_list);
   auto *editor = new QVBoxLayout;
   template_body->addLayout(editor, 1);
@@ -369,6 +375,9 @@ bool choose_texture_export(QWidget *parent,
       {"Output name (without extension)", "Source", "File type / depth"});
   table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
   table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+  table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+  // Row order is visible already; the half-cut row numbers only took room.
+  table->verticalHeader()->setVisible(false);
   editor->addWidget(table, 1);
   const std::array<const char *, 9> channels{"Base_Color",
                                              "Metallic",
@@ -418,6 +427,8 @@ bool choose_texture_export(QWidget *parent,
   derived_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
   derived_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
   derived_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+  derived_table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+  derived_table->verticalHeader()->setVisible(false);
   derived_left->addWidget(derived_table);
   auto *remove_derived = new QPushButton("Remove output", derived_box);
   remove_derived->setObjectName("removeDerivedExportOutput");
@@ -425,6 +436,8 @@ bool choose_texture_export(QWidget *parent,
   auto *sources = new QListWidget(derived_box);
   sources->setObjectName("convertedExportSources");
   sources->setMaximumWidth(190);
+  sources->setTextElideMode(Qt::ElideRight);
+  sources->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   for (int source = 0; source < int(export_map_labels.size()); ++source) {
     auto *item = new QListWidgetItem(QString::fromUtf8(export_map_labels[source]), sources);
     item->setData(Qt::UserRole, source);
@@ -433,8 +446,8 @@ bool choose_texture_export(QWidget *parent,
       item->setToolTip(
           "Normal map export can be added later. Bump and Displacement stay one-channel grayscale.");
     }
-    else
-      item->setForeground(QColor(bts::theme::Warning));
+    // Available sources use plain text: the yellow they had carried no meaning
+    // the list explained, and disabled rows already look different.
   }
   for (auto *name : {"Unity4 Diffuse", "Unity4 Gloss", "2D View"}) {
     auto *item = new QListWidgetItem(name, sources);

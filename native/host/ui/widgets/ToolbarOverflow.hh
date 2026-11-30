@@ -11,7 +11,10 @@
 #include <QEvent>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QEasingCurve>
+#include <QPainter>
 #include <QPoint>
+#include <QPropertyAnimation>
 #include <QRect>
 #include <QScreen>
 #include <QTimer>
@@ -31,11 +34,21 @@ class ToolbarOverflow : public QObject {
         toolbar_(toolbar),
         layout_(layout),
         more_(more),
-        popup_(new QFrame(toolbar, Qt::Popup))
+        popup_(new QFrame(toolbar, Qt::Popup | Qt::FramelessWindowHint)),
+        fade_(new QPropertyAnimation(popup_, "windowOpacity", this))
   {
     popup_->setObjectName("contextToolbarOverflow");
+    // A popover, not a window: a rounded panel painted in eventFilter on a
+    // transparent window, 8 px inside, and a 110 ms fade in (clean-design).
+    // Style sheet backgrounds are not drawn on a translucent top-level on macOS.
+    popup_->setAttribute(Qt::WA_TranslucentBackground);
+    popup_->installEventFilter(this);
+    fade_->setDuration(110);
+    fade_->setEasingCurve(QEasingCurve::OutCubic);
+    fade_->setStartValue(0.0);
+    fade_->setEndValue(1.0);
     popup_layout_ = new QVBoxLayout(popup_);
-    popup_layout_->setContentsMargins(theme::Space, theme::Space, theme::Space, theme::Space);
+    popup_layout_->setContentsMargins(8, 8, 8, 8);
     popup_layout_->setSpacing(theme::Space);
     popup_layout_->setSizeConstraint(QLayout::SetFixedSize);
     layout_->addWidget(more_);
@@ -66,6 +79,16 @@ class ToolbarOverflow : public QObject {
  protected:
   bool eventFilter(QObject *object, QEvent *event) override
   {
+    if (object == popup_) {
+      if (event->type() != QEvent::Paint)
+        return false;
+      QPainter painter(popup_);
+      painter.setRenderHint(QPainter::Antialiasing);
+      painter.setPen(QColor(255, 255, 255, 20));
+      painter.setBrush(QColor(theme::Header));
+      painter.drawRoundedRect(QRectF(popup_->rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+      return true;
+    }
     switch (event->type()) {
       case QEvent::Resize:
       case QEvent::Show:
@@ -196,20 +219,27 @@ class ToolbarOverflow : public QObject {
   {
     popup_->adjustSize();
     const QPoint corner = more_->mapToGlobal(QPoint(more_->width(), more_->height()));
-    QPoint at(corner.x() - popup_->width(), corner.y());
+    // 6 px below the toolbar so the popover does not cover it.
+    QPoint at(corner.x() - popup_->width(), corner.y() + 6);
     if (const QScreen *screen = more_->screen()) {
       const QRect area = screen->availableGeometry();
       at.setX(std::clamp(
           at.x(), area.left(), std::max(area.left(), area.right() + 1 - popup_->width())));
     }
     popup_->move(at);
+    fade_->stop();
+    const bool still = theme::reduce_motion();
+    popup_->setWindowOpacity(still ? 1.0 : 0.0);
     popup_->show();
+    if (!still)
+      fade_->start();
   }
 
   QWidget *toolbar_;
   QHBoxLayout *layout_;
   QToolButton *more_;
   QFrame *popup_;
+  QPropertyAnimation *fade_;
   QVBoxLayout *popup_layout_ = nullptr;
   std::vector<Entry> entries_;
   bool pending_ = false;
