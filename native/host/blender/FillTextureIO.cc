@@ -5,6 +5,7 @@
 #include "FillTextureIO.hh"
 #include "ImageColorMetadata.hh"
 #include "ColorSpaceMetadata.hh"
+#include <QFile>
 #include "BakedMapShelf.hh"
 #include "FillTextureJSON.hh"
 #include "ImageSequence.hh"
@@ -16,7 +17,6 @@
 #include "IMB_imbuf_types.hh"
 #include "IMB_colormanagement.hh"
 #include "IMB_metadata.hh"
-#include <OpenImageIO/imageio.h>
 #include <OpenImageIO/sysutil.h>
 #include "Preferences.hh"
 #include <QDateTime>
@@ -78,32 +78,59 @@ std::optional<std::string> known_space(const std::string &name)
   const auto *space = IMB_colormanagement_space_get_named(name.c_str());
   if (!space)
     space = IMB_colormanagement_space_from_interop_id(name);
+  if (!space) {
+    // Color space names in files are not always cased like the OCIO config
+    // ("acescg" for ACEScg).
+    const auto lower = QString::fromStdString(name).toLower();
+    for (const char *candidate :
+         {"ACEScg", "ACES2065-1", "Linear Rec.709", "Linear Rec.2020", "sRGB", "Non-Color"})
+      if (lower == QString(candidate).toLower())
+        space = IMB_colormanagement_space_get_named(candidate);
+  }
   if (!space)
     return {};
   return std::string(IMB_colormanagement_colorspace_get_name(space));
 }
-// Reads the source file header again with OIIO when the decoder's metadata
-// carries no usable space. OIIO keeps the full string attribute, so a
-// length-prefixed tag is still readable here; otherwise the EXR chromaticities
-// identify AP1 (ACEScg), AP0 (ACES2065-1) or Rec.709 primaries.
-std::optional<std::string> header_space(const QString &path)
+std::optional<std::map<std::string, ExrAttribute>> file_exr_attributes(const QString &path)
 {
   if (path.isEmpty())
     return {};
-  auto input = OIIO::ImageInput::open(path.toStdString());
-  if (!input)
+  QFile file(path);
+  if (!file.open(QIODevice::ReadOnly))
     return {};
-  const auto &spec = input->spec();
-  for (const char *key : {"colorInteropID", "oiio:ColorSpace"})
-    if (const auto *value = spec.find_attribute(key, OIIO::TypeDesc::STRING))
-      if (const auto name = clean_color_space_metadata(value->get_string()))
-        if (auto known = known_space(*name))
-          return known;
-  const auto *chroma = spec.find_attribute("chromaticities",
-                                           OIIO::TypeDesc(OIIO::TypeDesc::FLOAT, 8));
-  if (!chroma)
+  const auto head = file.read(1 << 20);
+  return read_exr_header_attributes(std::string_view(head.constData(), std::size_t(head.size())));
+}
+// Space named by the EXR header's own color attributes, read from the file.
+// The decoder's metadata copy stops at the first NUL, so a value stored as a
+// length-prefixed string (colorInteropID "\x06\0\0\0acescg") arrives there as
+// "\x06"; the full attribute is read here.
+std::optional<std::pair<std::string, std::string>> exr_attribute_space(
+    const std::map<std::string, ExrAttribute> &attributes)
+{
+  for (const char *key : {"colorInteropID", "colorSpace"}) {
+    const auto found = attributes.find(key);
+    if (found == attributes.end())
+      continue;
+    const auto text = exr_attribute_text(found->second);
+    const auto name = text ? clean_color_space_metadata(*text) : std::nullopt;
+    if (!name)
+      continue;
+    if (auto space = known_space(*name))
+      return std::pair{std::string(key) + "=\"" + *name + "\"", *space};
+  }
+  return {};
+}
+// Last resort for an unreadable tag: the EXR chromaticities identify AP1
+// (ACEScg), AP0 (ACES2065-1) or Rec.709 primaries.
+std::optional<std::string> exr_primaries_space(const std::map<std::string, ExrAttribute> &attributes)
+{
+  const auto found = attributes.find("chromaticities");
+  if (found == attributes.end())
     return {};
-  const auto *v = static_cast<const float *>(chroma->data());
+  const auto v = exr_attribute_chromaticities(found->second);
+  if (!v)
+    return {};
   struct Primaries {
     const char *space;
     std::array<float, 8> xy;
@@ -116,7 +143,7 @@ std::optional<std::string> header_space(const QString &path)
   for (const auto &entry : table) {
     bool same = true;
     for (int i = 0; i < 8; ++i)
-      same = same && std::abs(v[i] - entry.xy[i]) < 1e-3f;
+      same = same && std::abs((*v)[i] - entry.xy[i]) < 1e-3f;
     if (same)
       return known_space(entry.space);
   }
@@ -187,30 +214,42 @@ std::shared_ptr<const FillTexture> decode_uncached(const StudioAsset &asset,
     if (!override_space.empty())
       from = canonical_space(override_space);
     else {
-      // A readable tag must name a known space. An empty or corrupt tag (control
-      // bytes, as in Blender 5.2 bakes) must not block the import: fall back to
-      // the decoder default (scene linear Rec.709 for float, sRGB for 8-bit) and
-      // warn, so the user can still pick the space by hand.
+      // A readable tag must name a known space. When the decoder's copy of the
+      // tag is cut short, the EXR header attribute is read from the file itself;
+      // primaries and then the decoder default (Linear Rec.709 for float, sRGB
+      // for 8-bit) are used only when the file has no readable tag either.
       std::string rejected;
       for (const char *key : {"oiio:ColorSpace", "colorInteropID"}) {
         const auto value = image_color_metadata(image->metadata, key);
         if (!value)
           continue;
         if (const auto name = clean_color_space_metadata(*value)) {
-          from = canonical_space(*name);
+          const auto known = known_space(*name);
+          from = known ? *known : canonical_space(*name);
           break;
         }
         if (!value->empty() && rejected.empty())
           rejected = std::string(key) + "=\"" + printable_color_space_metadata(*value) + "\"";
       }
       if (from.empty() && !rejected.empty())
-        if (auto header = header_space(source.path)) {
-          from = *header;
-          std::fprintf(stderr,
-                       "BTS_TEXTURE_COLORSPACE_FALLBACK file=%s metadata=%s from_header=%s\n",
-                       qPrintable(source.filename),
-                       rejected.c_str(),
-                       from.c_str());
+        if (const auto attributes = file_exr_attributes(source.path)) {
+          if (auto read = exr_attribute_space(*attributes)) {
+            from = read->second;
+            std::fprintf(stderr,
+                         "BTS_TEXTURE_COLORSPACE file=%s source=exr-attribute %s space=%s\n",
+                         qPrintable(source.filename),
+                         read->first.c_str(),
+                         from.c_str());
+          }
+          else if (auto primaries = exr_primaries_space(*attributes)) {
+            from = *primaries;
+            std::fprintf(stderr,
+                         "BTS_TEXTURE_COLORSPACE_FALLBACK file=%s metadata=%s "
+                         "source=chromaticities space=%s\n",
+                         qPrintable(source.filename),
+                         rejected.c_str(),
+                         from.c_str());
+          }
         }
       if (from.empty()) {
         const char *automatic = floats ? IMB_colormanagement_get_float_colorspace(image.get()) :
@@ -222,7 +261,7 @@ std::shared_ptr<const FillTexture> decode_uncached(const StudioAsset &asset,
           from = canonical_space(floats ? "Linear Rec.709" : "sRGB");
         if (!rejected.empty())
           std::fprintf(stderr,
-                       "BTS_TEXTURE_COLORSPACE_FALLBACK file=%s metadata=%s assumed=%s\n",
+                       "BTS_TEXTURE_COLORSPACE_FALLBACK file=%s metadata=%s source=default space=%s\n",
                        qPrintable(source.filename),
                        rejected.c_str(),
                        from.c_str());

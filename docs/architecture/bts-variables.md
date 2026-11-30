@@ -94,8 +94,8 @@ leaves the release build.
 | `BTS_CLIPPING_BASELINE` | native/harness | `ClippingDemo.cc` |
 | `BTS_CLIPPING_DEMO` | native/harness | `GuiFixDemo.cc`, `SessionDemoActions.inc` |
 | `BTS_CLIPPING_RESTART` | native/harness | `ClippingDemo.cc` |
-| `BTS_COLORSPACE_FALLBACK_ONLY` | native/harness | `TextureImportCpuDemo.cc` |
 | `BTS_COLORSPACE_REAL_FILE` | native/harness | `TextureImportCpuDemo.cc` |
+| `BTS_COLORSPACE_TAGS_ONLY` | native/harness | `TextureImportCpuDemo.cc` |
 | `BTS_COLOR_PICKER_DEMO` | native/harness | `GuiFixDemo.cc`, `SessionDemoActions.inc` |
 | `BTS_COLOR_PROOF_BINDING` | native/tests | `spsm_bitmap_color_native_test.cc` |
 | `BTS_COLOR_SPACE_DEMO` | native/harness | `GuiFixDemo.cc`, `SessionDemoActions.inc` |
