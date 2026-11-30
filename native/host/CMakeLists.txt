@@ -220,6 +220,7 @@ add_executable(bts-host ${BTS_CREATOR_SOURCES}
   ${BTS_HOST_SOURCE_DIR}/ui/dialogs/MeshExportDialog.cc
   ${BTS_HOST_SOURCE_DIR}/blender/MeshImport.cc
   ${BTS_HOST_SOURCE_DIR}/ui/dialogs/NewProjectDialog.cc
+  ${BTS_HOST_SOURCE_DIR}/ui/dialogs/DialogSizing.cc
   ${BTS_HOST_SOURCE_DIR}/app/main.cc
   ${BTS_HOST_SOURCE_DIR}/blender/BlenderHost.cc
   ${BTS_HOST_SOURCE_DIR}/blender/EeveeCompletionSnapshot.cc

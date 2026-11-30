@@ -6,13 +6,68 @@
 // heading never stands over empty space — docs/design/ui.md §7.2.
 #include "Theme.hh"
 #include <QEasingCurve>
+#include <QEvent>
+#include <QPointer>
 #include <QPropertyAnimation>
+#include <QResizeEvent>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <algorithm>
 namespace bts {
+// Shows the rows of a section at their natural height and clips them while the
+// section folds. Animating the rows' own container squeezed every row into the
+// shrinking height, so they were drawn on top of each other for a few frames.
+class PropertySectionClip final : public QWidget {
+ public:
+  explicit PropertySectionClip(QWidget *parent) : QWidget(parent), rows_(new QWidget(this))
+  {
+    rows_->installEventFilter(this);
+    // Always its natural height, cut only by the fold's maximum height. A
+    // shrinkable clip let a cramped column squeeze open sections above a fold.
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+  }
+  QWidget *rows() const
+  {
+    return rows_;
+  }
+  QSize sizeHint() const override
+  {
+    return rows_->sizeHint();
+  }
+  QSize minimumSizeHint() const override
+  {
+    return {rows_->minimumSizeHint().width(), 0};
+  }
+
+ protected:
+  void resizeEvent(QResizeEvent *event) override
+  {
+    QWidget::resizeEvent(event);
+    place_rows();
+  }
+  bool eventFilter(QObject *watched, QEvent *event) override
+  {
+    if (watched == rows_ && event->type() == QEvent::LayoutRequest) {
+      updateGeometry();
+      place_rows();
+    }
+    return QWidget::eventFilter(watched, event);
+  }
+
+ private:
+  void place_rows()
+  {
+    const int natural = rows_->hasHeightForWidth() ? rows_->heightForWidth(width()) :
+                                                     rows_->sizeHint().height();
+    rows_->setGeometry(0, 0, width(), std::max(natural, height()));
+  }
+  QWidget *rows_;
+};
+
 class PropertySection final : public QWidget {
  public:
   explicit PropertySection(const QString &title,
@@ -38,11 +93,10 @@ class PropertySection final : public QWidget {
     heading_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     heading_->setToolTip("Fold this section away");
     layout->addWidget(heading_);
-    content_ = new QWidget(this);
-    content_layout_ = new QVBoxLayout(content_);
+    content_ = new PropertySectionClip(this);
+    content_layout_ = new QVBoxLayout(content_->rows());
     content_layout_->setContentsMargins(0, 0, 0, 0);
     content_layout_->setSpacing(theme::Space);
-    content_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
     // Somewhere to put spare height. A column whose items have all reached
     // their maximum spreads what is left over as equal gaps between them, so
     // folding a section elsewhere changed the spacing of every row in here.
@@ -52,14 +106,20 @@ class PropertySection final : public QWidget {
     // back open on every selection is an extra click, not a simplification.
     // A short move gives the fold somewhere to come from; without it the panel
     // reflows in a single frame and the eye loses its place. ui.md §8.
+    // 220 ms on a critically damped curve (clean-design "small" spring); the
+    // heading stays where it is and only the rows below it move.
     fold_ = new QPropertyAnimation(content_, "maximumHeight", this);
-    fold_->setDuration(120);
-    fold_->setEasingCurve(QEasingCurve::OutCubic);
+    fold_->setDuration(FoldMilliseconds);
+    QEasingCurve spring(QEasingCurve::BezierSpline);
+    spring.addCubicBezierSegment(QPointF(0.325, 0.5), QPointF(0.15, 1.0), QPointF(1.0, 1.0));
+    fold_->setEasingCurve(spring);
+    connect(fold_, &QPropertyAnimation::valueChanged, this, [this] { hold_heading(); });
     connect(fold_, &QPropertyAnimation::finished, this, [this] {
       const bool folded = heading_->isChecked();
       content_->setVisible(!folded);
       if (!folded)
         content_->setMaximumHeight(QWIDGETSIZE_MAX);
+      hold_heading();
     });
     heading_->setChecked(QSettings().value(key_, folded_by_default).toBool());
     connect(heading_, &QToolButton::toggled, this, [this](bool folded) {
@@ -77,14 +137,15 @@ class PropertySection final : public QWidget {
   // them: findChildren on the panel stops at the section.
   QWidget *content() const
   {
-    return content_;
+    return content_->rows();
   }
   // Called once the panel has decided what each control should show. isHidden()
   // reports an explicit hide rather than "not on screen", so a section nested in
   // a hidden parent still reads its own contents correctly.
   void sync_visibility()
   {
-    for (auto *child : content_->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
+    for (auto *child :
+         content_->rows()->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
       if (!child->isHidden()) {
         show();
         return;
@@ -102,6 +163,8 @@ class PropertySection final : public QWidget {
   {
     const bool folded = heading_->isChecked();
     heading_->setArrowType(folded ? Qt::RightArrow : Qt::DownArrow);
+    // A click during a fold turns it around from where it is now.
+    const int current = content_->isHidden() ? 0 : content_->height();
     fold_->stop();
     if (!animate) {
       content_->setMaximumHeight(folded ? 0 : QWIDGETSIZE_MAX);
@@ -111,12 +174,40 @@ class PropertySection final : public QWidget {
     if (!folded)
       content_->setVisible(true);
     const int open = std::max(content_->sizeHint().height(), content_->minimumSizeHint().height());
-    fold_->setStartValue(folded ? content_->height() : 0);
+    content_->setMaximumHeight(current);
+    remember_heading();
+    fold_->setStartValue(current);
     fold_->setEndValue(folded ? 0 : open);
     fold_->start();
   }
+  // Where the heading sits in its scroll area when the fold starts.
+  void remember_heading()
+  {
+    scroll_ = nullptr;
+    for (QWidget *up = parentWidget(); up; up = up->parentWidget())
+      if (auto *scroll = qobject_cast<QScrollArea *>(up)) {
+        scroll_ = scroll;
+        break;
+      }
+    if (scroll_ && scroll_->widget())
+      heading_y_ = heading_->mapTo(scroll_->viewport(), QPoint(0, 0)).y();
+  }
+  // Scrolls so the heading sits where it was in the viewport when the fold
+  // started. Absolute, so a frame where the scroll range lags cannot add up.
+  void hold_heading()
+  {
+    if (!scroll_ || !scroll_->widget())
+      return;
+    QWidget *column = scroll_->widget();
+    if (QLayout *layout = column->layout())
+      layout->activate();
+    scroll_->verticalScrollBar()->setValue(heading_->mapTo(column, QPoint(0, 0)).y() - heading_y_);
+  }
+  static constexpr int FoldMilliseconds = 220;
+  QPointer<QScrollArea> scroll_;
+  int heading_y_ = 0;
   QToolButton *heading_ = nullptr;
-  QWidget *content_ = nullptr;
+  PropertySectionClip *content_ = nullptr;
   QVBoxLayout *content_layout_ = nullptr;
   QPropertyAnimation *fold_ = nullptr;
   QString key_;

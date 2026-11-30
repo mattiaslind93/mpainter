@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Theme.hh"
+#include "DialogSizing.hh"
 #include "ProjectConfiguration.hh"
 #include "AutoUnwrap.hh"
 #include "UsdScenePanel.hh"
@@ -14,6 +15,7 @@
 #include "FileDialogs.hh"
 #include <QFormLayout>
 #include <QLabel>
+#include <QFileInfo>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -32,8 +34,7 @@ bool configure_project_mesh(QWidget *parent,
 {
   QDialog dialog(parent);
   dialog.setObjectName("projectConfigurationDialog");
-  dialog.setWindowTitle("Project configuration");
-  dialog.resize(540, 650);
+  dialog.setWindowTitle("Project settings");  // Same name as the menu command.
   auto *outer = new QVBoxLayout(&dialog);
   auto *scroll = new QScrollArea(&dialog);
   scroll->setObjectName("projectConfigurationScroll");
@@ -47,6 +48,10 @@ bool configure_project_mesh(QWidget *parent,
   layout->addLayout(form);
   auto *file = new QLineEdit(&dialog);
   file->setObjectName("replacementMeshPath");
+  // Empty means "keep the current mesh"; say which one that is.
+  file->setPlaceholderText(
+      QFileInfo(QString::fromStdString(document.settings().absolute_mesh_path)).fileName() +
+      " (current)");
   auto *select = new QPushButton("Select…", &dialog);
   select->setObjectName("selectReplacementMesh");
   auto *row = new QHBoxLayout;
@@ -103,6 +108,9 @@ bool configure_project_mesh(QWidget *parent,
   auto *unwrap_row = new QHBoxLayout;
   unwrap_row->addWidget(unwrap);
   unwrap_row->addWidget(unwrap_button);
+  // The options only matter when unwrapping is on.
+  unwrap_button->setEnabled(unwrap->isChecked());
+  QObject::connect(unwrap, &QCheckBox::toggled, unwrap_button, &QPushButton::setEnabled);
   form->addRow(unwrap_row);
   QObject::connect(unwrap_button, &QPushButton::clicked, &dialog, [&] {
     edit_auto_unwrap_options(&dialog, unwrap_options);
@@ -176,6 +184,7 @@ bool configure_project_mesh(QWidget *parent,
       error->setText(QString::fromUtf8(failure.what()));
     }
   });
+  bts::fit_dialog_to_scroll_content(dialog, *scroll, QSize(540, 650));
   return dialog.exec() == QDialog::Accepted;
 }
 }  // namespace bts

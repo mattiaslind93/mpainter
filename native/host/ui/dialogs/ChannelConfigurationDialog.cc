@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ChannelConfiguration.hh"
+#include "DialogSizing.hh"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
@@ -17,7 +18,6 @@ std::optional<ChannelConfigurationEdit> choose_channel_configuration(
   QDialog dialog(parent);
   dialog.setObjectName("channelConfigurationDialog");
   dialog.setWindowTitle("Add or remove channels");
-  dialog.resize(540, 640);
   auto *layout = new QVBoxLayout(&dialog);
   auto *explanation = new QLabel(
       "Start from " + QString::fromStdString(source.name) +
@@ -129,6 +129,7 @@ std::optional<ChannelConfigurationEdit> choose_channel_configuration(
     }
     dialog.accept();
   });
+  bts::fit_dialog_to_scroll_content(dialog, *scroll, QSize(540, 640));
   if (dialog.exec() != QDialog::Accepted)
     return {};
   ChannelConfigurationEdit result;

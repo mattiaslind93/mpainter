@@ -22,6 +22,7 @@
 #include "HeightNeutralDemo.hh"
 #include "ViewportDemoCapture.hh"
 #include "AaPerformanceDemo.hh"
+#include "EeveeConvergenceDemo.hh"
 #include "UvTextureDemo.hh"
 #include "EdgeLengthDemo.hh"
 #include "OpenPbrDemo.hh"
@@ -379,6 +380,10 @@ void start_gui_fix_demo(QWidget *workspace,
                         int resolution,
                         std::function<QJsonObject()> state)
 {
+  if (qEnvironmentVariableIsSet("BTS_EEVEE_CONVERGENCE_DEMO")) {
+    new EeveeConvergenceDemo(workspace, viewport, directory, mesh, resolution, std::move(state));
+    return;
+  }
   if (qEnvironmentVariableIsSet("BTS_RES8K_DEMO")) {
     new Res8kDemo(workspace, directory, mesh, std::move(state));
     return;

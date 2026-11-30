@@ -555,7 +555,7 @@ display_control_->setMaximumWidth(88);
 projection_segment->addWidget(display_control_);
 auto *toolbar_bake = new QToolButton(toolbar);
 toolbar_bake->setObjectName("toolbarBakeMeshMaps");
-toolbar_bake->setText("Bake Mesh Maps");
+toolbar_bake->setText("Bake mesh maps…");
 toolbar_bake->setToolTip("Bake mesh maps for this project");
 toolbar_bake->setEnabled(false);
 toolbar_segment(7)->addWidget(toolbar_bake);

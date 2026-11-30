@@ -6,6 +6,8 @@ auto *settings_scroll = new QScrollArea(layer_settings_tabs_);
 settings_scroll->setObjectName("textureSetSettingsScroll");
 settings_scroll->setWidgetResizable(true);
 settings_scroll->setFrameShape(QFrame::NoFrame);
+// The settings wrap to the panel's width; a form never scrolls sideways.
+settings_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 auto *settings = new QWidget(settings_scroll);
 settings_general_ = settings;
 auto *scope_root = new QWidget(settings_scroll);
@@ -57,6 +59,12 @@ resolution_lock_->setToolTip("Link width and height; linking sets height to widt
 resolution_height_ = new TextureExtentComboBox(128, settings);
 resolution_height_->setObjectName("textureSetHeight");
 resolution_height_->setEnabled(false);
+// Narrow enough for the column at its smallest; the popup still lists full names.
+for (QComboBox *size : {static_cast<QComboBox *>(resolution),
+                        static_cast<QComboBox *>(resolution_height_)}) {
+  size->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  size->setMinimumContentsLength(4);
+}
 dimensions->addWidget(resolution, 1);
 dimensions->addWidget(resolution_lock_);
 dimensions->addWidget(resolution_height_, 1);
@@ -75,10 +83,10 @@ channels_header_layout->addWidget(new QLabel("CHANNELS", channels_header));
 channels_header_layout->addStretch();
 auto *configure_channels = new QAction("Add or remove channels…", channels_header);
 configure_channels->setObjectName("configureChannels");
-auto *configure_button = new QToolButton(channels_header);
+// On its own row: beside the heading it pushed the panel wider than the column.
+auto *configure_button = new QToolButton(settings);
 configure_button->setObjectName("configureChannelsButton");
 configure_button->setDefaultAction(configure_channels);
-channels_header_layout->addWidget(configure_button);
 auto *add_channel = new QToolButton(channels_header);
 add_channel->setText("+");
 add_channel->setObjectName("addChannel");
@@ -88,9 +96,11 @@ auto *channel_menu = new QMenu(add_channel);
 add_channel->setMenu(channel_menu);
 channels_header_layout->addWidget(add_channel);
 settings_layout->addWidget(channels_header);
+settings_layout->addWidget(configure_button, 0, Qt::AlignLeft);
 auto *channel_scroll = new QScrollArea(settings);
 channel_scroll->setWidgetResizable(true);
 channel_scroll->setFrameShape(QFrame::NoFrame);
+channel_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 auto *channel_container = new QWidget(channel_scroll);
 auto *channel_layout = column(channel_container);
 for (int index = 0; index < 5; ++index) {
@@ -306,7 +316,7 @@ mesh_maps_panel_->inspect = [this](int role) {
   if (callbacks_.inspect_mesh_map)
     callbacks_.inspect_mesh_map(role);
 };
-auto *bake_action = new QAction("Bake Mesh Maps", this);
+auto *bake_action = new QAction("Bake mesh maps…", this);
 bake_action->setObjectName("bakeMeshMapsAction");
 bake_action->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_B));
 addAction(bake_action);
@@ -315,10 +325,18 @@ connect(bake_action, &QAction::triggered, this, [this] {
     callbacks_.bake_mesh_maps();
 });
 settings_layout->addStretch();
+// Every choice list here shrinks to the column; the popups still show full names.
+// Sized to their longest entry they made the settings wider than the panel.
+for (auto *choice : scope_root->findChildren<QComboBox *>()) {
+  if (choice->minimumWidth() == choice->maximumWidth())
+    continue;  // Fixed-width format columns keep their width.
+  choice->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  choice->setMinimumContentsLength(6);
+}
 texture_page->addWidget(settings_scroll);
-texture_page->setStretchFactor(0, 1);
+texture_page->setStretchFactor(0, 0);
 texture_page->setStretchFactor(1, 1);
-texture_page->setSizes({260, 240});
+texture_page->setSizes({120, 600});
 
 // Properties is a tab beside Layers and Texture Sets, and the tab that opens
 // first, instead of a second panel competing for the same column.

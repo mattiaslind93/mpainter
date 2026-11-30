@@ -319,6 +319,7 @@ void apply(QApplication &app)
   QProgressBar::chunk { background: @Selection@; }
   QLabel#projectSection { color: @Heading@; font-weight: 600; }
   QLabel#projectValidationError { color: @Error@; }
+  QLabel#projectValidationError[hint="true"] { color: @Muted@; }
   QLabel#uvWorkflowDescription { color: @Muted@; }
   QLabel#minimumSizeHint, QLabel#minimumFlowHint { color: @Muted@; }
 
@@ -327,7 +328,7 @@ void apply(QApplication &app)
     background: @Surface@; color: @Heading@;
   }
   QWidget#contextToolbar, QWidget#shelfFilter { background: @Header@; }
-  QFrame#contextToolbarOverflow { background: @Header@; border: 1px solid @Separator@; }
+  QFrame#contextToolbarOverflow { background: transparent; border: none; }
   QWidget#dockHeader { background: @Surface@; border-bottom: 1px solid @Separator@; }
   QLabel#dockTitle { color: @Heading@; font-size: 11px; font-weight: 600; }
   QLabel#sectionTitle { color: @Heading@; font-weight: 600; }

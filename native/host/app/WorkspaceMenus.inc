@@ -370,7 +370,10 @@ if (workspace) {
         }
       }
     });
-    dialog->open();
+    // show(), not open(): open() makes the dialog window-modal, which macOS draws
+    // as a sheet fixed to the main window. New is a normal movable, resizable
+    // window that is modal the way Export and Settings are.
+    dialog->show();
   });
 }
 if (workspace) {
