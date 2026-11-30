@@ -34,9 +34,82 @@
 #include <QCoreApplication>
 #include <QShowEvent>
 #include <QVBoxLayout>
+#include <QPointer>
+#include <QTimer>
+#include "Theme.hh"
+#if defined(Q_OS_MAC) && defined(WITH_BTS_HOST)
+#include "MacAppearance.hh"
+#endif
 
 namespace bts {
 namespace {
+#if defined(Q_OS_MAC) && defined(WITH_BTS_HOST)
+// Escape pressed right after Cmd+N, while the window is still being built or
+// before macOS has made it key, goes to the main window, which the modal
+// dialog blocks, and is lost. From construction until the dialog has been
+// active for a moment, every Escape cancels it; one pressed during the build
+// itself is caught by its time stamp when the dialog shows.
+class EarlyEscape final : public QObject {
+ public:
+  explicit EarlyEscape(QDialog *dialog) : QObject(dialog), dialog_(dialog)
+  {
+    const double now = theme::macos_now(), command_n = theme::macos_last_command_n();
+    started_ = command_n >= 0 && now - command_n < 1.0 ? command_n : now;
+    dialog->installEventFilter(this);
+    theme::macos_set_escape_hook(&EarlyEscape::escape, this);
+  }
+  ~EarlyEscape() override
+  {
+    release();
+  }
+
+ protected:
+  bool eventFilter(QObject *watched, QEvent *event) override
+  {
+    if (watched != dialog_)
+      return false;
+    switch (event->type()) {
+      case QEvent::Show:
+        if (theme::macos_last_escape() > started_)
+          cancel();
+        break;
+      case QEvent::WindowActivate:
+        // Long enough for keys typed before the window became key to arrive;
+        // after that Escape belongs to whatever has focus (a combo, a popup).
+        QTimer::singleShot(ActiveGraceMilliseconds, this, [this] { release(); });
+        break;
+      case QEvent::Hide:
+        release();
+        break;
+      default:
+        break;
+    }
+    return false;
+  }
+
+ private:
+  static constexpr int ActiveGraceMilliseconds = 300;
+  static void escape(void *context)
+  {
+    static_cast<EarlyEscape *>(context)->cancel();
+  }
+  void cancel()
+  {
+    if (dialog_)
+      QMetaObject::invokeMethod(dialog_, &QDialog::reject, Qt::QueuedConnection);
+  }
+  void release()
+  {
+    if (hooked_) {
+      theme::macos_set_escape_hook(nullptr, nullptr);
+      hooked_ = false;
+    }
+  }
+  QPointer<QDialog> dialog_;
+  double started_ = 0;
+  bool hooked_ = true;
+};
+#endif
 
 constexpr std::array normal_formats = {NormalMapFormat::OpenGL, NormalMapFormat::DirectX};
 
@@ -436,6 +509,9 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
   fit_dialog_to_scroll_content(*this, *scroll, QSize(600, 700), FormMinimum::WholeForm);
 
   fade_ = new QPropertyAnimation(this, "windowOpacity", this);
+#if defined(Q_OS_MAC) && defined(WITH_BTS_HOST)
+  new EarlyEscape(this);
+#endif
 }
 
 void NewProjectDialog::choose_mesh()
@@ -586,7 +662,13 @@ void NewProjectDialog::done(const int result)
       return;
     }
   }
-  if (!isVisible() || !fade_) {
+  if (!isVisible() || !fade_ || theme::reduce_motion()) {
+    if (fade_) {
+      fade_->stop();
+      disconnect(fade_, &QPropertyAnimation::finished, this, nullptr);
+    }
+    closing_ = false;
+    setWindowOpacity(1.0);
     QDialog::done(result);
     return;
   }
@@ -626,7 +708,11 @@ void NewProjectDialog::showEvent(QShowEvent *event)
   // reaches it instead of the main window.
   activateWindow();
   raise();
-  if (fade_ && !closing_) {
+  if (theme::reduce_motion()) {
+    fade_->stop();
+    setWindowOpacity(1.0);
+  }
+  else if (fade_ && !closing_) {
     fade_->stop();
     fade_->setDuration(FadeInMilliseconds);
     fade_->setEasingCurve(QEasingCurve::OutCubic);

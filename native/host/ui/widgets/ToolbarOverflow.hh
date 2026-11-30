@@ -227,10 +227,12 @@ class ToolbarOverflow : public QObject {
           at.x(), area.left(), std::max(area.left(), area.right() + 1 - popup_->width())));
     }
     popup_->move(at);
-    popup_->setWindowOpacity(0.0);
-    popup_->show();
     fade_->stop();
-    fade_->start();
+    const bool still = theme::reduce_motion();
+    popup_->setWindowOpacity(still ? 1.0 : 0.0);
+    popup_->show();
+    if (!still)
+      fade_->start();
   }
 
   QWidget *toolbar_;

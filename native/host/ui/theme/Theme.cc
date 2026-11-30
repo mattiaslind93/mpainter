@@ -263,6 +263,8 @@ void apply(QApplication &app)
   QGuiApplication::styleHints()->setColorScheme(Qt::ColorScheme::Dark);
 #if defined(Q_OS_MAC) && defined(WITH_BTS_HOST)
   force_macos_dark_appearance();
+  reduce_motion_source = &macos_reduce_motion;
+  macos_watch_keys();
 #endif
   app.installEventFilter(new SliderHitFilter(&app));
   app.setStyle(new OptionStyle);

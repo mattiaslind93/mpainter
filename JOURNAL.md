@@ -8,6 +8,7 @@ What shipped, newest first. One dated entry per session that changed something r
 - Shared dialog sizing (DialogSizing) fits scrolling dialogs to their content and the screen; used by New project, Project settings, Channel configuration, resource import and the ribbon panel. 8afff1c
 - Bake mesh maps opens at least 840 px wide with sentence-case labels; Texture Sets list height follows its rows and the settings wrap; Output templates elide long names; Reassign Texture Sets, Recover snapshot (local time, middle elide) and the Python console background are tidied. 8afff1c
 - Property sections fold over 220 ms on a critically damped curve with the heading held still; open sections keep their natural height. The color picker opens beside the swatch that was clicked; the toolbar overflow is a rounded popover with a short fade. 8afff1c
+- Escape pressed right after Cmd+N now cancels New project even before its window has appeared; a section folded at the end of a scrolled panel keeps its heading still (the spare room goes away as you scroll up); with macOS Reduce motion on, New project, section folds and the toolbar overflow switch at once. (this commit)
 - Two built-in smart masks, Rust Mask and Drip Grime, approximated from mPainter generators and bundled CC0 grunges. New projects use 32 EEVEE viewport samples instead of 12; existing projects keep theirs. 8afff1c
 
 ## 2026-11-30 EXR color space attributes with a length prefix (fix/exr-unknown-colorspace)

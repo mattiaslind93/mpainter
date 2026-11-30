@@ -166,7 +166,7 @@ class PropertySection final : public QWidget {
     // A click during a fold turns it around from where it is now.
     const int current = content_->isHidden() ? 0 : content_->height();
     fold_->stop();
-    if (!animate) {
+    if (!animate || theme::reduce_motion()) {
       content_->setMaximumHeight(folded ? 0 : QWIDGETSIZE_MAX);
       content_->setVisible(!folded);
       return;
@@ -201,7 +201,33 @@ class PropertySection final : public QWidget {
     QWidget *column = scroll_->widget();
     if (QLayout *layout = column->layout())
       layout->activate();
-    scroll_->verticalScrollBar()->setValue(heading_->mapTo(column, QPoint(0, 0)).y() - heading_y_);
+    const int target = heading_->mapTo(column, QPoint(0, 0)).y() - heading_y_;
+    keep_room(*scroll_, target);
+    scroll_->verticalScrollBar()->setValue(target);
+  }
+  // A fold near the end of the column would shrink the scroll range under the
+  // heading and drag it down. Keep the column tall enough for the current view
+  // instead; the spare room goes away as the user scrolls back up, so nothing
+  // ever jumps.
+  static void keep_room(QScrollArea &scroll, int value)
+  {
+    QWidget *column = scroll.widget();
+    if (!column)
+      return;
+    if (!column->property("foldRoomBase").isValid()) {
+      column->setProperty("foldRoomBase", column->minimumHeight());
+      QPointer<QScrollArea> area(&scroll);
+      QObject::connect(scroll.verticalScrollBar(), &QScrollBar::valueChanged, column, [area](int now) {
+        if (area)
+          keep_room(*area, now);
+      });
+    }
+    const int base = column->property("foldRoomBase").toInt();
+    const int natural = column->layout() ? column->layout()->minimumSize().height() : base;
+    const int needed = value + scroll.viewport()->height();
+    const int minimum = needed > std::max(natural, base) ? needed : base;
+    if (column->minimumHeight() != minimum)
+      column->setMinimumHeight(minimum);
   }
   static constexpr int FoldMilliseconds = 220;
   QPointer<QScrollArea> scroll_;
