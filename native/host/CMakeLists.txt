@@ -1370,7 +1370,7 @@ target_compile_options(bts-texture-set-selection-ui-tests PRIVATE -UNDEBUG)
 target_link_libraries(bts-texture-set-selection-ui-tests PRIVATE Qt6::Widgets)
 add_dependencies(bts-cpu-tests bts-texture-set-selection-ui-tests)
 
-# Image color metadata cleanup: corrupt or empty color space tags fall back instead of failing import.
+# EXR color space attributes: length-prefixed values are read; empty tags fall back instead of failing import.
 add_executable(bts-color-space-metadata-tests ${BTS_HOST_SOURCE_DIR}/../tests/color_space_metadata_test.cc)
 target_include_directories(bts-color-space-metadata-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
 target_compile_features(bts-color-space-metadata-tests PRIVATE cxx_std_20)
