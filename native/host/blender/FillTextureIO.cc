@@ -4,6 +4,7 @@
 #include "FillTexturePool.hh"
 #include "FillTextureIO.hh"
 #include "ImageColorMetadata.hh"
+#include "ColorSpaceMetadata.hh"
 #include "BakedMapShelf.hh"
 #include "FillTextureJSON.hh"
 #include "ImageSequence.hh"
@@ -15,11 +16,14 @@
 #include "IMB_imbuf_types.hh"
 #include "IMB_colormanagement.hh"
 #include "IMB_metadata.hh"
+#include <OpenImageIO/imageio.h>
 #include <OpenImageIO/sysutil.h>
 #include "Preferences.hh"
 #include <QDateTime>
 #include <QUuid>
+#include <array>
 #include <atomic>
+#include <cmath>
 #include <future>
 #include <map>
 #include <set>
@@ -68,6 +72,55 @@ std::string canonical_space(const std::string &name)
   if (!space)
     throw std::invalid_argument("Unknown input color space/interop ID: " + name);
   return IMB_colormanagement_colorspace_get_name(space);
+}
+std::optional<std::string> known_space(const std::string &name)
+{
+  const auto *space = IMB_colormanagement_space_get_named(name.c_str());
+  if (!space)
+    space = IMB_colormanagement_space_from_interop_id(name);
+  if (!space)
+    return {};
+  return std::string(IMB_colormanagement_colorspace_get_name(space));
+}
+// Reads the source file header again with OIIO when the decoder's metadata
+// carries no usable space. OIIO keeps the full string attribute, so a
+// length-prefixed tag is still readable here; otherwise the EXR chromaticities
+// identify AP1 (ACEScg), AP0 (ACES2065-1) or Rec.709 primaries.
+std::optional<std::string> header_space(const QString &path)
+{
+  if (path.isEmpty())
+    return {};
+  auto input = OIIO::ImageInput::open(path.toStdString());
+  if (!input)
+    return {};
+  const auto &spec = input->spec();
+  for (const char *key : {"colorInteropID", "oiio:ColorSpace"})
+    if (const auto *value = spec.find_attribute(key, OIIO::TypeDesc::STRING))
+      if (const auto name = clean_color_space_metadata(value->get_string()))
+        if (auto known = known_space(*name))
+          return known;
+  const auto *chroma = spec.find_attribute("chromaticities",
+                                           OIIO::TypeDesc(OIIO::TypeDesc::FLOAT, 8));
+  if (!chroma)
+    return {};
+  const auto *v = static_cast<const float *>(chroma->data());
+  struct Primaries {
+    const char *space;
+    std::array<float, 8> xy;
+  };
+  static constexpr std::array<Primaries, 3> table{{
+      {"ACEScg", {.713f, .293f, .165f, .830f, .128f, .044f, .32168f, .33767f}},
+      {"ACES2065-1", {.7347f, .2653f, 0.f, 1.f, .0001f, -.077f, .32168f, .33767f}},
+      {"Linear Rec.709", {.64f, .33f, .30f, .60f, .15f, .06f, .3127f, .3290f}},
+  }};
+  for (const auto &entry : table) {
+    bool same = true;
+    for (int i = 0; i < 8; ++i)
+      same = same && std::abs(v[i] - entry.xy[i]) < 1e-3f;
+    if (same)
+      return known_space(entry.space);
+  }
+  return {};
 }
 std::shared_ptr<const FillTexture> decode_uncached(const StudioAsset &asset,
                                                    const Source &source,
@@ -128,24 +181,52 @@ std::shared_ptr<const FillTexture> decode_uncached(const StudioAsset &asset,
       }
   });
   const auto interop = image_color_metadata(image->metadata, "colorInteropID");
-  std::optional<std::string> metadata_space;
-  if (!raw && override_space.empty()) {
-    metadata_space = image_color_metadata(image->metadata, "oiio:ColorSpace");
-    if (!metadata_space)
-      metadata_space = interop;
-  }
+  const auto clean_interop = interop ? clean_color_space_metadata(*interop) : std::nullopt;
   std::string from;
   if (!raw) {
     if (!override_space.empty())
       from = canonical_space(override_space);
-    else if (metadata_space && !metadata_space->empty())
-      from = canonical_space(*metadata_space);
     else {
-      const char *automatic = floats ? IMB_colormanagement_get_float_colorspace(image.get()) :
-                                       IMB_colormanagement_get_byte_colorspace(image.get());
-      if (!automatic || !*automatic)
-        throw std::runtime_error("Image has no source color space");
-      from = canonical_space(automatic);
+      // A readable tag must name a known space. An empty or corrupt tag (control
+      // bytes, as in Blender 5.2 bakes) must not block the import: fall back to
+      // the decoder default (scene linear Rec.709 for float, sRGB for 8-bit) and
+      // warn, so the user can still pick the space by hand.
+      std::string rejected;
+      for (const char *key : {"oiio:ColorSpace", "colorInteropID"}) {
+        const auto value = image_color_metadata(image->metadata, key);
+        if (!value)
+          continue;
+        if (const auto name = clean_color_space_metadata(*value)) {
+          from = canonical_space(*name);
+          break;
+        }
+        if (!value->empty() && rejected.empty())
+          rejected = std::string(key) + "=\"" + printable_color_space_metadata(*value) + "\"";
+      }
+      if (from.empty() && !rejected.empty())
+        if (auto header = header_space(source.path)) {
+          from = *header;
+          std::fprintf(stderr,
+                       "BTS_TEXTURE_COLORSPACE_FALLBACK file=%s metadata=%s from_header=%s\n",
+                       qPrintable(source.filename),
+                       rejected.c_str(),
+                       from.c_str());
+        }
+      if (from.empty()) {
+        const char *automatic = floats ? IMB_colormanagement_get_float_colorspace(image.get()) :
+                                         IMB_colormanagement_get_byte_colorspace(image.get());
+        if (automatic && *automatic)
+          if (auto known = known_space(automatic))
+            from = *known;
+        if (from.empty())
+          from = canonical_space(floats ? "Linear Rec.709" : "sRGB");
+        if (!rejected.empty())
+          std::fprintf(stderr,
+                       "BTS_TEXTURE_COLORSPACE_FALLBACK file=%s metadata=%s assumed=%s\n",
+                       qPrintable(source.filename),
+                       rejected.c_str(),
+                       from.c_str());
+      }
     }
     const auto target = canonical_space("ACEScg");
     if (from != target)
@@ -163,7 +244,7 @@ std::shared_ptr<const FillTexture> decode_uncached(const StudioAsset &asset,
   }
   texture->input_space = raw ? "Non-Color/raw" : from;
   texture->floating_point = bool(floats);
-  texture->data_units = floats && interop && *interop == "data";
+  texture->data_units = floats && clean_interop && *clean_interop == "data";
   std::atomic_bool invalid = false;
   std::vector<std::pair<float, float>> ranges(
       height, {std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity()});

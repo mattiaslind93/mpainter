@@ -28,7 +28,9 @@
 #include <QJsonArray>
 #include <QEventLoop>
 #include <QTimer>
+#include <array>
 #include <future>
+#include <string_view>
 #include <tuple>
 #include "TextureImportUdimCpuTest.hh"
 namespace bts {
@@ -96,6 +98,58 @@ StudioAsset asset(const QString &path)
 int run_texture_import_cpu_demo(const QString &directory)
 {
   QDir().mkpath(directory);
+  QJsonObject damaged_tags;
+  {
+    // Blender 5.2 bakes store "\x06\0\0\0acescg" in colorInteropID; an empty tag
+    // is the other unreadable case. Neither may block the import; the Blender case
+    // must still resolve to ACEScg from the file header.
+    const std::array<std::pair<const char *, std::string_view>, 3> cases{{
+        {"empty", std::string_view("")},
+        {"truncated_prefix", std::string_view("\x06", 1)},
+        {"length_prefixed_acescg", std::string_view("\x06\0\0\0acescg", 10)},
+    }};
+    for (const auto &[label, tag] : cases) {
+      const auto path = directory + "/damaged_tag_" + label + ".exr";
+      auto writer = OIIO::ImageOutput::create(path.toStdString());
+      require(bool(writer), "damaged tag writer");
+      OIIO::ImageSpec spec(16, 16, 3, OIIO::TypeDesc::HALF);
+      spec.attribute("colorInteropID", tag);
+      spec.attribute("compression", "zip");
+      if (std::string_view(label) == "length_prefixed_acescg") {
+        // Blender writes AP1 primaries next to the damaged tag.
+        const float ap1[8] = {.713f, .293f, .165f, .830f, .128f, .044f, .32168f, .33767f};
+        spec.attribute("chromaticities", OIIO::TypeDesc(OIIO::TypeDesc::FLOAT, 8), ap1);
+      }
+      const std::vector<float> pixels(16 * 16 * 3, .25f);
+      require(writer->open(path.toStdString(), spec) &&
+                  writer->write_image(OIIO::TypeDesc::FLOAT, pixels.data()) && writer->close(),
+              "damaged tag fixture " + std::string(label));
+      std::shared_ptr<const FillTexture> decoded;
+      try {
+        decoded = decode_fill_texture(asset(path));
+      }
+      catch (const std::exception &error) {
+        require(false, std::string("damaged color tag blocked import (") + label + "): " + error.what());
+      }
+      require(decoded && decoded->floating_point && !decoded->raw && !decoded->input_space.empty(),
+              std::string("damaged color tag decode (") + label + ")");
+      if (std::string_view(label) == "length_prefixed_acescg")
+        require(decoded->input_space == "ACEScg" && decoded->sample(.5, .5)[0] == .25f,
+                "length-prefixed ACEScg tag must keep ACEScg pixels unchanged");
+      damaged_tags[label] = QString::fromStdString(decoded->input_space);
+    }
+    if (const auto real = qEnvironmentVariable("BTS_COLORSPACE_REAL_FILE"); !real.isEmpty()) {
+      const auto decoded = decode_fill_texture(asset(real));
+      damaged_tags["real_file_input_space"] = QString::fromStdString(decoded->input_space);
+      damaged_tags["real_file_size"] = QString("%1x%2").arg(decoded->width).arg(decoded->height);
+    }
+  }
+  if (qEnvironmentVariableIsSet("BTS_COLORSPACE_FALLBACK_ONLY")) {
+    QFile only(directory + "/texture-colorspace-fallback.json");
+    require(only.open(QIODevice::WriteOnly), "colorspace proof output");
+    only.write(QJsonDocument(damaged_tags).toJson());
+    return 0;
+  }
   if (qEnvironmentVariableIsSet("BTS_HEIGHT_8K_IMPORT_TEST")) {
     const int size = 8192;
     const auto path = directory + "/height_1001.exr";
@@ -925,6 +979,7 @@ int run_texture_import_cpu_demo(const QString &directory)
                       {"metadata_ap1_identity", true},
                       {"data_ignores_tag", true},
                       {"unknown_color_rejected", true},
+                      {"damaged_color_tag_fallback", damaged_tags},
                       {"cancelled_rejected", true},
                       {"corrupt_rejected", true},
                       {"cpu_composite_export_samples_per_tile", 3},

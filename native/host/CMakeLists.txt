@@ -1370,6 +1370,13 @@ target_compile_options(bts-texture-set-selection-ui-tests PRIVATE -UNDEBUG)
 target_link_libraries(bts-texture-set-selection-ui-tests PRIVATE Qt6::Widgets)
 add_dependencies(bts-cpu-tests bts-texture-set-selection-ui-tests)
 
+# Image color metadata cleanup: corrupt or empty color space tags fall back instead of failing import.
+add_executable(bts-color-space-metadata-tests ${BTS_HOST_SOURCE_DIR}/../tests/color_space_metadata_test.cc)
+target_include_directories(bts-color-space-metadata-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
+target_compile_features(bts-color-space-metadata-tests PRIVATE cxx_std_20)
+target_compile_options(bts-color-space-metadata-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")
+add_dependencies(bts-cpu-tests bts-color-space-metadata-tests)
+
 # Descriptor, template and editing admission checks run without native image I/O.
 add_executable(bts-resource-caps-tests
   ${BTS_HOST_SOURCE_DIR}/../tests/resource_caps_test.cc

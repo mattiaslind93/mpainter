@@ -200,7 +200,7 @@ Check these by hand: system, OpenUSD, MaterialX and other libraries land here.
 - `OpenColorIO/OpenColorIO.h` (1 files)
 - `OpenImageDenoise/oidn.hpp` (1 files)
 - `OpenImageIO/imagebufalgo.h` (1 files)
-- `OpenImageIO/imageio.h` (7 files)
+- `OpenImageIO/imageio.h` (8 files)
 - `OpenImageIO/sysutil.h` (1 files)
 - `OpenPbrReferenceData.hh` (2 files)
 - `Python.h` (5 files)
