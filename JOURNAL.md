@@ -4,11 +4,11 @@ What shipped, newest first. One dated entry per session that changed something r
 
 ## 2026-11-30 Dialog sizing, popovers, smart masks, EEVEE samples (fix/new-project-dialog-size)
 
-- New project is a normal titled window (application modal, like Export) instead of a sheet, sized to its whole form so nothing is cut at 1x with Physical size open, even beside a 1000x712 main window. The file path elides in the middle, the scroll bar no longer shifts the columns, and it fades in over 150 ms and out over 120 ms (Esc reverses from where the fade is). (this commit)
-- Shared dialog sizing (DialogSizing) fits scrolling dialogs to their content and the screen; used by New project, Project settings, Channel configuration, resource import and the ribbon panel. (this commit)
-- Bake mesh maps opens at least 840 px wide with sentence-case labels; Texture Sets list height follows its rows and the settings wrap; Output templates elide long names; Reassign Texture Sets, Recover snapshot (local time, middle elide) and the Python console background are tidied. (this commit)
-- Property sections fold over 220 ms on a critically damped curve with the heading held still; open sections keep their natural height. The color picker opens beside the swatch that was clicked; the toolbar overflow is a rounded popover with a short fade. (this commit)
-- Two built-in smart masks, Rust Mask and Drip Grime, approximated from mPainter generators and bundled CC0 grunges. New projects use 32 EEVEE viewport samples instead of 12; existing projects keep theirs. (this commit)
+- New project is a normal titled window (application modal, like Export) instead of a sheet, sized to its whole form so nothing is cut at 1x with Physical size open, even beside a 1000x712 main window. The file path elides in the middle, the scroll bar no longer shifts the columns, and it fades in over 150 ms and out over 120 ms (Esc reverses from where the fade is). 8afff1c
+- Shared dialog sizing (DialogSizing) fits scrolling dialogs to their content and the screen; used by New project, Project settings, Channel configuration, resource import and the ribbon panel. 8afff1c
+- Bake mesh maps opens at least 840 px wide with sentence-case labels; Texture Sets list height follows its rows and the settings wrap; Output templates elide long names; Reassign Texture Sets, Recover snapshot (local time, middle elide) and the Python console background are tidied. 8afff1c
+- Property sections fold over 220 ms on a critically damped curve with the heading held still; open sections keep their natural height. The color picker opens beside the swatch that was clicked; the toolbar overflow is a rounded popover with a short fade. 8afff1c
+- Two built-in smart masks, Rust Mask and Drip Grime, approximated from mPainter generators and bundled CC0 grunges. New projects use 32 EEVEE viewport samples instead of 12; existing projects keep theirs. 8afff1c
 
 ## 2026-11-30 EXR color space attributes with a length prefix (fix/exr-unknown-colorspace)
 
