@@ -2,6 +2,10 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-11-30 EXR textures with damaged color space tags (fix/exr-unknown-colorspace)
+
+- Blender 5.2 bakes (colorInteropID written as "\x06\0\0\0acescg") import again instead of failing with "Unknown input color space/interop ID"; the space is read from the file header (ACEScg via AP1 chromaticities), and empty or unreadable tags fall back to Linear Rec.709 (float) or sRGB (8-bit) with a log warning. 86d6ce7
+
 ## 2026-11-29 .spsm: grunge balance centring and editable selections (feat/spsm-import)
 
 - A grunge's balance is measured from the native pattern's own median, so leak and spot masks cover what their balance says; Dusted Metal's dust layer now shows (brown, as in its preview) instead of its green detail layer. 8c9aae3
