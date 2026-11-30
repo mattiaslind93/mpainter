@@ -4,7 +4,7 @@ What shipped, newest first. One dated entry per session that changed something r
 
 ## 2026-11-30 EXR color space attributes with a length prefix (fix/exr-unknown-colorspace)
 
-- EXR textures whose `colorInteropID`/`colorSpace` value is stored as an int32 length followed by the characters (the `string` layout in the OpenEXR File Layout document, here "\x06\0\0\0acescg") import in their tagged space (ACEScg) instead of failing with "Unknown input color space/interop ID". The decoder's metadata copy stopped at the first NUL; mPainter now reads the attribute from the EXR header itself, and recognizes `acescg` as well as `lin_ap1_scene`. Primaries and the Linear Rec.709/sRGB default remain only for empty or unreadable tags, with a log line. 86d6ce7, NEWHASH
+- EXR textures whose `colorInteropID`/`colorSpace` value is stored as an int32 length followed by the characters (the `string` layout in the OpenEXR File Layout document, here "\x06\0\0\0acescg") import in their tagged space (ACEScg) instead of failing with "Unknown input color space/interop ID". The decoder's metadata copy stopped at the first NUL; mPainter now reads the attribute from the EXR header itself, and recognizes `acescg` as well as `lin_ap1_scene`. Primaries and the Linear Rec.709/sRGB default remain only for empty or unreadable tags, with a log line. 86d6ce7, 776c278
 
 ## 2026-11-29 .spsm: grunge balance centring and editable selections (feat/spsm-import)
 
