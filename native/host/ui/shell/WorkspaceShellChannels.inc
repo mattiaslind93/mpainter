@@ -263,12 +263,21 @@ connect(normal_mixing_, &QComboBox::currentIndexChanged, this, [this](int) {
 });
 auto *ao_mixing_row = new QWidget(settings);
 auto *ao_mixing_layout = row(ao_mixing_row);
-ao_mixing_layout->addWidget(new QLabel("Ambient occlusion mixing", ao_mixing_row));
+// Short labels and combos that never shrink below their longest choice: at
+// 1440 x 932 the long labels squeezed "Smooth (Sobel)" to "Smooth (Sobe"
+// (C-P3-13). The full wording is in each row's tooltip.
+const auto settings_choice = [](QWidget *row_widget, QComboBox *combo, const QString &tip) {
+  row_widget->setToolTip(tip);
+  combo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+  combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+};
+ao_mixing_layout->addWidget(new QLabel("AO mixing", ao_mixing_row));
 ao_mixing_ = new QComboBox(ao_mixing_row);
 ao_mixing_->setObjectName("ambientOcclusionMixing");
 ao_mixing_->addItem("Replace", 1);
 ao_mixing_->addItem("Multiply", 0);
-ao_mixing_layout->addWidget(ao_mixing_);
+ao_mixing_layout->addWidget(ao_mixing_, 1);
+settings_choice(ao_mixing_row, ao_mixing_, "Ambient occlusion mixing");
 settings_layout->addWidget(ao_mixing_row);
 connect(ao_mixing_, &QComboBox::currentIndexChanged, this, [this](int) {
   if (callbacks_.ao_mixing_changed)
@@ -276,14 +285,15 @@ connect(ao_mixing_, &QComboBox::currentIndexChanged, this, [this](int) {
 });
 auto *bump_method_row = new QWidget(settings);
 auto *bump_method_layout = row(bump_method_row);
-bump_method_layout->addWidget(new QLabel("Bump to normal method", bump_method_row));
+bump_method_layout->addWidget(new QLabel("Bump to normal", bump_method_row));
 bump_method_ = new QComboBox(bump_method_row);
 bump_method_->setObjectName("heightNormalMethod");
 bump_method_->setToolTip(
     "Converts grayscale Bump into a normal for shading. Displacement is separate and moves the surface.");
 bump_method_->addItem("Smooth (Sobel)", 0);
 bump_method_->addItem("Sharp", 1);
-bump_method_layout->addWidget(bump_method_);
+bump_method_layout->addWidget(bump_method_, 1);
+settings_choice(bump_method_row, bump_method_, "Bump to normal method");
 settings_layout->addWidget(bump_method_row);
 connect(bump_method_, &QComboBox::currentIndexChanged, this, [this](int) {
   if (callbacks_.bump_method_changed)
@@ -296,7 +306,8 @@ padding_control_ = new QComboBox(padding_row);
 padding_control_->setObjectName("uvPaddingMode");
 padding_control_->addItems({"2D Space Neighbor", "3D Space Neighbor"});
 padding_control_->setCurrentIndex(1);
-padding_layout->addWidget(padding_control_);
+padding_layout->addWidget(padding_control_, 1);
+settings_choice(padding_row, padding_control_, "UV padding");
 settings_layout->addWidget(padding_row);
 connect(padding_control_, &QComboBox::currentIndexChanged, this, [this](int index) {
   if (callbacks_.padding_changed)

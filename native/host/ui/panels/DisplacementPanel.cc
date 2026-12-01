@@ -31,7 +31,7 @@ DisplacementPanel::DisplacementPanel(QWidget *parent) : QWidget(parent)
   source->addItem("Displacement");
   source->setToolTip(
       "Bump changes shading only; geometry uses the independent Displacement channel.");
-  form->addRow("Source Channel", source);
+  form->addRow("Source channel", source);
   const auto spin = [&](const char *name, double low, double high, int decimals, double step) {
     auto *control = new bts::NumericSpinBox(fields_);
     control->setObjectName(name);
@@ -61,7 +61,7 @@ DisplacementPanel::DisplacementPanel(QWidget *parent) : QWidget(parent)
   auto *item = static_cast<QStandardItemModel *>(mode_->model())->item(2);
   item->setToolTip(
       "Object-space approximation: choose a uniform linear subdivision level from the longest original edge / Max Length. EEVEE has no adaptive tessellation. Allocation is checked against available RAM and VRAM.");
-  form->addRow("Subdivision Mode", mode_);
+  form->addRow("Subdivision mode", mode_);
   connect(mode_, &QComboBox::currentIndexChanged, this, [this] { publish(); });
   subdivision_ = new QSpinBox(fields_);
   subdivision_->setObjectName("displacementSubdivisionCount");
@@ -69,13 +69,13 @@ DisplacementPanel::DisplacementPanel(QWidget *parent) : QWidget(parent)
   subdivision_->setKeyboardTracking(false);
   subdivision_->setToolTip(
       "Preview and optional displaced mesh export. Allocation is checked against available RAM and VRAM.");
-  form->addRow("Subdivision Count", subdivision_);
+  form->addRow("Subdivision count", subdivision_);
   connect(subdivision_, &QSpinBox::valueChanged, this, [this] { publish(); });
   max_length_ = spin("displacementMaxLength", .000001, 1e6, 6, .001);
   max_length_->setEnabled(false);
   max_length_->setToolTip(
       "Target edge length in object-space scene units. The longest original edge determines a uniform level; the native modifier level range and available RAM/VRAM determine feasibility.");
-  form->addRow("Max Length", max_length_);
+  form->addRow("Max length", max_length_);
   auto *hint = new QLabel(
       "Displacement needs a dense mesh. Preview and optional displaced mesh export use this subdivision; UVs interpolate linearly without smoothing. Original geometry, picking, baking and base mesh export are retained.",
       fields_);
