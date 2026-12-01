@@ -155,6 +155,7 @@ QString choose_recovery(QWidget *parent, const RecoveryStore &store)
   list->setTextElideMode(Qt::ElideMiddle);
   list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   list->setWordWrap(false);
+  list->setMinimumHeight(3 * 40 + 4);  // three snapshot rows at the smallest size
   layout->addWidget(list, 1);
   for (const auto &entry : store.entries()) {
     const auto name = entry.source.isEmpty() ? QString("Untitled") :

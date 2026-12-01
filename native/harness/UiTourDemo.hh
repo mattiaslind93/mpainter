@@ -64,7 +64,8 @@ class UiTourDemo final : public QObject {
       qFatal("UI tour could not save %s", qPrintable(name));
     captures.append(QJsonObject{{"name", name},
                                 {"width", widget->width()},
-                                {"height", widget->height()}});
+                                {"height", widget->height()},
+                                {"dpr", widget->devicePixelRatioF()}});
   }
   void window(const QString &name)
   {
@@ -168,8 +169,66 @@ class UiTourDemo final : public QObject {
       QApplication::processEvents();
     });
   }
+  // Preferences, Reassign Texture Sets and Recover snapshot, each at the size
+  // it opens with and at its minimum size, every Preferences tab included.
+  void dialog_set(const QString &name, std::function<void()> trigger)
+  {
+    for (const bool smallest : {false, true}) {
+      const QString base = name + (smallest ? "-minsta" : "-standard");
+      open(base, trigger, [this, base, smallest, calls = std::make_shared<int>(0)](QWidget *d) {
+        if (smallest)
+          d->resize(1, 1);  // the layout holds it at its real minimum
+        if (++*calls != 2)
+          return;
+        auto *tabs = d->findChild<QTabWidget *>("preferencesSections");
+        if (!tabs)
+          return;
+        for (int i = 1; i < tabs->count(); ++i) {
+          tabs->setCurrentIndex(i);
+          if (smallest)
+            d->resize(1, 1);
+          QElapsedTimer clock;
+          clock.start();
+          while (clock.elapsed() < 200)
+            QApplication::processEvents(QEventLoop::AllEvents, 5);
+          save(d, base + "-" + tabs->tabText(i).toLower().replace(' ', '-'));
+        }
+        tabs->setCurrentIndex(0);
+        if (smallest)
+          d->resize(1, 1);
+      });
+    }
+  }
+  void dialog_tour()
+  {
+    // Let a project that was just created finish opening; Preferences shows
+    // its project-only hint then.
+    steps.push_back([] {
+      QElapsedTimer clock;
+      clock.start();
+      while (clock.elapsed() < 2000)
+        QApplication::processEvents(QEventLoop::AllEvents, 10);
+    });
+    dialog_set("installningar", [this] { get<QAction>("shelfPreferencesAction")->trigger(); });
+    dialog_set("reassign", [this] { get<QAction>("reassignTextureSets")->trigger(); });
+    dialog_set("recover", [this] { get<QAction>("recoverProject")->trigger(); });
+  }
   void plan()
   {
+    if (qEnvironmentVariableIsSet("BTS_UI_TOUR_DIALOGS")) {
+      // Only the three dialogs, so an older build can be photographed too.
+      open(
+          "nytt-projekt-dialogtur",
+          [this] {
+            w->resize(1440, 932);
+            get<QAction>("newProject")->trigger();
+          },
+          [this](QWidget *d) { get<QLineEdit>("meshPath", d)->setText(mesh); },
+          [this](QWidget *d) { get<QPushButton>("createProject", d)->click(); });
+      dialog_tour();
+      steps.push_back([this] { finish(); });
+      return;
+    }
     open(
         "nytt-projekt-1440x932-fysisk",
         [this] {
@@ -273,6 +332,7 @@ class UiTourDemo final : public QObject {
         });
     open("spara-som-1440", [this] { get<QAction>("saveProjectAs")->trigger(); });
     open("exportera-1440", [this] { get<QAction>("exportTextures")->trigger(); });
+    dialog_tour();
     steps.push_back([this] { w->resize(1000, 712); });
     views("1000x712");
     steps.push_back([this] {

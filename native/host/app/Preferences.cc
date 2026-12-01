@@ -184,6 +184,9 @@ void show_preferences(QWidget *parent,
   dialog.setObjectName("shelfPreferencesDialog");
   dialog.setWindowTitle("Preferences");
   dialog.resize(600, 340);
+  // Wrapped help text reports a tiny minimum, so the layout alone let the
+  // Material libraries and Viewport help be cut. Every tab fits at this size.
+  dialog.setMinimumSize(560, 340);
   auto *layout = new QVBoxLayout(&dialog);
   auto *tabs = new QTabWidget(&dialog);
   tabs->setObjectName("preferencesSections");
