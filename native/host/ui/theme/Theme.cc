@@ -611,6 +611,11 @@ void apply(QApplication &app)
     background: @Number@; color: @Text@; border: 1px solid @Border@; }
   QDoubleSpinBox[propertyGrid="true"]:disabled QLineEdit { color: @Text@; background: transparent; }
   QAbstractSpinBox QLineEdit { min-height: 0; }
+  /* The theme's min-height (20 px of content, plus padding and border) beat a
+     control's own fixed height, so Save brush preset was 30 px and the toolbar
+     fields 22 px clipped to 21, with no bottom border. These state their size. */
+  QPushButton#saveBrushPresetButton { min-height: 0; padding: 0 12px; }
+  QWidget#contextToolbar QAbstractSpinBox { min-height: 0; }
   QComboBox { background: @MenuButton@; }
   QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: transparent; }
   QWidget#toolRail QToolButton:hover, QWidget#utilityRail QToolButton:hover { background: @Raised@; border-color: @Raised@; }
