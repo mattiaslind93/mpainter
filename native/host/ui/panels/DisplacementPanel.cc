@@ -43,7 +43,11 @@ DisplacementPanel::DisplacementPanel(QWidget *parent) : QWidget(parent)
     connect(control, &QDoubleSpinBox::valueChanged, this, [this] { publish(); });
     return control;
   };
-  strength_ = spin("displacementStrength", 0, 1e6, 5, .01);
+  {
+    auto *strength = spin("displacementStrength", 0, 1e6, 5, .01);
+    strength->set_trim_zeros(true);  // 1.0, not 1.00000 (C-P3-6)
+    strength_ = strength;
+  }
   form->addRow("Scale (scene units)", strength_);
   midlevel_ = spin("displacementMidlevel", 0, 1, 4, .5);
   midlevel_->setToolTip(

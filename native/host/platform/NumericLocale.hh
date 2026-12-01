@@ -65,6 +65,16 @@ class NumericSpinBox : public QDoubleSpinBox {
   {
     return track_;
   }
+  // Show only the decimals that carry information (1.000000000000 reads as
+  // 1.0) while the field keeps its full precision for typing and for the
+  // value. Opt-in: fields elsewhere keep their fixed decimals.
+  void set_trim_zeros(bool on, int minimum_decimals = 1)
+  {
+    trim_zeros_ = on;
+    minimum_decimals_ = minimum_decimals;
+    setValue(value());
+    lineEdit()->setText(textFromValue(value()));
+  }
   // A drag across the field is one gesture, the way pressing and releasing a
   // slider handle was. Undo scoping and the material preview hang off these,
   // so a field that replaced a slider keeps the slider's grouping.
@@ -90,7 +100,20 @@ class NumericSpinBox : public QDoubleSpinBox {
   }
   QString textFromValue(double value) const override
   {
-    return numeric_locale().toString(value, 'f', suffix().trimmed() == "%" ? 2 : decimals());
+    QString text =
+        numeric_locale().toString(value, 'f', suffix().trimmed() == "%" ? 2 : decimals());
+    if (trim_zeros_) {
+      const qsizetype point = text.indexOf(numeric_locale().decimalPoint());
+      if (point >= 0) {
+        qsizetype end = text.size();
+        while (end > point + 1 + minimum_decimals_ && text[end - 1] == u'0')
+          --end;
+        if (end == point + 1)
+          --end;
+        text.truncate(end);
+      }
+    }
+    return text;
   }
   void fixup(QString &text) const override
   {
@@ -186,6 +209,8 @@ class NumericSpinBox : public QDoubleSpinBox {
 
  private:
   bool track_ = false, pressed_ = false, dragged_ = false;
+  bool trim_zeros_ = false;
+  int minimum_decimals_ = 1;
   QPoint press_;
   double press_value_ = 0;
 };
