@@ -166,10 +166,23 @@ const auto brush_segment = [&](QWidget *segment, int priority) {
 // The field adds its frame and padding; a pen-pressure button adds its own width and one gap.
 auto fit_group = [](QWidget *group, const QString &label, const QWidget *button) {
   const QFontMetrics metrics = group->fontMetrics();
-  const int field = metrics.horizontalAdvance("100.0 %") + 2 * theme::SpaceLoose +
-                    theme::SpaceSection;
-  const int extra = button ? button->width() + theme::Space : 0;
+  const int field = metrics.horizontalAdvance("100.00 %") + 2 * theme::grid::kControlPadX + 2;
+  const int extra = button ? button->width() + theme::grid::kButtonGap : 0;
   group->setMinimumWidth(metrics.horizontalAdvance(label) + field + extra + 2 * theme::Space);
+};
+// The property grid's 28 px field, right-aligned with 8 px inside, so the
+// toolbar's numbers sit on the same lines as the ones in Properties (C-P2-15,
+// C-P2-17, C-P2-19).
+const auto style_field = [](QDoubleSpinBox *field) {
+  namespace g = theme::grid;
+  field->setFixedHeight(g::kControlH);
+  field->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+  field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+  field->setProperty("propertyGrid", true);
+};
+const auto style_label = [](QLabel *label) {
+  namespace g = theme::grid;
+  label->setContentsMargins(0, 0, 0, 2 * g::cap_lift(label->font(), g::kControlH));
 };
 for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
   if (QString::fromLatin1(name) == "Size") {
@@ -177,18 +190,19 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     auto *layout = column(group);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
-    line_layout->addWidget(new QLabel("Size", line));
+    auto *toolbar_size_label = new QLabel("Size", line);
+    style_label(toolbar_size_label);
+    line_layout->addWidget(toolbar_size_label);
     toolbar_size_ = new bts::NumericSpinBox(line);
     toolbar_size_->setRange(.1, 100);
     toolbar_size_->setDecimals(1);
     toolbar_size_->setValue(10);
     toolbar_size_->setKeyboardTracking(false);
     toolbar_size_->setObjectName("toolbarBrushSize");
-    toolbar_size_->setFixedHeight(theme::ControlPx);
+    style_field(toolbar_size_);
     line_layout->addWidget(toolbar_size_);
     layout->addWidget(line);
     toolbar_pressure_[0] = tool(line, Glyph::Brush, "Use pen pressure for Size", true);
-    toolbar_pressure_[0]->setFixedSize(theme::ControlPx, theme::ControlPx);
     fit_group(group, "Size", toolbar_pressure_[0]);
     toolbar_pressure_[0]->setCheckable(true);
     toolbar_pressure_[0]->setObjectName("toolbarPressureSize");
@@ -218,18 +232,19 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     auto *layout = column(group);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
-    line_layout->addWidget(new QLabel("Flow", line));
+    auto *toolbar_flow_label = new QLabel("Flow", line);
+    style_label(toolbar_flow_label);
+    line_layout->addWidget(toolbar_flow_label);
     toolbar_flow_ = new bts::NumericSpinBox(line);
     toolbar_flow_->setRange(0, 100);
     toolbar_flow_->setDecimals(1);
     toolbar_flow_->setValue(100);
     toolbar_flow_->setKeyboardTracking(false);
     toolbar_flow_->setObjectName("toolbarBrushFlow");
-    toolbar_flow_->setFixedHeight(theme::ControlPx);
+    style_field(toolbar_flow_);
     line_layout->addWidget(toolbar_flow_);
     layout->addWidget(line);
     toolbar_pressure_[1] = tool(line, Glyph::Brush, "Use pen pressure for Flow", true);
-    toolbar_pressure_[1]->setFixedSize(theme::ControlPx, theme::ControlPx);
     fit_group(group, "Flow", toolbar_pressure_[1]);
     toolbar_pressure_[1]->setCheckable(true);
     toolbar_pressure_[1]->setObjectName("toolbarPressureFlow");
@@ -258,14 +273,16 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     fit_group(group, "Opacity", nullptr);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
-    line_layout->addWidget(new QLabel("Opacity", line));
+    auto *toolbar_opacity_label = new QLabel("Opacity", line);
+    style_label(toolbar_opacity_label);
+    line_layout->addWidget(toolbar_opacity_label);
     toolbar_opacity_ = new bts::NumericSpinBox(line);
     toolbar_opacity_->setRange(0, 100);
     toolbar_opacity_->setDecimals(1);
     toolbar_opacity_->setValue(100);
     toolbar_opacity_->setKeyboardTracking(false);
     toolbar_opacity_->setObjectName("toolbarStrokeOpacity");
-    toolbar_opacity_->setFixedHeight(theme::ControlPx);
+    style_field(toolbar_opacity_);
     line_layout->addWidget(toolbar_opacity_);
     layout->addWidget(line);
     toolbar_opacity_slider_ = new QSlider(Qt::Horizontal, group);
@@ -288,14 +305,16 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     fit_group(group, "Spacing", nullptr);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
-    line_layout->addWidget(new QLabel("Spacing", line));
+    auto *toolbar_spacing_label = new QLabel("Spacing", line);
+    style_label(toolbar_spacing_label);
+    line_layout->addWidget(toolbar_spacing_label);
     toolbar_spacing_ = new bts::NumericSpinBox(line);
     toolbar_spacing_->setRange(1, 500);
     toolbar_spacing_->setDecimals(1);
     toolbar_spacing_->setValue(20);
     toolbar_spacing_->setKeyboardTracking(false);
     toolbar_spacing_->setObjectName("toolbarBrushSpacing");
-    toolbar_spacing_->setFixedHeight(theme::ControlPx);
+    style_field(toolbar_spacing_);
     line_layout->addWidget(toolbar_spacing_);
     layout->addWidget(line);
     toolbar_spacing_slider_ = new QSlider(Qt::Horizontal, group);
@@ -325,13 +344,15 @@ auto *lazy_layout = column(lazy_controls_);
 fit_group(lazy_controls_, "Distance", nullptr);
 auto *lazy_line = new QWidget(lazy_controls_);
 auto *lazy_row = row(lazy_line, 0);
-lazy_row->addWidget(new QLabel("Distance", lazy_line));
+auto *distance_label = new QLabel("Distance", lazy_line);
+lazy_row->addWidget(distance_label);
+style_label(distance_label);
 lazy_distance_ = new bts::NumericSpinBox(lazy_line);
 lazy_distance_->setObjectName("lazyMouseDistance");
 lazy_distance_->setRange(.1, 100);
 lazy_distance_->setDecimals(1);
 lazy_distance_->setValue(8);
-lazy_distance_->setFixedHeight(theme::ControlPx);
+style_field(lazy_distance_);
 lazy_distance_->setKeyboardTracking(false);
 lazy_distance_->setToolTip("Radius as a percentage of view height");
 lazy_row->addWidget(lazy_distance_);
