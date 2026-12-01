@@ -112,7 +112,8 @@ inline constexpr auto Curve = "#303338";
 inline constexpr auto ListSelection = "#1E433B";
 inline constexpr auto SelectionMuted = "#1E433B";
 inline constexpr auto ListActive = "#235A4E";
-inline constexpr auto ScrollHandle = "#4A4E54";
+// Visible against panels without being loud: 2.6:1 on Surface.
+inline constexpr auto ScrollHandle = "#5C6168";
 inline constexpr auto ScrollHover = "#979CA3";
 inline constexpr auto Menu = "#2A2D31";
 inline constexpr auto MenuBar = "#1F2124";

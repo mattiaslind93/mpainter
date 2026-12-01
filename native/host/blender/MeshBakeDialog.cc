@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "DialogFade.hh"
+#include "Disclosure.hh"
+#include <QToolButton>
 #include "LongOperationCancel.hh"
 #include "DialogSizing.hh"
 #include "TextureExtentChoices.hh"
@@ -214,6 +217,11 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
     item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
     item->setCheckState(initial.options.enabled[role] ? Qt::Checked : Qt::Unchecked);
   }
+  // All seven mesh maps stay in view at the dialog's smallest height; the
+  // Texture Set tree above gives up the room instead (C-P3-14).
+  maps->ensurePolished();
+  maps->setMinimumHeight(7 * std::max(maps->sizeHintForRow(0), 24) + 2 * maps->frameWidth() + 4);
+  maps->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
   left->addWidget(maps, 2);
   auto *scroll = new QScrollArea(&settings);
   scroll->setWidgetResizable(true);
@@ -231,7 +239,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   refresh_texture_extent_choices(*resolution, 32, initial.options.resolution);
   auto *dimensions = new QHBoxLayout;
   dimensions->addWidget(resolution);
-  auto *lock = new QCheckBox("Lock", &settings);
+  auto *lock = new QCheckBox("Link dimensions", &settings);
   lock->setObjectName("bakeDimensionsLocked");
   lock->setChecked(initial.options.dimensions_locked);
   dimensions->addWidget(lock);
@@ -271,7 +279,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   auto *rays_row = new QHBoxLayout;
   rays_row->addWidget(rays);
   rays_row->addWidget(rays_preset);
-  right->addRow("Baking samples (rays)", rays_row);
+  right->addRow("Baking samples", rays_row);
   QObject::connect(rays_preset, &QComboBox::currentIndexChanged, &settings, [=] {
     const int v = rays_preset->currentData().toInt();
     if (v > 0 && rays->value() != v)
@@ -288,7 +296,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   dilation->setRange(0, 64);
   dilation->setValue(initial.options.dilation);
   right->addRow("Dilation", dilation);
-  auto *diffusion = new QCheckBox("Apply Diffusion", &settings);
+  auto *diffusion = new QCheckBox("Dilation diffusion", &settings);
   diffusion->setObjectName("bakeDiffusion");
   diffusion->setChecked(initial.options.diffusion);
   right->addRow(diffusion);
@@ -322,7 +330,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   cage_file->setObjectName("bakeCageFile");
   auto *choose_cage = new QPushButton("…", &settings);
   choose_cage->setObjectName("chooseBakeCage");
-  choose_cage->setMaximumWidth(30);
+  choose_cage->setFixedWidth(36);
   cage_row->addWidget(cage_file);
   cage_row->addWidget(choose_cage);
   right->addRow("Cage file", cage_row);
@@ -375,11 +383,11 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   QObject::connect(sampling, &QComboBox::currentIndexChanged, &settings, refresh_preset);
   QObject::connect(denoise, &QCheckBox::toggled, &settings, refresh_preset);
   refresh_preset();
-  auto *relative = new QCheckBox("Relative to Bounding Box", &settings);
+  auto *relative = new QCheckBox("Relative to bounding box", &settings);
   relative->setObjectName("bakeRelativeDistances");
   relative->setChecked(initial.ray.relative);
   right->addRow(relative);
-  auto *average = new QCheckBox("Average Normals", &settings);
+  auto *average = new QCheckBox("Average normals", &settings);
   average->setObjectName("bakeAverageNormals");
   average->setChecked(initial.ray.average_normals);
   right->addRow(average);
@@ -417,7 +425,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   });
   auto *match = new QComboBox(&settings);
   match->setObjectName("bakeMatch");
-  match->addItems({"Always", "By Mesh Name"});
+  match->addItems({"Always", "By mesh name"});
   match->setCurrentIndex(initial.ray.match_names ? 1 : 0);
   match->setToolTip("Case-sensitive geometry names. Low-poly-as-high-poly uses each mesh itself.");
   right->addRow("Match", match);
@@ -434,11 +442,35 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   right->addRow("Low poly mesh suffix", low_marker);
   right->addRow("High poly mesh suffix", high_marker);
   right->addRow("Ignore backfaces suffix", ignore_marker);
-  auto *help = new QLabel(
-      "Bake from the evaluated project mesh and its UVs.\n\nAO and Thickness use cosine-weighted rays. Position uses full-scene sphere normalization. Curvature uses Cycles-style Pointiness on the subdivided surface with displacement applied. UV copies share the same geometric field. Normal maps do not change Pointiness. Zero smoothing and strength 1 preserve its native values.\n\nExternal OBJ, Alembic and USD sources use Blender ray projection and tangent conversion. Custom cages require matching object order and vertex indices. Automatic cages are not available.",
-      &settings);
+  // One line up front; the method notes wait behind Details so the form's
+  // last line is never cut against the dialog edge (C-P3-14).
+  auto *help = new QLabel("Bake from the evaluated project mesh and its UVs.", &settings);
   help->setWordWrap(true);
+  help->setProperty("help", true);
   right->addRow(help);
+  auto *help_heading = new QToolButton(common);
+  help_heading->setObjectName("bakeHelpDisclosure");
+  help_heading->setText("Details");
+  auto *help_details = new QWidget(common);
+  help_details->setObjectName("bakeHelpDetails");
+  auto *help_layout = new QVBoxLayout(help_details);
+  help_layout->setContentsMargins(0, bts::theme::Space, 0, bts::theme::SpaceLoose);
+  for (const char *text :
+       {"AO and Thickness use cosine-weighted rays. Position uses full-scene sphere "
+        "normalization. Curvature uses Cycles-style Pointiness on the subdivided surface with "
+        "displacement applied. UV copies share the same geometric field. Normal maps do not "
+        "change Pointiness. Zero smoothing and strength 1 preserve its native values.",
+        "External OBJ, Alembic and USD sources use Blender ray projection and tangent "
+        "conversion. Custom cages require matching object order and vertex indices. Automatic "
+        "cages are not available."})
+  {
+    auto *paragraph = new QLabel(QString::fromLatin1(text), help_details);
+    paragraph->setWordWrap(true);
+    paragraph->setProperty("help", true);
+    help_layout->addWidget(paragraph);
+  }
+  right->addRow(help_heading);
+  right->addRow(bts::make_disclosure(help_heading, help_details, common));
   auto *disabled_reason = new QLabel(&settings);
   disabled_reason->setObjectName("bakeDisabledReason");
   disabled_reason->setWordWrap(true);
@@ -452,7 +484,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   start->setObjectName("startMeshBake");
   auto *save = buttons->addButton("Save settings", QDialogButtonBox::ActionRole);
   save->setObjectName("saveBakeSettings");
-  QObject::connect(save, &QPushButton::clicked, &settings, [&] { settings.done(2); });
+  QObject::connect(save, &QPushButton::clicked, &settings, [&] { DialogFade::of(&settings)->finish(2); });
   layout->addWidget(buttons);
   QObject::connect(buttons, &QDialogButtonBox::accepted, &settings, &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &settings, &QDialog::reject);
@@ -528,6 +560,7 @@ std::optional<std::vector<MeshBakeResult>> choose_mesh_bake(
   selection();
   settings.setMinimumWidth(840);
   bts::fit_dialog_to_scroll_content(settings, *scroll, QSize(840, 620));
+  DialogFade::attach(&settings);
   const int accepted = settings.exec();
   if (accepted == QDialog::Rejected)
     return {};

@@ -14,6 +14,8 @@
 #include <QDialog>
 #include <QElapsedTimer>
 #include <QFileDialog>
+#include <QHelpEvent>
+#include <QToolTip>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -22,11 +24,13 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QTabWidget>
 #include <QTimer>
 #include <cstdio>
 #include <QToolButton>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <vector>
 namespace bts {
@@ -182,12 +186,59 @@ class UiTourDemo final : public QObject {
         [this](QWidget *d) { get<QPushButton>("createProject", d)->click(); });
     views("1440");
     time_fold();
+    // Where a tool rail tooltip lands: beside the rail, not over the next tool.
+    steps.push_back([this] {
+      auto *rail = get<QWidget>("toolRail");
+      QToolButton *paint = nullptr;
+      for (auto *button : rail->findChildren<QToolButton *>())
+        if (button->toolTip().startsWith("Paint")) {
+          paint = button;
+          break;
+        }
+      if (!paint)
+        return;
+      const QPoint inside(paint->width() / 2, paint->height() / 2);
+      QHelpEvent help(QEvent::ToolTip, inside, paint->mapToGlobal(inside));
+      QApplication::sendEvent(paint, &help);
+      QApplication::processEvents();
+      for (auto *top : QApplication::topLevelWidgets())
+        if (top->inherits("QTipLabel") && top->isVisible()) {
+          const QRect tip = top->geometry();
+          const QRect button(paint->mapToGlobal(QPoint(0, 0)), paint->size());
+          const int rail_right = rail->mapToGlobal(QPoint(rail->width(), 0)).x();
+          motion.append(QJsonObject{{"tooltip", top->property("text").toString()},
+                                    {"tip_left", tip.left()},
+                                    {"rail_right", rail_right},
+                                    {"tip_top", tip.top()},
+                                    {"tip_bottom", tip.bottom()},
+                                    {"button_top", button.top()},
+                                    {"button_bottom", button.bottom()},
+                                    {"beside_rail", tip.left() > rail_right}});
+          save(top, "verktygstips-paint");
+        }
+      QToolTip::hideText();
+    });
     open("projektinstallningar-1440", [this] { get<QAction>("projectConfiguration")->trigger(); });
     open("bakning-dialog-1440", [this] { get<QAction>("bakeMeshMapsAction")->trigger(); });
     open(
         "bakning-dialog-minsta",
         [this] { get<QAction>("bakeMeshMapsAction")->trigger(); },
-        [](QWidget *d) { d->resize(d->minimumSize()); });
+        [this, calls = std::make_shared<int>(0)](QWidget *d) {
+          get<QToolButton>("bakeHelpDisclosure", d)->setChecked(true);
+          d->resize(d->minimumSize());
+          if (++*calls != 2)
+            return;
+          // Once the Details fold has settled, show the end of the form too.
+          QElapsedTimer clock;
+          clock.start();
+          while (clock.elapsed() < 400)
+            QApplication::processEvents(QEventLoop::AllEvents, 5);
+          if (auto *scroll = d->findChild<QScrollArea *>())
+            if (auto *bar = scroll->verticalScrollBar())
+              bar->setValue(bar->maximum());
+          QApplication::processEvents();
+          save(d, "bakning-dialog-minsta-slut");
+        });
     steps.push_back([this] { get<QAction>("enterBakingMode")->trigger(); });
     steps.push_back([this] {
       window("bakningslage-1440");
