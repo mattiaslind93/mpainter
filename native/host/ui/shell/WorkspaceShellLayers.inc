@@ -21,10 +21,17 @@ layer_actions_column->setSpacing(bts::theme::Space);
 auto *layer_context_row = new QWidget(layer_actions);
 auto *layer_context_layout = row(layer_context_row, bts::theme::SpaceLoose);
 layer_actions_column->addWidget(layer_context_row);
+// Nine 28 x 28 actions do not fit one row of the column: the layer actions
+// (paint, fill, mask, folder, delete) sit on the first row, the content
+// actions (effects, presets, image, pre-compose) on the second (C-P2-10).
 auto *layer_buttons_row = new QWidget(layer_actions);
-auto *layer_actions_layout = row(layer_buttons_row, bts::theme::SpaceLoose);
+auto *layer_actions_layout = row(layer_buttons_row, bts::theme::Space);
 layer_actions_layout->setAlignment(Qt::AlignLeft);
 layer_actions_column->addWidget(layer_buttons_row);
+auto *content_buttons_row = new QWidget(layer_actions);
+auto *content_actions_layout = row(content_buttons_row, bts::theme::Space);
+content_actions_layout->setAlignment(Qt::AlignLeft);
+layer_actions_column->addWidget(content_buttons_row);
 auto *channel = new QComboBox(layer_actions);
 layer_context_ = channel;
 channel->setObjectName("layerChannelContext");
@@ -96,11 +103,11 @@ connect(anchor_action, &QAction::triggered, this, [this] {
   if (callbacks_.add_mask_anchor)
     callbacks_.add_mask_anchor();
 });
-layer_actions_layout->addWidget(effects_button_);
+content_actions_layout->addWidget(effects_button_);
 
 auto *cache_button = tool(layer_actions, Glyph::Shelf, "Add Pre-compose / Cache Layer");
 cache_button->setObjectName("addPrecomposeLayer");
-layer_actions_layout->addWidget(cache_button);
+content_actions_layout->addWidget(cache_button);
 connect(cache_button, &QToolButton::clicked, this, [this] {
   if (callbacks_.precompose_layer)
     callbacks_.precompose_layer(false);
@@ -110,9 +117,9 @@ smart_material_button_->setObjectName("addSmartMaterial");
 smart_material_button_->setPopupMode(QToolButton::InstantPopup);
 auto *smart_menu = new QMenu(smart_material_button_);
 smart_material_button_->setMenu(smart_menu);
-for (const auto &[glyph, name] : {std::pair{Glyph::Mask, "Add mask"},
-                                  {Glyph::Plus, "Add paint layer"},
+for (const auto &[glyph, name] : {std::pair{Glyph::Plus, "Add paint layer"},
                                   {Glyph::Fill, "Add fill layer"},
+                                  {Glyph::Mask, "Add mask"},
                                   {Glyph::Folder, "Add folder"},
                                   {Glyph::Trash, "Delete layer"}})
 {
@@ -237,24 +244,20 @@ for (const auto &[label, name] : {std::pair{"Copy mask content", "copyMaskConten
       callbacks_.remove_mask(id);
   });
 }
-layer_actions_layout->addWidget(smart_material_button_);
+content_actions_layout->insertWidget(1, smart_material_button_);
 auto *image_layer = new QToolButton(layer_actions);
-image_layer->setText("▧");
+image_layer->setIcon(icon(Glyph::Projection));
+image_layer->setIconSize({16, 16});
 image_layer->setFixedSize(28, 28);
 image_layer->setAutoRaise(true);
 image_layer->setObjectName("importImageAsFillLayer");
 image_layer->setToolTip("Load image as a new fill layer…");
-layer_actions_layout->addWidget(image_layer);
+content_actions_layout->insertWidget(2, image_layer);
 connect(image_layer, &QToolButton::clicked, this, [this] {
   if (callbacks_.layer_texture_file_requested)
     callbacks_.layer_texture_file_requested();
 });
 layers_layout->addWidget(layer_actions);
-auto *material_count = new QLabel(layers);
-material_count->setObjectName("layerMaterialLibraryCount");
-material_count->setContentsMargins(bts::theme::SpaceLoose, 0, bts::theme::SpaceLoose, 0);
-material_count->hide();
-layers_layout->addWidget(material_count);
 auto *empty = new QFrame(layers);
 empty->setObjectName("emptyLayersView");
 auto *empty_layout = new QVBoxLayout(empty);

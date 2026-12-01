@@ -38,13 +38,23 @@ MaterialLayeringUi::MaterialLayeringUi(QWidget &owner,
   export_button_->setText("Export parameters…");
   export_button_->setToolTip(
       "Export applied materials and three evaluated opacity maps. Paint/effect history is not included. Opacity outside 0..1 and custom surface inputs are unsupported.");
-  layout->addWidget(export_button_);
   import_button_ = new QToolButton(bar_);
   import_button_->setObjectName("importMaterialLayerParameters");
   import_button_->setText("Import parameters…");
   import_button_->setToolTip(
       "Import parameter packages into the selected canonical material: version 1 or version 2 with linear ACEScg/Rec.709 Color UDIMs. Existing four-material stacks must be unallocated.");
-  layout->addWidget(import_button_);
+  // Two equal buttons on one row: before, Export read as grey text beside an
+  // Import button (C-P2-10).
+  auto *transfer = new QHBoxLayout;
+  transfer->setSpacing(4);
+  for (auto *button : {export_button_, import_button_}) {
+    button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    button->setProperty("plain", true);
+    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    button->setMinimumHeight(24);
+    transfer->addWidget(button, 1);
+  }
+  layout->addLayout(transfer);
   note_ = new QLabel(bar_);
   note_->setWordWrap(true);
   note_->setObjectName("materialLayeringScope");

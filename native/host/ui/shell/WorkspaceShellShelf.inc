@@ -118,6 +118,14 @@ connect(download_materials, &QPushButton::clicked, this, [] {
   QDesktopServices::openUrl(QUrl("https://polyhaven.com/textures"));
 });
 shelf_layout->addWidget(download_materials);
+// How many library materials there are belongs with the library, not with the
+// layer stack (C-P2-10). refresh_alpha_shelf() fills it in.
+auto *material_count = new QLabel(shelf_);
+material_count->setObjectName("layerMaterialLibraryCount");
+material_count->setProperty("help", true);
+material_count->setContentsMargins(bts::theme::SpaceLoose, 0, bts::theme::SpaceLoose, 0);
+material_count->hide();
+shelf_layout->addWidget(material_count);
 
 auto *shelf_body = new QWidget(shelf_);
 auto *shelf_body_row = row(shelf_body, 0);

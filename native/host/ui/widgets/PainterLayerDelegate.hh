@@ -151,7 +151,7 @@ class PainterLayerDelegate final : public InlineNameDelegate {
                       style.fontMetrics.elidedText(name, Qt::ElideRight, text_rect.width()));
     painter->drawText(controls.adjusted(0, 3, -5, -3),
                       Qt::AlignTop | Qt::AlignRight,
-                      compact_layer_blend(index.data(Qt::UserRole + 5).toInt()) + " ▾");
+                      layer_row_blend(index.data(Qt::UserRole + 5).toInt()) + " ▾");
     painter->drawText(controls.adjusted(0, 3, -5, -3),
                       Qt::AlignBottom | Qt::AlignRight,
                       compact_layer_opacity(index.data(Qt::UserRole + 1).toDouble()) + " ▾");

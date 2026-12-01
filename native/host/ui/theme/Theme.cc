@@ -412,6 +412,10 @@ void apply(QApplication &app)
   QPushButton[plain="true"] { background: transparent; border-color: transparent;
     color: @AccentText@; padding: 4px 8px; }
   QPushButton[plain="true"]:hover { background: @Paper@; }
+  QToolButton[plain="true"] { background: transparent; border-color: transparent;
+    color: @AccentText@; padding: 2px 8px; }
+  QToolButton[plain="true"]:hover { background: @Paper@; border-color: @Paper@; }
+  QToolButton[plain="true"]:disabled { color: @Disabled@; }
   QAbstractItemView { background: @Canvas@; alternate-background-color: @ListAlternate@;
     color: @Text@; border: 1px solid @Border@; selection-background-color: @SelectionMuted@;
     selection-color: @Heading@; outline: none; }
