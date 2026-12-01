@@ -49,6 +49,7 @@ class UiTourDemo final : public QObject {
   size_t next = 0;
   int ticks = 0, frame = 0, waited = 0;
   bool in_step = false;
+  std::function<bool()> gate;  // when set, steps wait until it holds
   std::optional<Expect> expect;
   QJsonArray captures, motion;
   template<class T> T *get(const char *name, QWidget *root = nullptr)
@@ -237,13 +238,22 @@ class UiTourDemo final : public QObject {
           },
           [this](QWidget *d) { get<QLineEdit>("meshPath", d)->setText(mesh); },
           [this](QWidget *d) { get<QPushButton>("createProject", d)->click(); });
-      // The workspace first, once the project has rendered with its
-      // environment: each step waits for fresh frames, so a few empty steps
-      // let the open project settle without blocking its event loop.
-      for (int i = 0; i < 8; ++i)
+      // The workspace first, once the project exists and has rendered with
+      // its environment. Project creation is queued behind library loading,
+      // which takes much longer on a cold Linux start, so wait for the
+      // document itself; the empty steps then wait for fresh frames.
+      steps.push_back([this] {
+        gate = [this] {
+          const auto s = state();
+          return s["has_document"].toBool() && !s["texture_loading"].toBool();
+        };
+      });
+      for (int i = 0; i < 4; ++i)
         steps.push_back([] {});
       steps.push_back([this] {
         std::printf("BTS_UI_TOUR_TITLE %s\n", qPrintable(w->windowTitle()));
+        std::printf("BTS_UI_TOUR_ENVIRONMENT %s\n",
+                    QJsonDocument(state()["environment"].toObject()).toJson(QJsonDocument::Compact).constData());
         save(w, "arbetsyta-dialogtur");
       });
       dialog_tour();
@@ -455,6 +465,11 @@ class UiTourDemo final : public QObject {
     const auto data = state();
     if (next > 0 && (data["composite_pending"].toBool() || data["render_frames"].toInt() < frame))
       return;
+    if (gate) {
+      if (!gate())
+        return;
+      gate = nullptr;
+    }
     in_step = true;
     std::printf("BTS_UI_TOUR step=%d\n", int(next));
     std::fflush(stdout);
