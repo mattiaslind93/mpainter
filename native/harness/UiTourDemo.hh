@@ -290,6 +290,19 @@ class UiTourDemo final : public QObject {
           if (auto *scroll = d->findChild<QScrollArea *>("newProjectScroll"))
             scroll->ensureWidgetVisible(get<QWidget>("physicalUnitsDetails", d));
         });
+    // File > Close back to the empty state (the unsaved prompt is answered by
+    // the message box watcher).
+    steps.push_back([this] {
+      // Let the New project window finish fading out first.
+      QElapsedTimer clock;
+      clock.start();
+      while (QApplication::activeModalWidget() && clock.elapsed() < 2000)
+        QApplication::processEvents(QEventLoop::AllEvents, 10);
+      if (auto *modal = QApplication::activeModalWidget())
+        std::printf("BTS_UI_TOUR_MODAL %s\n", modal->metaObject()->className());
+      get<QAction>("closeProject")->trigger();
+    });
+    steps.push_back([this] { window("tomt-lage-1000x712"); });
     steps.push_back([this] { finish(); });
   }
   void finish()
