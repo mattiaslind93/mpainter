@@ -162,6 +162,7 @@ workspace_button->setObjectName("workspaceMenu");
 workspace_button->setMenu(workspace_menu);
 workspace_button->setPopupMode(QToolButton::InstantPopup);
 left_layout->addWidget(workspace_button);
+new RailToolTips(left, false);
 root_layout->addWidget(left);
 
 workspace_splitter_ = splitter(Qt::Horizontal, root, "workspaceSplitter");

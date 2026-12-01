@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Theme.hh"
 #include "SentenceCaseLabel.hh"
+#include "RailToolTips.hh"
 #include <QDateTime>
 #include "PainterLayerDelegate.hh"
 #include "NameListShortcuts.hh"
