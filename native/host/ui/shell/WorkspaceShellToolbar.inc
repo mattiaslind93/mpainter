@@ -96,8 +96,11 @@ connect(warp_geometry_toggle_, &QToolButton::toggled, this, [this](bool enabled)
 const auto make_polygon_controls = [&](int which, QWidget *parent) {
   auto *panel = new QWidget(parent);
   QBoxLayout *layout = which == 0 ? static_cast<QBoxLayout *>(row(panel)) : column(panel);
+  if (which != 0)
+    layout->setSpacing(bts::theme::grid::kRowGap);
   auto *buttons = new QWidget(panel);
   auto *buttons_layout = row(buttons, 0);
+  buttons_layout->setSpacing(bts::theme::grid::kButtonGap);
   for (int mode = 0; mode < 5; ++mode) {
     auto *button = new QToolButton(buttons);
     button->setText(QStringList{"△", "□", "◇", "▦", "A"}[mode]);
@@ -109,6 +112,7 @@ const auto make_polygon_controls = [&](int which, QWidget *parent) {
     button->setObjectName(QString("polygonMode%1_%2").arg(which).arg(mode));
     button->setCheckable(true);
     button->setChecked(mode == 4);
+    button->setFixedSize(bts::theme::grid::kButtonSize, bts::theme::grid::kButtonSize);
     polygon_modes_[which][mode] = button;
     buttons_layout->addWidget(button);
     connect(button, &QToolButton::clicked, this, [this, which, mode] {
