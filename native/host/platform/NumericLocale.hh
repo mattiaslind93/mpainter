@@ -9,6 +9,8 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QResizeEvent>
+#include <QShowEvent>
 #include <QStyleOptionSpinBox>
 #include <cmath>
 #include <functional>
@@ -175,6 +177,29 @@ class NumericSpinBox : public QDoubleSpinBox {
     return QDoubleSpinBox::eventFilter(target, event);
   }
 
+  // The value's line box spans the whole field, top to bottom, the same box the
+  // row gives its label. The editor used to keep its own minimum height from
+  // the top, so the digits had 8 px above them in every field and sat low in a
+  // short one; now digits and label share a baseline at any field height.
+  void resizeEvent(QResizeEvent *event) override
+  {
+    QDoubleSpinBox::resizeEvent(event);
+    center_editor();
+  }
+  void showEvent(QShowEvent *event) override
+  {
+    QDoubleSpinBox::showEvent(event);
+    center_editor();
+  }
+  void center_editor()
+  {
+    if (auto *edit = lineEdit()) {
+      QRect r = edit->geometry();
+      r.setTop(0);
+      r.setHeight(height());
+      edit->setGeometry(r);
+    }
+  }
   void paintEvent(QPaintEvent *event) override
   {
     QDoubleSpinBox::paintEvent(event);

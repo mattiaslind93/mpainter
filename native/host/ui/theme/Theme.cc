@@ -473,7 +473,7 @@ void apply(QApplication &app)
   QToolButton#fillWarpDisclosure, QToolButton[disclosure="true"],
   QToolButton[disclosure="true"]:checked {
     color: @AccentText@; font-weight: 600; background: transparent; border: none;
-    border-bottom: 1px solid @Border@; border-radius: 0; padding: 4px 2px; text-align: left;
+    border-bottom: 1px solid @Border@; border-radius: 0; padding: 4px 2px 4px 0; text-align: left;
   }
   QToolButton#propertySectionTitle:hover, QToolButton[sectionTitle="true"]:hover,
   QToolButton#fillTransformDisclosure:hover, QToolButton#fill3dDisclosure:hover,
@@ -598,6 +598,19 @@ void apply(QApplication &app)
     border-color: @Accent@; }
   QLineEdit, QTextEdit, QPlainTextEdit { background: @Input@; }
   QAbstractSpinBox, QDoubleSpinBox { background: @Number@; }
+  /* The property grid (theme::grid): numbers right-aligned with 8 px inside the
+     field (1 px border + 5 px padding + the editor's own 2 px margin), the
+     editor's line box spanning the whole 28 px field, and a field that is off
+     because its pen-pressure button is off keeps the same trough and text, so
+     it reads as the same kind of field (C-P2-21: #F3F4F6 on #303338). */
+  QDoubleSpinBox[propertyGrid="true"],
+  QDoubleSpinBox#metallicControl[propertyGrid="true"], QDoubleSpinBox#roughnessControl[propertyGrid="true"],
+  QDoubleSpinBox#materialBump[propertyGrid="true"] { padding: 0 5px; min-height: 0; }
+  QDoubleSpinBox[propertyGrid="true"] QLineEdit { padding: 0; min-height: 0; }
+  QDoubleSpinBox[propertyGrid="true"]:disabled {
+    background: @Number@; color: @Text@; border: 1px solid @Border@; }
+  QDoubleSpinBox[propertyGrid="true"]:disabled QLineEdit { color: @Text@; background: transparent; }
+  QAbstractSpinBox QLineEdit { min-height: 0; }
   QComboBox { background: @MenuButton@; }
   QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: transparent; }
   QWidget#toolRail QToolButton:hover, QWidget#utilityRail QToolButton:hover { background: @Raised@; border-color: @Raised@; }
