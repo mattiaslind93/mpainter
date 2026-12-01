@@ -590,7 +590,7 @@ if (workspace) {
 }
 if (workspace) {
   auto *menu = workspace->findChild<QMenu *>("projectFileMenu");
-  auto *action = menu->addAction("Export Mesh…");
+  auto *action = menu->addAction("Export mesh…");
   action->setObjectName("exportMesh");
   QObject::connect(action, &QAction::triggered, workspace, [&] {
     if (!document) {

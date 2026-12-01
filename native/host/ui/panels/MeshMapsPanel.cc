@@ -23,7 +23,7 @@ MeshMapsPanel::MeshMapsPanel(QWidget *parent) : QWidget(parent)
   auto *layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 4, 0, 0);
   layout->addWidget(new QLabel("MESH MAPS", this));
-  bake_ = new QPushButton("Bake Mesh Maps…", this);
+  bake_ = new QPushButton("Bake mesh maps…", this);
   bake_->setObjectName("bakeMeshMaps");
   layout->addWidget(bake_);
   connect(bake_, &QPushButton::clicked, this, [this] {

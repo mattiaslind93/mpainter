@@ -90,7 +90,7 @@ class MaskGeneratorPanel final : public QWidget {
       if (input_requested && tile_->currentIndex() >= 0 && input_role_->currentIndex() >= 0)
         input_requested(input_role_->currentData().toInt(), tile_->currentData().toInt());
     });
-    bake_ = new QPushButton("Bake Mesh Maps…", controls_);
+    bake_ = new QPushButton("Bake mesh maps…", controls_);
     bake_->setObjectName("generatorBakeMaps");
     form->addRow(bake_);
     connect(bake_, &QPushButton::clicked, this, [this] {
