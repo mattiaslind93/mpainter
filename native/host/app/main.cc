@@ -330,8 +330,10 @@ int main(int argc, char **argv)
   bts::initialize_numeric_locale();
   bts::configure_portable_fonts(argv[0]);
   bts::ProfileApplication app(argc, argv);
-  // Offscreen acceptance must never touch native macOS preferences.
-  if (QGuiApplication::platformName() == "offscreen") {
+  // Offscreen acceptance must never touch native macOS preferences. A test
+  // that needs a real window sets BTS_ISOLATED_SETTINGS=1 for the same reason.
+  if (QGuiApplication::platformName() == "offscreen" ||
+      qEnvironmentVariableIntValue("BTS_ISOLATED_SETTINGS") == 1) {
     const auto config = qEnvironmentVariable("XDG_CONFIG_HOME");
     if (config.isEmpty())
       qFatal("Offscreen editor requires an isolated XDG_CONFIG_HOME");

@@ -60,6 +60,18 @@ class UiTourDemo final : public QObject {
   }
   void save(QWidget *widget, const QString &name)
   {
+    // On a real screen, hold a window still so an outside tool can photograph
+    // it with its title bar (BTS_UI_TOUR_WINDOW_SHOT=1, never set offscreen).
+    if (widget->isWindow() && qEnvironmentVariableIsSet("BTS_UI_TOUR_WINDOW_SHOT")) {
+      widget->raise();
+      widget->activateWindow();
+      std::printf("BTS_UI_TOUR_SHOT %s %d %d\n", qPrintable(name), widget->width(), widget->height());
+      std::fflush(stdout);
+      QElapsedTimer clock;
+      clock.start();
+      while (clock.elapsed() < 2500)
+        QApplication::processEvents(QEventLoop::AllEvents, 10);
+    }
     if (!widget->grab().save(output + "/" + name + ".png"))
       qFatal("UI tour could not save %s", qPrintable(name));
     captures.append(QJsonObject{{"name", name},
@@ -226,6 +238,8 @@ class UiTourDemo final : public QObject {
           [this](QWidget *d) { get<QLineEdit>("meshPath", d)->setText(mesh); },
           [this](QWidget *d) { get<QPushButton>("createProject", d)->click(); });
       dialog_tour();
+      // The workspace last, once the project has rendered with its environment.
+      steps.push_back([this] { save(w, "arbetsyta-dialogtur"); });
       steps.push_back([this] { finish(); });
       return;
     }
