@@ -4,7 +4,7 @@
 // not a standalone file.
 brush_controls_ = new QWidget(material);
 auto *brush_layout = column(brush_controls_);
-brush_layout->setSpacing(bts::theme::SpaceSection);
+brush_layout->setSpacing(bts::theme::grid::kSectionGap);
 // The brush settings are the longest list in the panel, so they are where
 // folding earns its keep. Order is unchanged. docs/design/ui.md §7.2.
 auto *brush_section = make_section("Brush", brush_controls_);
@@ -30,18 +30,26 @@ brush_preview_->set_renderer([this](const BrushSettings &brush,
   else
     ready({});
 });
-brush_section->add(brush_preview_);
-// The preset button ends on the fields' right edge: same row margins, and an
-// empty column as wide as the pen-pressure buttons (align_property_rows).
-auto *save_line = new QWidget(brush_controls_);
-auto *save_layout = row(save_line);
-auto *save_brush = new QPushButton("Save brush preset…", save_line);
+// The preview and the preset button sit in the content column of the property
+// grid: from the labels' left edge (12) to the fields' right edge (247), so the
+// stroke no longer runs under the label column or into the button column.
+const auto content_line = [&](QWidget *widget) {
+  namespace g = bts::theme::grid;
+  auto *line = new QWidget(brush_controls_);
+  auto *layout = new QHBoxLayout(line);
+  layout->setContentsMargins(g::kRowInset, 0, 0, 0);
+  layout->setSpacing(0);
+  widget->setParent(line);
+  widget->setFixedWidth(g::kContentWidth);
+  layout->addWidget(widget);
+  layout->addStretch(1);
+  return line;
+};
+brush_section->add(content_line(brush_preview_));
+auto *save_brush = new QPushButton("Save brush preset…");
 save_brush->setObjectName("saveBrushPresetButton");
-save_layout->addWidget(save_brush, 1);
-auto *save_column = new QWidget(save_line);
-save_column->setFixedSize(28, 0);
-save_layout->addWidget(save_column);
-brush_section->add(save_line);
+save_brush->setFixedHeight(bts::theme::grid::kControlH);
+brush_section->add(content_line(save_brush));
 connect(save_brush, &QPushButton::clicked, this, [this] {
   if (callbacks_.save_brush_preset)
     callbacks_.save_brush_preset();
@@ -87,6 +95,10 @@ brush_section->add(minimum_size_line);
 brush_minimum_hint_[0] = new QLabel("Used when Size is controlled by pen pressure", brush_controls_);
 brush_minimum_hint_[0]->setObjectName("minimumSizeHint");
 brush_minimum_hint_[0]->setWordWrap(true);
+brush_minimum_hint_[0]->setProperty("propertyHint", true);
+brush_minimum_hint_[0]->setContentsMargins(bts::theme::grid::kRowInset, 0, 0, 0);
+brush_minimum_hint_[0]->setMaximumWidth(bts::theme::grid::kRowInset +
+                                          bts::theme::grid::kContentWidth);
 brush_minimum_hint_[0]->hide();
 brush_section->add(brush_minimum_hint_[0]);
 connect(brush_minimum_[0], &QDoubleSpinBox::valueChanged, this, [this](double value) {
@@ -141,6 +153,10 @@ brush_section->add(minimum_flow_line);
 brush_minimum_hint_[1] = new QLabel("Used when Flow is controlled by pen pressure", brush_controls_);
 brush_minimum_hint_[1]->setObjectName("minimumFlowHint");
 brush_minimum_hint_[1]->setWordWrap(true);
+brush_minimum_hint_[1]->setProperty("propertyHint", true);
+brush_minimum_hint_[1]->setContentsMargins(bts::theme::grid::kRowInset, 0, 0, 0);
+brush_minimum_hint_[1]->setMaximumWidth(bts::theme::grid::kRowInset +
+                                          bts::theme::grid::kContentWidth);
 brush_minimum_hint_[1]->hide();
 brush_section->add(brush_minimum_hint_[1]);
 connect(brush_minimum_[1], &QDoubleSpinBox::valueChanged, this, [this](double value) {
