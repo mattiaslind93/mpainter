@@ -68,6 +68,8 @@ material_layout->setContentsMargins(8, 8, bts::theme::OverlayScrollPx, 8);
 material_layout->setSpacing(6);
 auto *material_label = new SentenceCaseLabel("MATERIAL", material);
 material_label->setObjectName("sectionTitle");
+// Start on the labels' line (x 12), not on the panel margin (C-P2-24).
+material_label->setContentsMargins(bts::theme::grid::kRowInset, 0, 0, 0);
 material_label_ = material_label;
 material_layout->addWidget(material_label);
 // The panel used to be one column of panels with no stated grouping, so it
