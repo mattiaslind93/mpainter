@@ -2,6 +2,7 @@
 #pragma once
 #include <QColor>
 #include <QFont>
+#include <QFontMetrics>
 #include <QFontMetricsF>
 #include <QPalette>
 #include <QString>
@@ -204,16 +205,18 @@ static_assert(kLabelLeft % kGrid == 0 && kFieldLeft % kGrid == 0 && kFieldWidth 
               kButtonSize % kGrid == 0 && kButtonGap % kGrid == 0 && kControlH % kGrid == 0 &&
               kRowGap % kGrid == 0 && kSectionGap % kGrid == 0,
               "the property grid is a 4 px grid");
-// Text in a control is centred on its line box, so the cap height sits up to
-// half a pixel low, and pixel snapping then puts the odd pixel above it. The
-// grid wants the odd pixel below (Critiquito C-P2-15): lift the text by this
-// many pixels. Use the same value for a row's label and its field, so they keep
-// one baseline.
-inline int cap_lift(const QFont &font)
+// Text in a control of this height is centred on its line box (Qt rounds the
+// spare height down above it), which can leave one pixel more above the cap
+// height than below. The grid wants the odd pixel below (Critiquito C-P2-15):
+// lift the text by this many pixels. A row's label and its field use the same
+// value, so they keep one baseline.
+inline int cap_lift(const QFont &font, int height)
 {
-  const QFontMetricsF m(font);
-  const double low = (m.descent() - m.ascent() + m.capHeight()) / 2;
-  return low > 0 ? int(std::ceil(low)) : 0;
+  const QFontMetrics m(font);
+  const int base = (height - m.height()) / 2 + m.ascent();
+  const int above = base - qRound(QFontMetricsF(font).capHeight());
+  const int below = height - base;
+  return above > below ? (above - below + 1) / 2 : 0;
 }
 }  // namespace grid
 inline constexpr int RemoveColumnPx = 28;

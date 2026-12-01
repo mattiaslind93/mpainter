@@ -599,13 +599,14 @@ void apply(QApplication &app)
   QLineEdit, QTextEdit, QPlainTextEdit { background: @Input@; }
   QAbstractSpinBox, QDoubleSpinBox { background: @Number@; }
   /* The property grid (theme::grid): numbers right-aligned with 8 px inside the
-     field (1 px border + 5 px padding + the editor's own 2 px margin), the
+     field's edge, measured to the ink (1 px border, 1 px padding, the editor's
+     own margins and the glyph's side bearing make up the rest), the
      editor's line box spanning the whole 28 px field, and a field that is off
      because its pen-pressure button is off keeps the same trough and text, so
      it reads as the same kind of field (C-P2-21: #F3F4F6 on #303338). */
   QDoubleSpinBox[propertyGrid="true"],
   QDoubleSpinBox#metallicControl[propertyGrid="true"], QDoubleSpinBox#roughnessControl[propertyGrid="true"],
-  QDoubleSpinBox#materialBump[propertyGrid="true"] { padding: 0 5px; min-height: 0; }
+  QDoubleSpinBox#materialBump[propertyGrid="true"] { padding: 0 1px; min-height: 0; }
   QDoubleSpinBox[propertyGrid="true"] QLineEdit { padding: 0; min-height: 0; }
   QDoubleSpinBox[propertyGrid="true"]:disabled {
     background: @Number@; color: @Text@; border: 1px solid @Border@; }
@@ -614,7 +615,7 @@ void apply(QApplication &app)
   /* The theme's min-height (20 px of content, plus padding and border) beat a
      control's own fixed height, so Save brush preset was 30 px and the toolbar
      fields 22 px clipped to 21, with no bottom border. These state their size. */
-  QPushButton#saveBrushPresetButton { min-height: 0; padding: 0 12px; }
+  QPushButton#saveBrushPresetButton { min-height: 26px; max-height: 26px; padding: 0 12px; }
   QWidget#contextToolbar QAbstractSpinBox { min-height: 0; }
   QComboBox { background: @MenuButton@; }
   QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: transparent; }

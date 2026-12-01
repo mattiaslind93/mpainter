@@ -289,7 +289,7 @@ void align_property_rows(const std::vector<QWidget *> &groups, int trailing_widt
   for (auto *label : labels) {
     label->setFixedWidth(widest);
     // Lifted as much as the field's number, so both share one baseline.
-    label->setContentsMargins(0, 0, 0, 2 * g::cap_lift(label->font()));
+    label->setContentsMargins(0, 0, 0, 2 * g::cap_lift(label->font(), g::kControlH));
   }
 }
 
