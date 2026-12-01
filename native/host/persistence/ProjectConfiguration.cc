@@ -6,6 +6,10 @@
 #include "UsdScenePanel.hh"
 #include "BlendLibraryPanel.hh"
 #include "UnitsPanel.hh"
+#include "Disclosure.hh"
+#include "DialogFade.hh"
+#include "Glyph.hh"
+#include <QToolButton>
 #include <QScrollArea>
 #include "TextureDocument.hh"
 #include <QDialog>
@@ -46,18 +50,22 @@ bool configure_project_mesh(QWidget *parent,
   auto *layout = new QVBoxLayout(body);
   auto *form = new QFormLayout;
   layout->addLayout(form);
+  // The mesh in use, by name, with the full path on hover (C-P2-11). The field
+  // below stays empty unless the mesh is being replaced.
+  const QString current_mesh = QString::fromStdString(document.settings().absolute_mesh_path);
+  auto *current = new QLabel(QFileInfo(current_mesh).fileName(), &dialog);
+  current->setObjectName("currentProjectMesh");
+  current->setToolTip(current_mesh);
+  form->addRow("Mesh", current);
   auto *file = new QLineEdit(&dialog);
   file->setObjectName("replacementMeshPath");
-  // Empty means "keep the current mesh"; say which one that is.
-  file->setPlaceholderText(
-      QFileInfo(QString::fromStdString(document.settings().absolute_mesh_path)).fileName() +
-      " (current)");
+  file->setPlaceholderText("Keep " + QFileInfo(current_mesh).fileName());
   auto *select = new QPushButton("Select…", &dialog);
   select->setObjectName("selectReplacementMesh");
   auto *row = new QHBoxLayout;
   row->addWidget(file, 1);
   row->addWidget(select);
-  form->addRow("File", row);
+  form->addRow("Replace with", row);
   QObject::connect(select, &QPushButton::clicked, &dialog, [&] {
     const auto path = bts::FileDialog::getOpenFileName(
         &dialog,
@@ -89,12 +97,12 @@ bool configure_project_mesh(QWidget *parent,
   tangent->setObjectName("projectTangentPerFragment");
   tangent->setChecked(document.settings().tangent_per_fragment);
   form->addRow(tangent);
-  form->addRow("UV Tile Settings",
+  form->addRow("UV tiles",
                new QLabel(document.settings().uv_workflow == UvWorkflow::PreserveTiles ?
                               "UV Tile workflow retained" :
                               "Single-tile workflow retained",
                           &dialog));
-  auto *cameras = new QCheckBox("Import Cameras", &dialog);
+  auto *cameras = new QCheckBox("Import cameras", &dialog);
   cameras->setObjectName("projectImportCameras");
   cameras->setChecked(document.settings().import_cameras);
   cameras->setEnabled(false);
@@ -126,17 +134,55 @@ bool configure_project_mesh(QWidget *parent,
   });
   preserve->setToolTip(
       "Keep spatial strokes in world space. Unchecked normalizes the old surface to the replacement bounds. Both reproject after UV edits.");
-  auto *description = new QLabel(
-      "Reprojects recorded 3D strokes. UV-authored and legacy raster marks retain their texture coordinates. Texture Sets, layers, masks and resources remain. Existing mesh maps are retained; rebake them for the replacement.\n\nRenamed materials create empty Texture Sets and retain unmatched stacks as disabled. Use Texture Sets Settings to reassign them. Valid UV maps and matching tile numbers are required. Geometry replacement clears the authoring Undo history.",
+  // One line says what replacing does; the rest waits behind Details, which
+  // folds like a Properties section (C-P2-11).
+  layout->addSpacing(theme::SpaceSection);
+  auto *summary = new QLabel(
+      "Replacing the mesh keeps Texture Sets, layers and masks and reprojects 3D strokes.",
       &dialog);
-  description->setWordWrap(true);
-  layout->addWidget(description);
+  summary->setObjectName("replacementSummary");
+  summary->setWordWrap(true);
+  summary->setProperty("help", true);
+  layout->addWidget(summary);
+  auto *details_heading = new QToolButton(&dialog);
+  details_heading->setObjectName("replacementDetailsDisclosure");
+  details_heading->setText("Details");
+  auto *details = new QWidget(&dialog);
+  details->setObjectName("replacementDetails");
+  auto *details_layout = new QVBoxLayout(details);
+  details_layout->setContentsMargins(0, theme::Space, 0, 0);
+  for (const char *text :
+       {"UV-authored and legacy raster marks keep their texture coordinates. Resources "
+        "remain. Existing mesh maps are kept; rebake them for the replacement.",
+        "Renamed materials create empty Texture Sets and keep unmatched stacks as disabled. "
+        "Use Texture Sets Settings to reassign them. Valid UV maps and matching tile numbers "
+        "are required. Replacing the geometry clears the Undo history."})
+  {
+    auto *paragraph = new QLabel(QString::fromLatin1(text), details);
+    paragraph->setWordWrap(true);
+    paragraph->setProperty("help", true);
+    details_layout->addWidget(paragraph);
+  }
+  layout->addWidget(details_heading);
+  layout->addWidget(make_disclosure(details_heading, details, body));
+  // A warning carries an icon as well as its colour, so colour is not the
+  // only cue.
+  auto *notice_row = new QHBoxLayout;
+  notice_row->setSpacing(theme::SpaceLoose);
+  auto *notice_icon = new QLabel(&dialog);
+  notice_icon->setObjectName("normalConventionWarningIcon");
+  notice_icon->setPixmap(icon(Glyph::Warning).pixmap(16, 16));
+  notice_icon->setFixedSize(16, 16);
+  notice_row->addWidget(notice_icon, 0, Qt::AlignTop);
   auto *notice = new QLabel(
-      "Changing normal convention or tangent basis recomputes material channels. Rebake mesh maps before comparing shading.",
+      "Changing the normal convention or tangent basis recomputes material channels. "
+      "Rebake mesh maps before comparing shading.",
       &dialog);
   notice->setWordWrap(true);
-  notice->setStyleSheet(bts::theme::qss("color:@Warning@"));
-  layout->addWidget(notice);
+  notice->setProperty("warning", true);
+  notice_row->addWidget(notice, 1);
+  layout->addSpacing(theme::SpaceLoose);
+  layout->addLayout(notice_row);
   auto *error = new QLabel(&dialog);
   error->setObjectName("replacementMeshError");
   error->setWordWrap(true);
@@ -144,6 +190,7 @@ bool configure_project_mesh(QWidget *parent,
   layout->addStretch();
   auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
   buttons->button(QDialogButtonBox::Ok)->setObjectName("commitReplacementMesh");
+  buttons->button(QDialogButtonBox::Ok)->setText("Apply");
   outer->addWidget(buttons);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
@@ -178,13 +225,17 @@ bool configure_project_mesh(QWidget *parent,
             usd->options(),
             units->options(),
             blend->options());
-      dialog.accept();
+      if (auto *fade = DialogFade::of(&dialog))
+        fade->finish(QDialog::Accepted);
+      else
+        dialog.accept();
     }
     catch (const std::exception &failure) {
       error->setText(QString::fromUtf8(failure.what()));
     }
   });
   bts::fit_dialog_to_scroll_content(dialog, *scroll, QSize(540, 650));
+  DialogFade::attach(&dialog);
   return dialog.exec() == QDialog::Accepted;
 }
 }  // namespace bts
