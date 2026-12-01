@@ -196,7 +196,7 @@ class NumericSpinBox : public QDoubleSpinBox {
     if (auto *edit = lineEdit()) {
       QRect r = edit->geometry();
       r.setTop(0);
-      r.setHeight(height());
+      r.setHeight(height() - 2 * bts::theme::grid::cap_lift(font()));
       edit->setGeometry(r);
     }
   }

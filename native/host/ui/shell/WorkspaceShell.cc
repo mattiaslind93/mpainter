@@ -261,6 +261,10 @@ void align_property_rows(const std::vector<QWidget *> &groups, int trailing_widt
       if (auto *field = qobject_cast<QAbstractSpinBox *>(value)) {
         field->setFixedHeight(g::kControlH);
         field->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        // The step arrows were invisible but kept 12 px at the right, so the
+        // number ended 24 px from the edge instead of kControlPadX. Dragging and
+        // the keyboard still step the value.
+        field->setButtonSymbols(QAbstractSpinBox::NoButtons);
         field->setProperty("propertyGrid", true);
         field->style()->unpolish(field);
         field->style()->polish(field);
@@ -282,8 +286,11 @@ void align_property_rows(const std::vector<QWidget *> &groups, int trailing_widt
   }
   // A label longer than the grid's column would push its field off the grid;
   // the column then grows for every row alike, so they still share one edge.
-  for (auto *label : labels)
+  for (auto *label : labels) {
     label->setFixedWidth(widest);
+    // Lifted as much as the field's number, so both share one baseline.
+    label->setContentsMargins(0, 0, 0, 2 * g::cap_lift(label->font()));
+  }
 }
 
 // "Name (shortcut)", the same shape for every tool button that has a shortcut.

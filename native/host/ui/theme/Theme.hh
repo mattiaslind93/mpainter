@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include <QColor>
+#include <QFont>
+#include <QFontMetricsF>
 #include <QPalette>
 #include <QString>
+#include <cmath>
 class QApplication;
 namespace bts::theme {
 // Set by apply() where the platform reports "Reduce motion" (macOS). Read it
@@ -201,6 +204,17 @@ static_assert(kLabelLeft % kGrid == 0 && kFieldLeft % kGrid == 0 && kFieldWidth 
               kButtonSize % kGrid == 0 && kButtonGap % kGrid == 0 && kControlH % kGrid == 0 &&
               kRowGap % kGrid == 0 && kSectionGap % kGrid == 0,
               "the property grid is a 4 px grid");
+// Text in a control is centred on its line box, so the cap height sits up to
+// half a pixel low, and pixel snapping then puts the odd pixel above it. The
+// grid wants the odd pixel below (Critiquito C-P2-15): lift the text by this
+// many pixels. Use the same value for a row's label and its field, so they keep
+// one baseline.
+inline int cap_lift(const QFont &font)
+{
+  const QFontMetricsF m(font);
+  const double low = (m.descent() - m.ascent() + m.capHeight()) / 2;
+  return low > 0 ? int(std::ceil(low)) : 0;
+}
 }  // namespace grid
 inline constexpr int RemoveColumnPx = 28;
 // A colour swatch states its own size: a small filled rectangle, which is how
