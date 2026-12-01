@@ -2251,7 +2251,10 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
     fill_panel_->set_enabled_channels(enabled);
   }
   fill_panel_->refresh_channel_visibility();
-  if (!filling && !painting)
+  // In paint mode the Material section already holds Metallic, Roughness and
+  // Bump; leaving the fill channel panel visible reserved 42 px of empty space
+  // between Alpha and Material (C-P2-18).
+  if (!filling)
     channel_panel->hide();
   for (int c = 0; c < 15; ++c) {
     const auto key = shown_texture_set_.toString() + shown_texture_layer_.toString() +
