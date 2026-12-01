@@ -101,6 +101,10 @@ const auto make_polygon_controls = [&](int which, QWidget *parent) {
   auto *buttons = new QWidget(panel);
   auto *buttons_layout = row(buttons, 0);
   buttons_layout->setSpacing(bts::theme::grid::kButtonGap);
+  // The Properties copy starts on the label line; the toolbar copy sits in a
+  // tight segment and takes no inset.
+  if (which != 0)
+    buttons_layout->setContentsMargins(bts::theme::grid::kRowInset, 0, 0, 0);
   for (int mode = 0; mode < 5; ++mode) {
     auto *button = new QToolButton(buttons);
     button->setText(QStringList{"△", "□", "◇", "▦", "A"}[mode]);
@@ -120,6 +124,9 @@ const auto make_polygon_controls = [&](int which, QWidget *parent) {
         callbacks_.polygon_fill_changed(mode, polygon_values_[which]->value());
     });
   }
+  // Without the stretch the row is as wide as the column and the layout shares
+  // the spare width out between the fixed-size buttons as extra spacing.
+  buttons_layout->addStretch(1);
   layout->addWidget(buttons);
   auto *value_line = new QWidget(panel);
   auto *value_layout = row(value_line, 0);
