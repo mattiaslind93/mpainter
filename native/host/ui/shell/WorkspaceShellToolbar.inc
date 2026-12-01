@@ -380,6 +380,15 @@ lazy_action_->setObjectName("toggleLazyMouse");
 lazy_action_->setShortcut(QKeySequence(Qt::Key_D));
 addAction(lazy_action_);
 connect(lazy_action_, &QAction::triggered, lazy_toggle_, &QToolButton::click);
+// The field is the slider, as in Properties: a separate track under a 28 px
+// field will not fit in the 36 px toolbar (C-P2-17).
+for (auto *field : {toolbar_size_, toolbar_flow_, toolbar_opacity_, toolbar_spacing_, lazy_distance_})
+  if (auto *numeric = dynamic_cast<bts::NumericSpinBox *>(field))
+    numeric->set_track(true);
+for (auto *track : {toolbar_size_slider_, toolbar_flow_slider_, toolbar_opacity_slider_,
+                    toolbar_spacing_slider_, lazy_slider_})
+  if (track)
+    track->hide();
 toolbar_overflow->add_stretch();
 // A quiet line at the end of the toolbar. It carries no space of its own until
 // a newer release has been confirmed, so nothing is shown when nothing is new.
