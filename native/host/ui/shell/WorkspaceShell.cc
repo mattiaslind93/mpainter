@@ -39,6 +39,7 @@
 #include "ImageDropFilter.hh"
 #include "PropertySection.hh"
 #include "Glyph.hh"
+#include "ToolbarCombo.hh"
 #include "ToolbarOverflow.hh"
 #include "ToggleToolButton.hh"
 #include <QProgressBar>
@@ -151,6 +152,9 @@ constexpr int adjustment_checked_role = Qt::UserRole + 26;
 namespace {
 
 constexpr int rail_width = 38;
+// Button 28 px with 4 px each side; the left rail is this wide so the toolbar label sits 4 px
+// from the Paint button (C-P2-28).
+constexpr int left_rail_width = 36;
 constexpr int header_height = 34;
 constexpr int handle_width = 4;
 constexpr int inspector_width = 374;

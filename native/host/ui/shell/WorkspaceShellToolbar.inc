@@ -10,6 +10,9 @@ auto *toolbar = new QWidget(center);
 toolbar->setObjectName("contextToolbar");
 toolbar->setFixedHeight(36);
 auto *toolbar_layout = row(toolbar);
+// The left rail is 4 + 28 + 4 px, so the first label sits 4 px from the rail's button with no
+// margin of its own here (C-P2-28).
+toolbar_layout->setContentsMargins(0, 0, bts::theme::Space, 0);
 // 4 px between a button and the next label, everywhere in the row (C-P2-28).
 toolbar_layout->setSpacing(bts::theme::grid::kButtonGap);
 // The toolbar takes the column's width and never widens it; what does not fit moves, in
@@ -406,7 +409,7 @@ update_get->setText("Get");
 update_get->setAutoRaise(true);
 update_get->setToolTip("Open the download page for this release");
 update_layout->addWidget(update_get);
-toolbar_overflow->add(update_notice_, 7);
+toolbar_overflow->add(update_notice_, 8);
 update_notice_->hide();
 connect(update_get, &QToolButton::clicked, this, [this] {
   if (update_page_.isValid())
@@ -525,17 +528,20 @@ addAction(symmetry_shortcut);
 connect(symmetry_shortcut, &QAction::triggered, symmetry_toggle_, &QToolButton::click);
 set_symmetry(SymmetrySettings{});
 // The view controls are three segments of the same priority, so they leave one at a time.
-auto *navigation_segment = toolbar_segment(6);
+// The layout combo leaves the row after the other view controls and before Bake, and Trackball
+// leaves before it, so "3D only" stays visible when only one of them fits (C-P2-27).
+auto *trackball_segment = toolbar_segment(7);
 trackball_toggle_ = new QCheckBox("Trackball", toolbar);
 trackball_toggle_->setObjectName("trackballNavigation");
 trackball_toggle_->setToolTip(
     "Free orbit with roll (Alt + left drag). Shift retains turntable snap.");
-navigation_segment->addWidget(trackball_toggle_);
+trackball_segment->addWidget(trackball_toggle_);
+auto *navigation_segment = toolbar_segment(6);
 connect(trackball_toggle_, &QCheckBox::toggled, this, [this](bool enabled) {
   if (callbacks_.trackball_changed)
     callbacks_.trackball_changed(enabled);
 });
-view_layout_control_ = new QComboBox(toolbar);
+view_layout_control_ = new bts::ToolbarCombo(toolbar);
 view_layout_control_->setObjectName("viewLayoutControl");
 view_layout_control_->setAccessibleName("Viewport layout");
 view_layout_control_->addItems({"3D only", "2D only", "3D/2D", "2D/3D"});
@@ -568,7 +574,7 @@ connect(open_reference_image_button_, &QPushButton::clicked, this, [this] {
     callbacks_.open_reference_image_requested();
 });
 auto *projection_segment = toolbar_segment(6);
-projection_control_ = new QComboBox(toolbar);
+projection_control_ = new bts::ToolbarCombo(toolbar);
 projection_control_->setObjectName("projectionControl");
 projection_control_->setMaximumWidth(128);
 projection_control_->setFixedHeight(bts::theme::grid::kControlH);
@@ -580,7 +586,7 @@ projection_control_->setToolTip(callbacks_.projection_changed ?
                                     "F5: Perspective view  F6: Orthographic view" :
                                     "Camera projection is unavailable.");
 projection_segment->addWidget(projection_control_);
-display_control_ = new QComboBox(toolbar);
+display_control_ = new bts::ToolbarCombo(toolbar);
 display_control_->setObjectName("displayTransform");
 display_control_->setAccessibleName("Display transform");
 display_control_->setToolTip(
@@ -593,7 +599,7 @@ toolbar_bake->setObjectName("toolbarBakeMeshMaps");
 toolbar_bake->setText("Bake mesh maps…");
 toolbar_bake->setToolTip("Bake mesh maps for this project");
 toolbar_bake->setEnabled(false);
-toolbar_segment(7)->addWidget(toolbar_bake);
+toolbar_segment(8)->addWidget(toolbar_bake);
 connect(toolbar_bake, &QToolButton::clicked, this, [this] {
   if (callbacks_.bake_mesh_maps)
     callbacks_.bake_mesh_maps();

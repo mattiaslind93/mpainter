@@ -23,6 +23,7 @@
 #include <QWidget>
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <vector>
 #include "Theme.hh"
 namespace bts {
@@ -164,10 +165,14 @@ class ToolbarOverflow : public QObject {
         return entries_[a].priority < entries_[b].priority;
       });
       int used = width_of(more_);
+      // Once a segment of some priority has not fit, nothing of a lower priority (a higher
+      // number) stays in the row: Bake must not stay while a view control is gone.
+      int missed = std::numeric_limits<int>::max();
       for (const std::size_t i : order) {
-        if (used + gap + widths[i] <= available)
+        if (entries_[i].priority <= missed && used + gap + widths[i] <= available)
           used += gap + widths[i];
         else {
+          missed = std::min(missed, entries_[i].priority);
           out[i] = true;
           any_out = true;
         }
