@@ -8,6 +8,7 @@
 #include <QLocale>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QStyleOptionSpinBox>
 #include <cmath>
 #include <functional>
@@ -181,30 +182,37 @@ class NumericSpinBox : public QDoubleSpinBox {
     if (!track_ || span <= 0 || !lineEdit() || !lineEdit()->isReadOnly())
       return;
     const double filled = std::clamp((value() - minimum()) / span, 0.0, 1.0);
-    QStyleOptionSpinBox option;
-    option.initFrom(this);
-    QRect area = style()->subControlRect(
-        QStyle::CC_SpinBox, &option, QStyle::SC_SpinBoxEditField, this);
-    if (area.isEmpty())
-      area = rect().adjusted(1, 1, -1, -1);
-    // Two tones, the way a Blender slider reads: the track a step below the
-    // field it sits in, the filled part a step above. One tone against the
-    // field's own @Number@ background is there but cannot be seen at a glance.
+    // The track fills the whole field, frame included, so frame and fill read
+    // as one surface with the field's 6 px radius: no inset, no inner corner,
+    // no dark notch at the left edge, at 0 and at full value alike.
+    const QRectF outer = QRectF(rect()).adjusted(.5, .5, -.5, -.5);
+    QPainterPath shape;
+    shape.addRoundedRect(outer, bts::theme::RadiusPx, bts::theme::RadiusPx);
     QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(Qt::NoPen);
-    painter.setClipRect(area);
-    painter.setBrush(QColor(bts::theme::Border));
-    painter.drawRoundedRect(area, bts::theme::RadiusPx, bts::theme::RadiusPx);
-    painter.setBrush(QColor(bts::theme::OptionInner));
-    QRect fill = area;
-    fill.setWidth(int(std::lround(area.width() * filled)));
-    painter.drawRoundedRect(fill, bts::theme::RadiusPx, bts::theme::RadiusPx);
+    // Two tones, the way a Blender slider reads: the track a step below the
+    // field it sits in, the filled part a step above.
+    painter.fillPath(shape, QColor(bts::theme::Border));
+    const double edge = outer.left() + outer.width() * filled;
+    if (filled > 0) {
+      painter.save();
+      painter.setClipPath(shape);
+      painter.fillRect(QRectF(outer.left(), outer.top(), edge - outer.left(), outer.height()),
+                       QColor(bts::theme::OptionInner));
+      painter.restore();
+    }
     // A hairline where the two meet reads as an edge rather than a gradient,
     // which is what tells you the exact value at a glance.
     if (filled > 0 && filled < 1) {
       painter.setPen(QPen(QColor(bts::theme::Muted), 1));
-      painter.drawLine(fill.right(), area.top() + 1, fill.right(), area.bottom() - 1);
+      const double x = std::floor(edge) + .5;
+      painter.drawLine(QPointF(x, outer.top() + 1), QPointF(x, outer.bottom() - 1));
     }
+    // The frame on top, so focus still shows.
+    painter.setPen(QPen(QColor(hasFocus() ? bts::theme::Accent : bts::theme::Border), 1));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPath(shape);
   }
 
  private:
