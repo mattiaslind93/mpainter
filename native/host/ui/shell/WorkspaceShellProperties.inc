@@ -341,6 +341,9 @@ material_layout->addWidget(property_content_);
 material_layout->addStretch();
 material_layout = column(property_content_);
 material_layout->setContentsMargins(0, 0, 0, 0);
+// Brush, Material and the fill channel panel live in here; without the
+// section gap, Alpha and Material sat flush once the empty fill panel was hidden.
+material_layout->setSpacing(bts::theme::grid::kSectionGap);
 fill_panel_->color_space_changed = [this](const QString &space) {
   if (callbacks_.fill_color_space_changed)
     callbacks_.fill_color_space_changed(space);
