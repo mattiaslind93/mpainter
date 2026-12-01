@@ -407,6 +407,12 @@ const auto as_track = [](QDoubleSpinBox *field) {
   if (auto *numeric = dynamic_cast<bts::NumericSpinBox *>(field))
     numeric->set_track(true);
 };
+// Every numeric field fills as (value - min) / (max - min), so Size 10 and
+// Minimum size 5 read as nearly empty rather than as the field's own fill
+// (C-P2-26). None of these scales is logarithmic: NumericSpinBox is linear.
+as_track(brush_size_);
+as_track(brush_minimum_[0]);
+as_track(brush_minimum_[1]);
 as_track(brush_flow_);
 as_track(brush_opacity_);
 as_track(brush_spacing_);
