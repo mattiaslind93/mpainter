@@ -255,6 +255,19 @@ class UiTourDemo final : public QObject {
         std::printf("BTS_UI_TOUR_ENVIRONMENT %s\n",
                     QJsonDocument(state()["environment"].toObject()).toJson(QJsonDocument::Compact).constData());
         save(w, "arbetsyta-dialogtur");
+        // The Material rows are below the fold at 1440 x 932; scroll the
+        // Properties column to them for a second shot, then back.
+        if (auto *section = w->findChild<QWidget *>("propertySectionMaterial")) {
+          auto *scroll = get<QScrollArea>("propertiesScroll");
+          if (scroll->widget() && section->isVisible())
+            scroll->verticalScrollBar()->setValue(
+                section->mapTo(scroll->widget(), QPoint(0, 0)).y() - 8);
+        }
+      });
+      steps.push_back([] {});
+      steps.push_back([this] {
+        save(w, "arbetsyta-material-dialogtur");
+        get<QScrollArea>("propertiesScroll")->verticalScrollBar()->setValue(0);
       });
       dialog_tour();
       steps.push_back([this] { finish(); });
