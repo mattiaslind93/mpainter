@@ -8,8 +8,21 @@ namespace bts::theme {
 // Set by apply() where the platform reports "Reduce motion" (macOS). Read it
 // when a transition starts; when true, switch at once instead of animating.
 inline bool (*reduce_motion_source)() = nullptr;
+// MPAINTER_REDUCE_MOTION overrides the system setting: 1 turns motion off, 0
+// turns it on, unset (or anything else) follows the system. It exists so a
+// test or a user without the system switch can see the reduced behaviour.
+inline int reduce_motion_override()
+{
+  static const int value = [] {
+    const QByteArray text = qgetenv("MPAINTER_REDUCE_MOTION").trimmed();
+    return text == "1" ? 1 : text == "0" ? 0 : -1;
+  }();
+  return value;
+}
 inline bool reduce_motion()
 {
+  if (const int forced = reduce_motion_override(); forced >= 0)
+    return forced == 1;
   return reduce_motion_source && reduce_motion_source();
 }
 // Turquoise Dark, Blender 5.1 interface_theme. See assets/theme/Turquoise_Dark.xml.
