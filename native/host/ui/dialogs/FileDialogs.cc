@@ -4,6 +4,8 @@
 #include "FileBrowser.hh"
 #include "Performance.hh"
 #include "HostSettings.hh"
+#include "DialogFade.hh"
+#include "Glyph.hh"
 #include <QtGui/private/qfilesystemmodel_p.h>
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -16,6 +18,8 @@
 #include <QHideEvent>
 #include <QFileInfo>
 #include <QGridLayout>
+#include <QDialogButtonBox>
+#include <QToolButton>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -27,6 +31,7 @@
 #include <QStandardPaths>
 #include <QThreadPool>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <functional>
 #include <mutex>
 namespace bts {
@@ -432,6 +437,8 @@ FileDialog::FileDialog(QWidget *parent,
       sidebar->hide();
   }
   setup_browser_controls(this, state.presentation, state.thumbnail_size);
+  arrange_buttons();
+  DialogFade::attach(this);
   refresh_folders();
   resize(1000, 650);
   // Folder history is bookkeeping. QSettings::sync must not sit on the UI thread
@@ -480,6 +487,7 @@ void FileDialog::showEvent(QShowEvent *event)
   // modal Show window, so the import ping subtracts it. Closing must not do it.
   arm_finished_listing();
   arm_finished_listing();
+  mark_default_button();
   QFileDialog::showEvent(event);
   resume_browser_previews(this);
 }
@@ -608,6 +616,62 @@ void FileDialog::setAcceptMode(AcceptMode mode)
 {
   QFileDialog::setAcceptMode(mode);
   setLabelText(Accept, mode == AcceptSave ? QStringLiteral("Save") : QStringLiteral("Open"));
+  mark_default_button();
+}
+void FileDialog::done(int result)
+{
+  if (auto *fade = DialogFade::of(this); fade && fade->intercept(result))
+    return;
+  QFileDialog::done(result);
+}
+// Open/Save is the one primary action. setAcceptMode rebuilds Qt's standard
+// buttons, so the default is marked again each time.
+void FileDialog::mark_default_button()
+{
+  if (auto *box = findChild<QDialogButtonBox *>("buttonBox"))
+    for (auto *button : box->buttons())
+      if (box->buttonRole(button) == QDialogButtonBox::AcceptRole)
+        if (auto *push = qobject_cast<QPushButton *>(button))
+          push->setDefault(true);
+}
+// Qt stacks Open and Cancel beside the name fields. Put them in one row at the
+// bottom right instead (Cancel, then Open/Save), let the name and type fields
+// take the freed column, and swap Qt's green arrows for the app's glyphs:
+// 16 px icons on 28 px buttons.
+void FileDialog::arrange_buttons()
+{
+  auto *grid = qobject_cast<QGridLayout *>(layout());
+  auto *box = findChild<QDialogButtonBox *>("buttonBox");
+  if (grid && box) {
+    grid->removeWidget(box);
+    box->setOrientation(Qt::Horizontal);
+    for (const char *name : {"fileNameEdit", "fileTypeCombo"})
+      if (auto *field = findChild<QWidget *>(name)) {
+        const int index = grid->indexOf(field);
+        if (index < 0)
+          continue;
+        int row = 0, column = 0, rows = 0, columns = 0;
+        grid->getItemPosition(index, &row, &column, &rows, &columns);
+        grid->removeWidget(field);
+        grid->addWidget(field, row, column, rows, columns + 1);
+      }
+    grid->addWidget(box, grid->rowCount(), 1, 1, std::max(1, grid->columnCount() - 1));
+  }
+  const struct {
+    const char *name;
+    Glyph glyph;
+  } navigation[] = {{"backButton", Glyph::Back},
+                    {"forwardButton", Glyph::Forward},
+                    {"toParentButton", Glyph::Up},
+                    {"newFolderButton", Glyph::NewFolder}};
+  for (const auto &entry : navigation)
+    if (auto *button = findChild<QToolButton *>(entry.name)) {
+      button->setIcon(icon(entry.glyph));
+      button->setIconSize({16, 16});
+      button->setFixedSize(28, 28);
+      button->setAutoRaise(true);
+    }
+  mark_default_button();
 }
 QStringList FileDialog::getOpenFileNames(QWidget *parent,
                                          const QString &caption,

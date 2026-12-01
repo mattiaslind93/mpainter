@@ -13,6 +13,7 @@
 #include <QComboBox>
 #include <QDialog>
 #include <QElapsedTimer>
+#include <QFileDialog>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -194,6 +195,19 @@ class UiTourDemo final : public QObject {
       get<QPushButton>("leaveBakingMode")->click();
     });
     open("oppna-1440", [this] { get<QAction>("openProject")->trigger(); });
+    // The list mode with every file shown, so long names are on screen.
+    open(
+        "oppna-lista-1440",
+        [this] { get<QAction>("openProject")->trigger(); },
+        [this](QWidget *d) {
+          if (auto *files = qobject_cast<QFileDialog *>(d))
+            files->setNameFilter("All files (*)");
+          get<QToolButton>("fileBrowserMode1", d)->click();
+        },
+        [this](QWidget *d) {
+          get<QToolButton>("fileBrowserMode0", d)->click();
+          qobject_cast<QDialog *>(d)->reject();
+        });
     open("spara-som-1440", [this] { get<QAction>("saveProjectAs")->trigger(); });
     open("exportera-1440", [this] { get<QAction>("exportTextures")->trigger(); });
     steps.push_back([this] { w->resize(1000, 712); });

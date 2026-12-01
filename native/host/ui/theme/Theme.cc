@@ -6,6 +6,7 @@
 #endif
 #include <QApplication>
 #include <QComboBox>
+#include <QDialogButtonBox>
 #include <QMenu>
 #include <QPropertyAnimation>
 #include <QGuiApplication>
@@ -175,6 +176,10 @@ class OptionStyle final : public QProxyStyle {
 #ifdef Q_OS_MAC
     if (hint == SH_UnderlineShortcut)
       return 0;
+    // Cancel left of the primary action on every Mac window, including the
+    // offscreen platform the UI tour runs on.
+    if (hint == SH_DialogButtonLayout)
+      return QDialogButtonBox::MacLayout;
 #endif
     return QProxyStyle::styleHint(hint, option, widget, returnData);
   }
