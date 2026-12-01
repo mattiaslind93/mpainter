@@ -31,9 +31,17 @@ brush_preview_->set_renderer([this](const BrushSettings &brush,
     ready({});
 });
 brush_section->add(brush_preview_);
-auto *save_brush = new QPushButton("Save brush preset…", brush_controls_);
+// The preset button ends on the fields' right edge: same row margins, and an
+// empty column as wide as the pen-pressure buttons (align_property_rows).
+auto *save_line = new QWidget(brush_controls_);
+auto *save_layout = row(save_line);
+auto *save_brush = new QPushButton("Save brush preset…", save_line);
 save_brush->setObjectName("saveBrushPresetButton");
-brush_section->add(save_brush);
+save_layout->addWidget(save_brush, 1);
+auto *save_column = new QWidget(save_line);
+save_column->setFixedSize(28, 0);
+save_layout->addWidget(save_column);
+brush_section->add(save_line);
 connect(save_brush, &QPushButton::clicked, this, [this] {
   if (callbacks_.save_brush_preset)
     callbacks_.save_brush_preset();

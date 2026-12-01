@@ -239,8 +239,13 @@ void align_property_rows(const std::vector<QWidget *> &groups, int trailing_widt
         continue;
       labels.push_back(label);
       widest = std::max(widest, label->sizeHint().width());
-      if (layout->count() == 2 && trailing_width > 0)
-        layout->addSpacing(trailing_width);
+      // A widget, not a spacer: the layout puts its spacing before a widget but
+      // not before a spacer, which left fields without a button 4 px longer.
+      if (layout->count() == 2 && trailing_width > 0) {
+        auto *empty = new QWidget(line);
+        empty->setFixedSize(trailing_width, 0);
+        layout->addWidget(empty);
+      }
       // Without this the column is stretched to the scroll viewport and the
       // spare height is shared out among the rows, so unfolding a section
       // changed the height and the spacing of every row on the panel.
