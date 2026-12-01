@@ -395,18 +395,23 @@ void apply(QApplication &app)
      accent edge and Heading text (Accent text on Raised is 3.2:1). ui.md §3.4. */
   QPushButton:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
   QPushButton:focus { border-color: @Accent@; }
-  /* The one primary action of a dialog carries the strong turquoise. White on
-     Accent is 3.75:1, so the label is semibold. */
-  QPushButton:default { background: @Accent@; border-color: @Accent@; color: @OnAccent@;
-    font-weight: 600; }
-  QPushButton:default:hover { background: @ListActive@; border-color: @Accent@; }
-  QPushButton:default:pressed { background: @ListSelection@; }
+  /* The one primary action of a dialog, in its button row, carries the strong
+     turquoise. Only there: Qt makes any focused button in a dialog its
+     default, and a filled form button read as selected. White on Accent is
+     3.75:1, so the label is semibold. */
+  QDialogButtonBox QPushButton:default, QPushButton[primary="true"] { background: @Accent@;
+    border-color: @Accent@; color: @OnAccent@; font-weight: 600; }
+  QDialogButtonBox QPushButton:default:hover, QPushButton[primary="true"]:hover {
+    background: @ListActive@; border-color: @Accent@; }
+  QDialogButtonBox QPushButton:default:pressed, QPushButton[primary="true"]:pressed {
+    background: @ListSelection@; }
   /* Advanced setup is a secondary action; a focus or auto-default ring in
      Accent made it look like the selected or primary button (P3-g). */
   QPushButton#configureSkewBaking:focus, QPushButton#configureSkewBaking:default {
     background: @Raised@; color: @ButtonText@; border-color: @Border@; font-weight: 400;
   }
-  QPushButton:disabled, QPushButton:default:disabled { background: @Surface@;
+  QPushButton:disabled, QDialogButtonBox QPushButton:default:disabled,
+  QPushButton[primary="true"]:disabled { background: @Surface@;
     color: @Disabled@; border-color: @Border@; font-weight: 400; }
   /* Plain: text only, for secondary actions that sit in a row of their own. */
   QPushButton[plain="true"] { background: transparent; border-color: transparent;

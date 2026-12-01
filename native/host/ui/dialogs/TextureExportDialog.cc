@@ -663,6 +663,7 @@ bool choose_texture_export(QWidget *parent,
   save->setObjectName("saveExportSettings");
   auto *run = new QPushButton("Export", &dialog);
   run->setObjectName("runTextureExport");
+  run->setProperty("primary", true);
   for (auto *button : {cancel, save, run})
     footer->addWidget(button);
   const auto choice = [&] {

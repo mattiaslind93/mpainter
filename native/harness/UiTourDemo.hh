@@ -186,6 +186,18 @@ class UiTourDemo final : public QObject {
         [this](QWidget *d) { get<QPushButton>("createProject", d)->click(); });
     views("1440");
     time_fold();
+    // A menu: paper, a hairline, 10 px corners on a translucent window.
+    steps.push_back([this] {
+      tab("Layers");
+      auto *menu = get<QToolButton>("addLayerMask")->menu();
+      menu->popup(w->mapToGlobal(QPoint(w->width() / 2, w->height() / 3)));
+      QElapsedTimer clock;
+      clock.start();
+      while (clock.elapsed() < 300)
+        QApplication::processEvents(QEventLoop::AllEvents, 5);
+      save(menu, "meny-mask");
+      menu->hide();
+    });
     // Where a tool rail tooltip lands: beside the rail, not over the next tool.
     steps.push_back([this] {
       auto *rail = get<QWidget>("toolRail");
