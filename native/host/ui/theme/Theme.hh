@@ -170,6 +170,38 @@ inline constexpr int ControlPx = 20;
 // this much clear at its right edge so no field sits beneath the handle.
 inline constexpr int OverlayScrollPx = 10;
 inline constexpr int RowIconPx = 12;
+// The property grid (Critiquito's linjering, 2026-12-01). Every row in
+// Properties lands on the same invisible 4 px grid: label at 12, field 100-247,
+// pen-pressure button 252-279, all 28 px tall, 8 px between rows and 16 px
+// between sections. x is measured from the panel's left edge; the panel's own
+// margin is PanelInset, so a row's left margin is LabelLeft - PanelInset. Other
+// panels can follow the same grid by reading these instead of their own numbers.
+namespace grid {
+inline constexpr int kGrid = 4;
+inline constexpr int kControlH = 28;
+inline constexpr int kControlRadius = 6;
+inline constexpr int kBorder = 1;
+inline constexpr int kControlInnerRadius = kControlRadius - kBorder;
+inline constexpr int kControlPadX = 8;
+inline constexpr int kPanelInset = 8;
+inline constexpr int kLabelLeft = 12;
+inline constexpr int kFieldLeft = 100;
+inline constexpr int kFieldWidth = 148;
+inline constexpr int kButtonSize = 28;
+inline constexpr int kButtonGap = 4;
+inline constexpr int kRowGap = 8;
+inline constexpr int kSectionGap = 16;
+inline constexpr int kPreviewRadius = 8;
+// Derived: the label column ends one gap before the field column starts, and
+// the content column (preview, Save, help text) spans label to field edge.
+inline constexpr int kRowInset = kLabelLeft - kPanelInset;
+inline constexpr int kLabelWidth = kFieldLeft - kLabelLeft - kButtonGap;
+inline constexpr int kContentWidth = kFieldLeft + kFieldWidth - kLabelLeft;
+static_assert(kLabelLeft % kGrid == 0 && kFieldLeft % kGrid == 0 && kFieldWidth % kGrid == 0 &&
+              kButtonSize % kGrid == 0 && kButtonGap % kGrid == 0 && kControlH % kGrid == 0 &&
+              kRowGap % kGrid == 0 && kSectionGap % kGrid == 0,
+              "the property grid is a 4 px grid");
+}  // namespace grid
 inline constexpr int RemoveColumnPx = 28;
 // A colour swatch states its own size: a small filled rectangle, which is how
 // Krita, Substance Painter and Blender all show a brush colour. A panel-wide
