@@ -630,6 +630,14 @@ void apply(QApplication &app)
     min-height: 0; background: @Input@; border: 1px solid @Border@;
     border-radius: @Radius@; padding: 0 8px;
   }
+  /* Open Image is a 28 px field like the combos: the QPushButton rule's min-height
+     (20 px plus padding and frame) made it 30 px tall (P2-30). */
+  QWidget#contextToolbar QPushButton#openReferenceImageButton {
+    min-height: 0; background: @Input@; border: 1px solid @Border@;
+    border-radius: @Radius@; padding: 0 12px;
+  }
+  QWidget#contextToolbar QPushButton#openReferenceImageButton:hover { background: @Hover@; }
+  QWidget#contextToolbar QPushButton#openReferenceImageButton:pressed { background: @Input@; }
   QWidget#contextToolbar QComboBox:focus { border-color: @Accent@; }
   QComboBox { background: @MenuButton@; }
   QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: transparent; }

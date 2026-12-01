@@ -572,6 +572,7 @@ open_reference_image_button_ = new QPushButton("Open Image…", toolbar);
 open_reference_image_button_->setObjectName("openReferenceImageButton");
 open_reference_image_button_->setAccessibleName("Open reference image");
 open_reference_image_button_->setToolTip("Open a reference image for the 2D view");
+open_reference_image_button_->setFixedHeight(bts::theme::grid::kControlH);
 reference_segment->addWidget(open_reference_image_button_);
 connect(open_reference_image_button_, &QPushButton::clicked, this, [this] {
   if (callbacks_.open_reference_image_requested)
