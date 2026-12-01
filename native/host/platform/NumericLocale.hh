@@ -9,6 +9,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QRegion>
 #include <QResizeEvent>
 #include <QShowEvent>
 #include <QStyleOptionSpinBox>
@@ -230,9 +231,31 @@ class NumericSpinBox : public QDoubleSpinBox {
     // A hairline where the two meet reads as an edge rather than a gradient,
     // which is what tells you the exact value at a glance.
     if (filled > 0 && filled < 1) {
+      // The marker never touches the digits: it is cut out of the text's line
+      // box plus a 4 px margin on each side (C-P2-25). The line box, not the
+      // ink, so it holds for any value and any font.
+      painter.save();
+      QRegion visible(rect());
+      if (auto *edit = lineEdit(); edit && !edit->text().isEmpty()) {
+        const QFontMetrics metrics = edit->fontMetrics();
+        const QRect avail = edit->geometry().marginsRemoved(edit->textMargins());
+        const int text_width = metrics.horizontalAdvance(edit->text());
+        const int align = int(edit->alignment());
+        // QLineEdit keeps 2 px of its own inside the frame; count them in.
+        int left = avail.left() + 2;
+        if (align & Qt::AlignRight)
+          left = avail.right() - 1 - text_width;
+        else if (align & Qt::AlignHCenter)
+          left = avail.center().x() - text_width / 2;
+        const int margin = 4;
+        const int top = edit->geometry().center().y() - metrics.height() / 2;
+        visible -= QRect(left - margin, top, text_width + 2 * margin, metrics.height());
+      }
+      painter.setClipRegion(visible);
       painter.setPen(QPen(QColor(bts::theme::Muted), 1));
       const double x = std::floor(edge) + .5;
       painter.drawLine(QPointF(x, outer.top() + 1), QPointF(x, outer.bottom() - 1));
+      painter.restore();
     }
     // The frame on top, so focus still shows.
     painter.setPen(QPen(QColor(hasFocus() ? bts::theme::Accent : bts::theme::Border), 1));
