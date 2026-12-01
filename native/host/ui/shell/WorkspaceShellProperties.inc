@@ -73,7 +73,7 @@ material_layout->addWidget(material_label);
 // The panel used to be one column of panels with no stated grouping, so it
 // read as an undifferentiated list. The controls are unchanged; they now sit
 // in named sections that hide themselves when empty. docs/design/ui.md §7.3.
-material_layout->setSpacing(bts::theme::SpaceSection);
+material_layout->setSpacing(bts::theme::grid::kSectionGap);
 content_section_ = make_section("Content", material);
 blending_section_ = make_section("Blending", material, true);
 projection_section_ = make_section("Projection", material, true);

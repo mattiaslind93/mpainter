@@ -225,8 +225,9 @@ class TangentBumpBar final : public QWidget {
 // column is measured across all of them together.
 void align_property_rows(const std::vector<QWidget *> &groups, int trailing_width)
 {
+  namespace g = bts::theme::grid;
   std::vector<QLabel *> labels;
-  int widest = 0;
+  int widest = g::kLabelWidth;
   for (auto *group : groups) {
     if (!group)
       continue;
@@ -239,21 +240,48 @@ void align_property_rows(const std::vector<QWidget *> &groups, int trailing_widt
         continue;
       labels.push_back(label);
       widest = std::max(widest, label->sizeHint().width());
+      // The pass runs once for the brush rows and again with the material rows
+      // added; a row it has already put on the grid is left as it is.
+      // Only the label-field(-button) shape goes on the grid; a row with more in
+      // it keeps its own layout.
+      auto *value = layout->itemAt(1)->widget();
+      if (line->property("propertyGrid").toBool() || !value || layout->count() > 3)
+        continue;
+      line->setProperty("propertyGrid", true);
+      // The grid (Theme.hh, theme::grid): label at 12, field 100-247, button
+      // 252-279, every control 28 px. Fixed widths and a stretch at the end, so
+      // the columns sit on the 4 px grid whatever width the panel has; the
+      // right margin is the stretch, which is what lets the button reach 279
+      // inside the overlay scrollbar's clearance.
+      layout->setContentsMargins(g::kRowInset, 0, 0, 0);
+      layout->setSpacing(g::kButtonGap);
+      value->setFixedWidth(g::kFieldWidth);
+      if (qobject_cast<QComboBox *>(value) || qobject_cast<QLineEdit *>(value))
+        value->setFixedHeight(g::kControlH);
+      if (auto *field = qobject_cast<QAbstractSpinBox *>(value)) {
+        field->setFixedHeight(g::kControlH);
+        field->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        field->setProperty("propertyGrid", true);
+        field->style()->unpolish(field);
+        field->style()->polish(field);
+      }
       // A widget, not a spacer: the layout puts its spacing before a widget but
-      // not before a spacer, which left fields without a button 4 px longer.
+      // not before a spacer. 28 x 28, the button's own size, so a row without a
+      // button is exactly as tall as a row with one.
       if (layout->count() == 2 && trailing_width > 0) {
-        // Width only: a fixed height (even 0) caps the whole row's height and
-        // left these rows 3 px lower than rows with a button.
         auto *empty = new QWidget(line);
-        empty->setFixedWidth(trailing_width);
+        empty->setFixedSize(trailing_width, g::kControlH);
         layout->addWidget(empty);
       }
+      layout->addStretch(1);
       // Without this the column is stretched to the scroll viewport and the
       // spare height is shared out among the rows, so unfolding a section
       // changed the height and the spacing of every row on the panel.
       line->setSizePolicy(line->sizePolicy().horizontalPolicy(), QSizePolicy::Maximum);
     }
   }
+  // A label longer than the grid's column would push its field off the grid;
+  // the column then grows for every row alike, so they still share one edge.
   for (auto *label : labels)
     label->setFixedWidth(widest);
 }

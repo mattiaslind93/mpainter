@@ -82,7 +82,9 @@ class PropertySection final : public QWidget {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(theme::SpaceWide);
+    // The property grid: 8 px from the heading to the first row and between
+    // rows (theme::grid::kRowGap); sections are kSectionGap apart.
+    layout->setSpacing(theme::grid::kRowGap);
     heading_ = new QToolButton(this);
     heading_->setObjectName("propertySectionTitle");
     heading_->setText(title);
@@ -96,7 +98,7 @@ class PropertySection final : public QWidget {
     content_ = new PropertySectionClip(this);
     content_layout_ = new QVBoxLayout(content_->rows());
     content_layout_->setContentsMargins(0, 0, 0, 0);
-    content_layout_->setSpacing(theme::Space);
+    content_layout_->setSpacing(theme::grid::kRowGap);
     // Somewhere to put spare height. A column whose items have all reached
     // their maximum spreads what is left over as equal gaps between them, so
     // folding a section elsewhere changed the spacing of every row in here.
