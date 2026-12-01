@@ -173,6 +173,10 @@ class OptionStyle final : public QProxyStyle {
                 const QWidget *widget = nullptr,
                 QStyleHintReturn *returnData = nullptr) const override
   {
+    // Text-only dialog buttons everywhere: Linux desktop themes otherwise put
+    // stock icons on OK, Cancel, Apply and Open.
+    if (hint == SH_DialogButtonBox_ButtonsHaveIcons)
+      return 0;
 #ifdef Q_OS_MAC
     if (hint == SH_UnderlineShortcut)
       return 0;
