@@ -6,6 +6,10 @@
 // heading never stands over empty space — docs/design/ui.md §7.2.
 #include "Theme.hh"
 #include <QEasingCurve>
+#include <QIcon>
+#include <QStylePainter>
+#include <QStyleOptionToolButton>
+#include <QPainterPath>
 #include <QEvent>
 #include <QPointer>
 #include <QPropertyAnimation>
@@ -68,6 +72,51 @@ class PropertySectionClip final : public QWidget {
   QWidget *rows_;
 };
 
+// A section heading on the property grid: the title starts on the labels'
+// line (theme::grid::kLabelLeft) and the fold chevron sits in the button column,
+// centred where the pen-pressure buttons are. Qt's own arrow comes before the
+// text, and the panel's 8 px margin left no room for it left of x 12.
+class PropertySectionHeading final : public QToolButton {
+ public:
+  using QToolButton::QToolButton;
+
+ protected:
+  void paintEvent(QPaintEvent *) override
+  {
+    namespace g = theme::grid;
+    QStylePainter painter(this);
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    option.text.clear();
+    option.icon = QIcon();
+    option.arrowType = Qt::NoArrow;
+    painter.drawComplexControl(QStyle::CC_ToolButton, option);
+    const bool lit = underMouse() || isDown() || hasFocus();
+    const QColor ink(lit ? theme::Heading : theme::AccentText);
+    // The hairline under the heading is the bottom 1 px; centre above it.
+    const QRect band(0, 0, width(), height() - 1);
+    painter.setPen(ink);
+    painter.drawText(band.adjusted(g::kRowInset, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, text());
+    const double cx = std::min<double>(
+        g::kFieldLeft + g::kFieldWidth + g::kButtonGap + g::kButtonSize / 2.0 - g::kPanelInset,
+        width() - g::kButtonSize / 2.0);
+    const double cy = band.center().y() + .5;
+    QPainterPath chevron;
+    if (isChecked()) {  // folded: points right
+      chevron.moveTo(cx - 2.5, cy - 4);
+      chevron.lineTo(cx + 2.5, cy);
+      chevron.lineTo(cx - 2.5, cy + 4);
+    } else {  // open: points down
+      chevron.moveTo(cx - 4, cy - 2.5);
+      chevron.lineTo(cx + 4, cy - 2.5);
+      chevron.lineTo(cx, cy + 2.5);
+    }
+    chevron.closeSubpath();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.fillPath(chevron, ink);
+  }
+};
+
 class PropertySection final : public QWidget {
  public:
   explicit PropertySection(const QString &title,
@@ -85,7 +134,7 @@ class PropertySection final : public QWidget {
     // The property grid: 8 px from the heading to the first row and between
     // rows (theme::grid::kRowGap); sections are kSectionGap apart.
     layout->setSpacing(theme::grid::kRowGap);
-    heading_ = new QToolButton(this);
+    heading_ = new PropertySectionHeading(this);
     heading_->setObjectName("propertySectionTitle");
     heading_->setText(title);
     heading_->setCheckable(true);
@@ -164,7 +213,7 @@ class PropertySection final : public QWidget {
   void apply_fold(bool animate)
   {
     const bool folded = heading_->isChecked();
-    heading_->setArrowType(folded ? Qt::RightArrow : Qt::DownArrow);
+    heading_->update();
     // A click during a fold turns it around from where it is now.
     const int current = content_->isHidden() ? 0 : content_->height();
     fold_->stop();
