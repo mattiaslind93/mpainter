@@ -71,8 +71,9 @@ inline constexpr auto Placeholder = "#6E737B";
 // Cannot be used right now. 4.0:1 on Surface; WCAG exempts disabled controls.
 inline constexpr auto Disabled = "#80858D";
 // Turquoise Dark accent: the single primary action, focus, checked toggles,
-// the selected tool. White on it is 3.75:1, so text on an Accent fill is
-// semibold (large-text rule) and short.
+// the selected tool. White on it is 3.75:1: below 4.5:1 for the 13 px
+// semibold label of a primary button. Kept because it is the brand accent;
+// a fill of #1E8570 would reach 4.5:1 (open decision).
 inline constexpr auto Accent = "#22947D";
 inline constexpr auto Selection = "#22947D";
 // Turquoise for text and headings on dark: 7.4:1 on Canvas, 6.8:1 on Surface,
@@ -112,7 +113,7 @@ inline constexpr auto Curve = "#303338";
 inline constexpr auto ListSelection = "#1E433B";
 inline constexpr auto SelectionMuted = "#1E433B";
 inline constexpr auto ListActive = "#235A4E";
-// Visible against panels without being loud: 2.6:1 on Surface.
+// Visible against panels without being loud: 2.4:1 on Surface.
 inline constexpr auto ScrollHandle = "#5C6168";
 inline constexpr auto ScrollHover = "#979CA3";
 inline constexpr auto Menu = "#2A2D31";
