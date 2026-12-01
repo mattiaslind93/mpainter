@@ -227,6 +227,23 @@ void align_property_rows(const std::vector<QWidget *> &groups, int trailing_widt
 {
   std::vector<QLabel *> labels;
   int widest = 0;
+  // The empty column takes the trailing buttons' height too, so a row without a
+  // button is exactly as tall as a row with one.
+  int trailing_min = 0, trailing_max = QWIDGETSIZE_MAX;
+  for (auto *group : groups) {
+    if (!group)
+      continue;
+    for (auto *line : group->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+      auto *layout = qobject_cast<QHBoxLayout *>(line->layout());
+      if (!layout || layout->count() != 3 || !layout->itemAt(2)->widget())
+        continue;
+      trailing_min = layout->itemAt(2)->widget()->minimumHeight();
+      trailing_max = layout->itemAt(2)->widget()->maximumHeight();
+      break;
+    }
+    if (trailing_min)
+      break;
+  }
   for (auto *group : groups) {
     if (!group)
       continue;
@@ -243,7 +260,9 @@ void align_property_rows(const std::vector<QWidget *> &groups, int trailing_widt
       // not before a spacer, which left fields without a button 4 px longer.
       if (layout->count() == 2 && trailing_width > 0) {
         auto *empty = new QWidget(line);
-        empty->setFixedSize(trailing_width, 0);
+        empty->setFixedWidth(trailing_width);
+        empty->setMinimumHeight(trailing_min);
+        empty->setMaximumHeight(trailing_max);
         layout->addWidget(empty);
       }
       // Without this the column is stretched to the scroll viewport and the
