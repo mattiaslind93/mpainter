@@ -237,9 +237,16 @@ class UiTourDemo final : public QObject {
           },
           [this](QWidget *d) { get<QLineEdit>("meshPath", d)->setText(mesh); },
           [this](QWidget *d) { get<QPushButton>("createProject", d)->click(); });
+      // The workspace first, once the project has rendered with its
+      // environment: each step waits for fresh frames, so a few empty steps
+      // let the open project settle without blocking its event loop.
+      for (int i = 0; i < 8; ++i)
+        steps.push_back([] {});
+      steps.push_back([this] {
+        std::printf("BTS_UI_TOUR_TITLE %s\n", qPrintable(w->windowTitle()));
+        save(w, "arbetsyta-dialogtur");
+      });
       dialog_tour();
-      // The workspace last, once the project has rendered with its environment.
-      steps.push_back([this] { save(w, "arbetsyta-dialogtur"); });
       steps.push_back([this] { finish(); });
       return;
     }
