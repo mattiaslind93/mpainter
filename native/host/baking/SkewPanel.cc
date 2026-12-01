@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "Disclosure.hh"
 #include "Theme.hh"
 #include "TextureExtentChoices.hh"
 #include "BakeSourceControls.hh"
@@ -106,12 +107,8 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
     content->setTitle({});
     content->setStyleSheet("QGroupBox{border:0;margin:0;padding:4px 0;}");
     layout->addWidget(header);
-    layout->addWidget(content);
-    content->setVisible(open);
-    connect(header, &QToolButton::toggled, content, [content, header](bool on) {
-      content->setVisible(on);
-      header->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
-    });
+    // Folds over 220 ms like the Properties sections (Reduce motion honoured).
+    layout->addWidget(make_disclosure(header, content, details));
     return header;
   };
 
