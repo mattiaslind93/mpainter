@@ -2,6 +2,17 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-01 UI round 2: clean-design dark, Turquoise accent (feat/ui-round2-clean-dark)
+
+- The neutrals follow clean-design's dark theme (canvas #1F2124, panels #26282C, paper #2A2D31, fields #303338, hairlines #3A3D42) with Turquoise #22947D as the one accent; headings are sentence case in a lighter turquoise (#4CC3A9, 6.8:1) with a hairline under them; helper text is #AEB2B9 (6.9:1, was 4.1:1). Radii 6/8/10/4 px; menus and tooltips are rounded and menus fade in over 110 ms. The 3D viewport keeps its colours. eab5817, aacd174, e30ede2
+- Save and Open list long names in full, have Cancel and Open/Save in one row at the bottom right and drawn navigation icons. 96c9620
+- Layers: actions on two rows, "Normal" in full, Export and Import parameters as two equal buttons, the library count in Assets, a selected layer is a muted tint with a 1 px turquoise edge. 811afae, b1fd943
+- Project settings names the current mesh, keeps one line of explanation with the rest under Details, and shows its warning with an icon. 2fcdb79
+- Physical size, Details, Export Encoding and the baking mode sections fold over 220 ms like Properties sections; app dialogs (Project settings, Export, Bake mesh maps, Settings, Reassign, Recover, file dialogs) fade in over 150 ms and out over 120 ms. 2ebabda, be186d7, 4093ea5
+- Custom unit scale and the displacement scale show 1.0 instead of 1.000000000000 / 1.00000; the Assets path elides in the middle with ~ for home; Metallic sits under Material; rail tooltips sit beside the rail; Texture Sets choices are not cut at 1440x932; Bake mesh maps shows all seven maps at its smallest size, keeps its notes under Details and uses the same words as baking mode. 2ebabda, be186d7, dc49cc1, fa86753, e4b1665, 078897b, 85fc458
+- File > Close (Cmd+W) returns to the empty state after the unsaved-changes question. 6f9b3f0
+- MPAINTER_REDUCE_MOTION=1/0 forces Reduce motion on or off for testing; unset follows macOS. The UI tour run with it shows the Properties fold as a single step. 1c47bf2
+
 ## 2026-11-30 Dialog sizing, popovers, smart masks, EEVEE samples (fix/new-project-dialog-size)
 
 - New project is a normal titled window (application modal, like Export) instead of a sheet, sized to its whole form so nothing is cut at 1x with Physical size open, even beside a 1000x712 main window. The file path elides in the middle, the scroll bar no longer shifts the columns, and it fades in over 150 ms and out over 120 ms (Esc reverses from where the fade is). 8afff1c
