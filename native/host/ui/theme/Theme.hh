@@ -70,11 +70,14 @@ inline constexpr auto Tertiary = "#979CA3";
 inline constexpr auto Placeholder = "#6E737B";
 // Cannot be used right now. 4.0:1 on Surface; WCAG exempts disabled controls.
 inline constexpr auto Disabled = "#80858D";
-// Turquoise Dark accent: the single primary action, focus, checked toggles,
-// the selected tool. White on it is 3.75:1: below 4.5:1 for the 13 px
-// semibold label of a primary button. Kept because it is the brand accent;
-// a fill of #1E8570 would reach 4.5:1 (open decision).
+// Turquoise Dark accent: focus, outlines, checks, checked toggles, the
+// selected tool. Kept because it is the brand accent. White on it is only
+// 3.75:1, so a filled button uses PrimaryFill instead.
 inline constexpr auto Accent = "#22947D";
+// Fill of a filled primary button (Create project, Bake selected, Apply,
+// Save). White on it is 4.52:1. Only that fill is darker; every other use of
+// the turquoise stays Accent (Mattias, 2026-12-01, option B).
+inline constexpr auto PrimaryFill = "#1E8570";
 inline constexpr auto Selection = "#22947D";
 // Turquoise for text and headings on dark: 7.4:1 on Canvas, 6.8:1 on Surface,
 // 6.4:1 on Paper. Accent itself is 3.9:1 on Surface, too low for text.
@@ -197,6 +200,7 @@ inline QString qss(QString source)
   source.replace("@Muted@", QLatin1String(Muted));
   source.replace("@Disabled@", QLatin1String(Disabled));
   source.replace("@Accent@", QLatin1String(Accent));
+  source.replace("@PrimaryFill@", QLatin1String(PrimaryFill));
   source.replace("@Selection@", QLatin1String(Selection));
   source.replace("@OnAccent@", QLatin1String(OnAccent));
   source.replace("@Warning@", QLatin1String(Warning));

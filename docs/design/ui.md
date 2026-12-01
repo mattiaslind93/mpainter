@@ -194,7 +194,8 @@ If a user might try to click it, it is not `Disabled`.
 | `Selection` | `#22947D` | Selected text and selected items. Alias of `Accent`. |
 | `ListActive` | `#186858` | The active row in a list — the one with focus. |
 | `ListSelection` | `#33524B` | Selected but not active rows. |
-| `OnAccent` | `#FFFFFF` | Text and icons drawn on top of `Accent`. |
+| `PrimaryFill` | `#1E8570` | Fill of a filled primary button only (Create project, Bake selected, Apply, Save). White on it is 4.52:1; white on `Accent` is 3.75:1. Outlines, checks and headings keep `Accent`/`AccentText` (Mattias, 2026-12-01). |
+| `OnAccent` | `#FFFFFF` | Text and icons drawn on top of `PrimaryFill` or `Accent`. |
 
 Accent is a budget, not a decoration. If more than one region of the screen is
 carrying accent at the same time, one of them is wrong.

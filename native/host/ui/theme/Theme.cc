@@ -397,10 +397,10 @@ void apply(QApplication &app)
   QPushButton:focus { border-color: @Accent@; }
   /* The one primary action of a dialog, in its button row, carries the strong
      turquoise. Only there: Qt makes any focused button in a dialog its
-     default, and a filled form button read as selected. White on Accent is
-     3.75:1, so the label is semibold. */
-  QDialogButtonBox QPushButton:default, QPushButton[primary="true"] { background: @Accent@;
-    border-color: @Accent@; color: @OnAccent@; font-weight: 600; }
+     default, and a filled form button read as selected. The fill is
+     PrimaryFill, so white reaches 4.52:1; the label is semibold too. */
+  QDialogButtonBox QPushButton:default, QPushButton[primary="true"] { background: @PrimaryFill@;
+    border-color: @PrimaryFill@; color: @OnAccent@; font-weight: 600; }
   QDialogButtonBox QPushButton:default:hover, QPushButton[primary="true"]:hover {
     background: @ListActive@; border-color: @Accent@; }
   QDialogButtonBox QPushButton:default:pressed, QPushButton[primary="true"]:pressed {
