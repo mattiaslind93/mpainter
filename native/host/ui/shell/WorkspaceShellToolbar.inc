@@ -10,6 +10,8 @@ auto *toolbar = new QWidget(center);
 toolbar->setObjectName("contextToolbar");
 toolbar->setFixedHeight(36);
 auto *toolbar_layout = row(toolbar);
+// 4 px between a button and the next label, everywhere in the row (C-P2-28).
+toolbar_layout->setSpacing(bts::theme::grid::kButtonGap);
 // The toolbar takes the column's width and never widens it; what does not fit moves, in
 // priority order, behind the "more" button at the end of the row (ToolbarOverflow.hh).
 toolbar->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
