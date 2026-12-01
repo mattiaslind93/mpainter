@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "DialogFade.hh"
 #include "Theme.hh"
 #include "TextureExtent.hh"
 #include "UsdTextureBindings.hh"
@@ -51,6 +52,12 @@ class ExportDialog : public QDialog {
   {
     if (!may_close || may_close())
       QDialog::reject();
+  }
+  void done(int result) override
+  {
+    if (auto *fade = DialogFade::of(this); fade && fade->intercept(result))
+      return;
+    QDialog::done(result);
   }
 };
 }  // namespace
@@ -1116,6 +1123,7 @@ bool choose_texture_export(QWidget *parent,
       dialog.setProperty("exportFinished", true);
     }
   });
+  DialogFade::attach(&dialog, true);
   dialog.exec();
   return document.export_configuration() != original;
 }

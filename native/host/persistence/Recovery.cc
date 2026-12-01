@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "DialogFade.hh"
 #include "ResourceAvailability.hh"
 #include "Recovery.hh"
 #include <QDateTime>
@@ -185,6 +186,7 @@ QString choose_recovery(QWidget *parent, const RecoveryStore &store)
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   layout->addWidget(buttons);
+  DialogFade::attach(&dialog);
   return dialog.exec() == QDialog::Accepted ? list->currentItem()->data(Qt::UserRole).toString() :
                                               QString();
 }

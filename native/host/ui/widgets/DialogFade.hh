@@ -9,7 +9,9 @@
 // - Escape or Cancel while the dialog is still fading in turns the fade around
 //   from the current alpha; input is never blocked or queued.
 // - A dialog subclass that overrides done() calls intercept() first, so its
-//   own accept paths (QFileDialog's Open/Save) fade out as well.
+//   own accept paths (QFileDialog's Open/Save) fade out as well, and calls
+//   attach(this, true): Escape and close then go through its reject(), so a
+//   reject() that refuses to close (an export in progress) is respected.
 // - Reduce motion (theme::reduce_motion()) makes every step instant.
 #include "Theme.hh"
 #include <QDialog>
@@ -23,11 +25,13 @@
 namespace bts {
 class DialogFade final : public QObject {
  public:
-  static DialogFade *attach(QDialog *dialog)
+  static DialogFade *attach(QDialog *dialog, bool overrides_done = false)
   {
-    if (auto *existing = of(dialog))
-      return existing;
-    return new DialogFade(dialog);
+    auto *fade = of(dialog);
+    if (!fade)
+      fade = new DialogFade(dialog);
+    fade->overrides_done_ = overrides_done;
+    return fade;
   }
   static DialogFade *of(QDialog *dialog)
   {
@@ -78,7 +82,7 @@ class DialogFade final : public QObject {
       case QEvent::KeyPress: {
         auto *key = static_cast<QKeyEvent *>(event);
         if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier) {
-          finish(QDialog::Rejected);
+          reject();
           return true;
         }
         break;
@@ -86,7 +90,7 @@ class DialogFade final : public QObject {
       case QEvent::Close:
         if (!passing_ && dialog_->isVisible() && !theme::reduce_motion()) {
           event->ignore();
-          finish(QDialog::Rejected);
+          reject();
           return true;
         }
         break;
@@ -113,6 +117,13 @@ class DialogFade final : public QObject {
         dialog_->setWindowOpacity(1.0);
     });
   }
+  void reject()
+  {
+    if (overrides_done_)
+      dialog_->reject();
+    else
+      finish(QDialog::Rejected);
+  }
   void fade_in()
   {
     if (closing_)
@@ -133,7 +144,7 @@ class DialogFade final : public QObject {
   // Connections to anything else (a validating lambda) are left alone.
   void rewire_buttons()
   {
-    if (rewired_)
+    if (rewired_ || overrides_done_)
       return;
     rewired_ = true;
     for (auto *box : dialog_->findChildren<QDialogButtonBox *>()) {
@@ -149,5 +160,6 @@ class DialogFade final : public QObject {
   bool closing_ = false;
   bool passing_ = false;
   bool rewired_ = false;
+  bool overrides_done_ = false;
 };
 }  // namespace bts

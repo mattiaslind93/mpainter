@@ -438,7 +438,7 @@ FileDialog::FileDialog(QWidget *parent,
   }
   setup_browser_controls(this, state.presentation, state.thumbnail_size);
   arrange_buttons();
-  DialogFade::attach(this);
+  DialogFade::attach(this, true);
   refresh_folders();
   resize(1000, 650);
   // Folder history is bookkeeping. QSettings::sync must not sit on the UI thread
