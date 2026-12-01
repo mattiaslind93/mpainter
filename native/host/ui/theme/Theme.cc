@@ -623,6 +623,14 @@ void apply(QApplication &app)
      fields 22 px clipped to 21, with no bottom border. These state their size. */
   QPushButton#saveBrushPresetButton { min-height: 26px; max-height: 26px; padding: 0 12px; }
   QWidget#contextToolbar QAbstractSpinBox { min-height: 0; }
+  /* The toolbar's combos are 28 px fields like the number fields next to them:
+     flat Input fill, 1 px hairline, 6 px radius, 8 px inside. The theme's
+     min-height (20 px plus frame) made them 22 px tall (C-P2-27). */
+  QWidget#contextToolbar QComboBox {
+    min-height: 0; background: @Input@; border: 1px solid @Border@;
+    border-radius: @Radius@; padding: 0 8px;
+  }
+  QWidget#contextToolbar QComboBox:focus { border-color: @Accent@; }
   QComboBox { background: @MenuButton@; }
   QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: transparent; }
   QWidget#toolRail QToolButton:hover, QWidget#utilityRail QToolButton:hover { background: @Raised@; border-color: @Raised@; }

@@ -537,6 +537,7 @@ view_layout_control_ = new QComboBox(toolbar);
 view_layout_control_->setObjectName("viewLayoutControl");
 view_layout_control_->setAccessibleName("Viewport layout");
 view_layout_control_->addItems({"3D only", "2D only", "3D/2D", "2D/3D"});
+view_layout_control_->setFixedHeight(bts::theme::grid::kControlH);
 view_layout_control_->setMinimumWidth(72);
 view_layout_control_->setMaximumWidth(80);
 view_layout_control_->setEnabled(bool(callbacks_.view_layout_changed));
@@ -568,6 +569,7 @@ auto *projection_segment = toolbar_segment(6);
 projection_control_ = new QComboBox(toolbar);
 projection_control_->setObjectName("projectionControl");
 projection_control_->setMaximumWidth(128);
+projection_control_->setFixedHeight(bts::theme::grid::kControlH);
 projection_control_->setAccessibleName("Camera projection");
 // Short labels so the combo stays readable in the overflow popup (P3-h).
 projection_control_->addItems({"Perspective", "Orthographic"});
@@ -582,6 +584,7 @@ display_control_->setAccessibleName("Display transform");
 display_control_->setToolTip(
     "Display transform; authored texture values stay in the working space");
 display_control_->setMaximumWidth(88);
+display_control_->setFixedHeight(bts::theme::grid::kControlH);
 projection_segment->addWidget(display_control_);
 auto *toolbar_bake = new QToolButton(toolbar);
 toolbar_bake->setObjectName("toolbarBakeMeshMaps");
