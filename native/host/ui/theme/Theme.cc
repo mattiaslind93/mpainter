@@ -493,7 +493,7 @@ void apply(QApplication &app)
   QListWidget#shelfCategories { background: @Canvas@; padding: 2px 0; }
   QListWidget#shelfCategories::item { background: transparent; border: none; padding: 0; }
   QListWidget#shelfAssets { background: @Canvas@; padding: 2px; }
-  QListWidget#shelfAssets::item { padding: 0; border: 0; }
+  QListWidget#shelfAssets::item { padding: 0; border: 0; border-radius: @Radius@; }
   QToolButton:disabled { color: @Muted@; background: transparent; border-color: transparent; }
   QToolButton:checked:disabled, QPushButton:checked:disabled,
   QCheckBox[fillChannelToggle="true"]:checked:disabled {
@@ -583,8 +583,15 @@ void apply(QApplication &app)
   QToolButton#fillSettingsTab, QToolButton#fillMaterialTab { min-width: 28px; min-height: 20px; }
   QDoubleSpinBox#metallicControl, QDoubleSpinBox#roughnessControl, QDoubleSpinBox#materialBump,
   QDoubleSpinBox#materialDisplacement, QDoubleSpinBox#materialAmbientOcclusion, QDoubleSpinBox[userChannelValue="true"] {
-    background: transparent; border: none; padding: 0; min-height: 16px;
+    /* Same hairline and radius as every other value field, so no slider row
+       goes without a border (Mattias, 2026-12-01). The fill bar shows through. */
+    background: transparent; border: 1px solid @Border@; border-radius: @Radius@;
+    padding: 0 4px; min-height: 18px;
   }
+  QDoubleSpinBox#metallicControl:focus, QDoubleSpinBox#roughnessControl:focus,
+  QDoubleSpinBox#materialBump:focus, QDoubleSpinBox#materialDisplacement:focus,
+  QDoubleSpinBox#materialAmbientOcclusion:focus, QDoubleSpinBox[userChannelValue="true"]:focus {
+    border-color: @Accent@; }
   QLineEdit, QTextEdit, QPlainTextEdit { background: @Input@; }
   QAbstractSpinBox, QDoubleSpinBox { background: @Number@; }
   QComboBox { background: @MenuButton@; }

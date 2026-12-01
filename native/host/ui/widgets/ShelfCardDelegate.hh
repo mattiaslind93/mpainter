@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 #include "InlineNameDelegate.hh"
+#include "Theme.hh"
 #include <QApplication>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPalette>
 #include <QTextLayout>
 namespace bts {
@@ -29,10 +31,19 @@ class ShelfCardDelegate final : public InlineNameDelegate {
     const int icon_size = qMin(style.rect.width() - 6, qMax(16, style.rect.height() - 32));
     const QRect image(
         style.rect.center().x() - icon_size / 2, style.rect.top() + 2, icon_size, icon_size);
-    icon.paint(painter,
-               image,
-               Qt::AlignCenter,
-               style.state & QStyle::State_Enabled ? QIcon::Normal : QIcon::Disabled);
+    // Thumbnails share the control radius, like every other frame (6 px).
+    {
+      QPainterPath rounded;
+      rounded.addRoundedRect(QRectF(image), theme::RadiusPx, theme::RadiusPx);
+      painter->save();
+      painter->setRenderHint(QPainter::Antialiasing);
+      painter->setClipPath(rounded);
+      icon.paint(painter,
+                 image,
+                 Qt::AlignCenter,
+                 style.state & QStyle::State_Enabled ? QIcon::Normal : QIcon::Disabled);
+      painter->restore();
+    }
     painter->setFont(style.font);
     painter->setPen(style.palette.color(
         style.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text));
