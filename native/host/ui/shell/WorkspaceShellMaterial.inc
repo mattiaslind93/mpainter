@@ -478,6 +478,9 @@ std::vector<std::pair<QDoubleSpinBox *, QSlider *>> channel_rows{
 for (int slot = 0; slot < custom_channel_count; ++slot)
   channel_rows.push_back({user_values_[slot], user_sliders_[slot]});
 auto *material_section = make_section("Material", material);
+// Metallic belongs with Roughness under the Material heading; on its own it
+// read as part of the Alpha section above it (C-P3-8).
+material_section->add(metallic_row_);
 material_section->add(roughness_row);
 material_section->add(roughness_slider_);
 material_section->add(roughness_gradient);
