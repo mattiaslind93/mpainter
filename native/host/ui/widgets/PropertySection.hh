@@ -95,6 +95,13 @@ class PropertySectionHeading final : public QToolButton {
     const QColor ink(lit ? theme::Heading : theme::AccentText);
     // The hairline under the heading is the bottom 1 px; centre above it.
     const QRect band(0, 0, width(), height() - 1);
+    // The hairline spans the content column, label edge to the end of the
+    // button column (C-P2-23). x 0 here is the panel margin, kPanelInset.
+    const int line_left = g::kRowInset;
+    const int line_right = line_left + g::kFieldLeft + g::kFieldWidth + g::kButtonGap +
+                           g::kButtonSize - g::kLabelLeft;
+    painter.fillRect(QRect(line_left, height() - g::kBorder, line_right - line_left, g::kBorder),
+                     QColor(lit ? theme::LineStrong : theme::Border));
     painter.setPen(ink);
     painter.drawText(band.adjusted(g::kRowInset, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, text());
     const double cx = std::min<double>(

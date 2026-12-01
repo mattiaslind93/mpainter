@@ -485,6 +485,12 @@ void apply(QApplication &app)
   QToolButton#fillWarpDisclosure:pressed, QToolButton[disclosure="true"]:pressed {
     background: transparent; color: @Heading@;
   }
+  /* The hairline under a property section heading is drawn by the heading
+     itself so it spans the content column (x 12-279), not the whole panel
+     width. The border stays, transparent, so the heading keeps its height. */
+  QToolButton#propertySectionTitle, QToolButton#propertySectionTitle:hover {
+    border-bottom-color: transparent;
+  }
   QLabel { color: @Text@; background: transparent; }
   QLabel:disabled { color: @Muted@; }
   QSplitter::handle { background: @Separator@; }
