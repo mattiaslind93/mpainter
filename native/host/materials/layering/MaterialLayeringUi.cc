@@ -35,18 +35,22 @@ MaterialLayeringUi::MaterialLayeringUi(QWidget &owner,
   layout->addLayout(line);
   export_button_ = new QToolButton(bar_);
   export_button_->setObjectName("exportMaterialLayerParameters");
-  export_button_->setText("Export parameters…");
+  export_button_->setText("Export…");
   export_button_->setToolTip(
       "Export applied materials and three evaluated opacity maps. Paint/effect history is not included. Opacity outside 0..1 and custom surface inputs are unsupported.");
   import_button_ = new QToolButton(bar_);
   import_button_->setObjectName("importMaterialLayerParameters");
-  import_button_->setText("Import parameters…");
+  import_button_->setText("Import…");
   import_button_->setToolTip(
       "Import parameter packages into the selected canonical material: version 1 or version 2 with linear ACEScg/Rec.709 Color UDIMs. Existing four-material stacks must be unallocated.");
   // Two equal buttons on one row: before, Export read as grey text beside an
   // Import button (C-P2-10).
+  // "Parameters" names both, so the buttons fit the 1000 px window too.
   auto *transfer = new QHBoxLayout;
   transfer->setSpacing(4);
+  auto *transfer_label = new QLabel("Parameters", bar_);
+  transfer_label->setProperty("help", true);
+  transfer->addWidget(transfer_label);
   for (auto *button : {export_button_, import_button_}) {
     button->setToolButtonStyle(Qt::ToolButtonTextOnly);
     button->setProperty("plain", true);
