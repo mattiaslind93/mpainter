@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+// Offscreen tour of the views a UI review looks at: the workspace at two window
+// sizes, every right-hand tab, the main dialogs, the toolbar overflow and the
+// baking mode. Each view is saved as a PNG named after it, so a before and an
+// after build can be compared side by side. A fold is also timed, to show that
+// the system's Reduce motion setting turns animation off. BTS_UI_TOUR_DEMO=1.
+#include "Theme.hh"
+#include "ViewportDemoCapture.hh"
+#include <QAction>
+#include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDialog>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QTabWidget>
+#include <QTimer>
+#include <cstdio>
+#include <QToolButton>
+#include <functional>
+#include <optional>
+#include <vector>
+namespace bts {
+class UiTourDemo final : public QObject {
+  struct Expect {
+    QString name;
+    std::function<void(QWidget *)> setup;
+    std::function<void(QWidget *)> close;
+    int phase = 0;
+  };
+  QWidget *w, *v;
+  QString output, mesh;
+  std::function<QJsonObject()> state;
+  QTimer timer, watch, boxes;
+  std::vector<std::function<void()>> steps;
+  size_t next = 0;
+  int ticks = 0, frame = 0, waited = 0;
+  bool in_step = false;
+  std::optional<Expect> expect;
+  QJsonArray captures, motion;
+  template<class T> T *get(const char *name, QWidget *root = nullptr)
+  {
+    auto *value = (root ? root : w)->findChild<T *>(name);
+    if (!value)
+      qFatal("UI tour control missing: %s", name);
+    return value;
+  }
+  void save(QWidget *widget, const QString &name)
+  {
+    if (!widget->grab().save(output + "/" + name + ".png"))
+      qFatal("UI tour could not save %s", qPrintable(name));
+    captures.append(QJsonObject{{"name", name},
+                                {"width", widget->width()},
+                                {"height", widget->height()}});
+  }
+  void window(const QString &name)
+  {
+    if (!capture_demo_window(w, v).save(output + "/" + name + ".png"))
+      qFatal("UI tour could not save %s", qPrintable(name));
+    captures.append(QJsonObject{{"name", name}, {"width", w->width()}, {"height", w->height()}});
+  }
+  QWidget *dialog()
+  {
+    if (auto *modal = QApplication::activeModalWidget(); modal && modal != w &&
+                                                         !qobject_cast<QMessageBox *>(modal))
+      return modal;
+    for (auto *top : QApplication::topLevelWidgets())
+      if (top != w && top->isVisible() && !qobject_cast<QMessageBox *>(top) &&
+          !top->windowFlags().testFlag(Qt::Popup) && !top->windowFlags().testFlag(Qt::ToolTip) &&
+          top->windowType() != Qt::SplashScreen && top->width() > 120 && top->height() > 80)
+        return top;
+    return nullptr;
+  }
+  // Open a window with trigger, let setup arrange it, then save and close it.
+  void open(const QString &name,
+            std::function<void()> trigger,
+            std::function<void(QWidget *)> setup = {},
+            std::function<void(QWidget *)> close = {})
+  {
+    steps.push_back([=, this] {
+      expect = Expect{name, setup, close ? close : [](QWidget *d) {
+                        if (auto *box = qobject_cast<QDialog *>(d))
+                          box->reject();
+                        else
+                          d->close();
+                      }};
+      trigger();
+    });
+  }
+  void tab(const QString &name)
+  {
+    auto *tabs = get<QTabWidget>("layerSettingsTabs");
+    for (int i = 0; i < tabs->count(); ++i)
+      if (tabs->tabText(i) == name)
+        tabs->setCurrentIndex(i);
+  }
+  void views(const QString &size)
+  {
+    steps.push_back([=, this] {
+      tab("Layers");
+      window("arbetsyta-lager-" + size);
+    });
+    steps.push_back([=, this] {
+      save(get<QWidget>("layerSettingsTabs"), "lager-panel-" + size);
+      tab("Texture Sets");
+    });
+    steps.push_back([=, this] {
+      window("arbetsyta-texture-sets-" + size);
+      save(get<QWidget>("layerSettingsTabs"), "texture-sets-panel-" + size);
+      tab("Properties");
+    });
+    steps.push_back([=, this] {
+      window("arbetsyta-properties-" + size);
+      save(get<QWidget>("layerSettingsTabs"), "properties-panel-" + size);
+    });
+  }
+  // Fold the first open Properties section and sample its height while it moves.
+  void time_fold()
+  {
+    steps.push_back([this] {
+      tab("Properties");
+      QToolButton *heading = nullptr;
+      for (auto *button : get<QWidget>("layerSettingsTabs")->findChildren<QToolButton *>(
+               "propertySectionTitle"))
+        if (button->isVisible() && !button->isChecked()) {
+          heading = button;
+          break;
+        }
+      if (!heading) {
+        motion.append(QJsonObject{{"error", "no open section"}});
+        return;
+      }
+      auto *section = heading->parentWidget();
+      const int open = section->height();
+      QElapsedTimer clock;
+      clock.start();
+      heading->click();
+      QApplication::processEvents();
+      // One sample per height change: [ms since the click, section height].
+      QJsonArray samples{QJsonArray{double(clock.elapsed()), section->height()}};
+      int last = section->height();
+      while (clock.elapsed() < 400) {
+        QApplication::processEvents(QEventLoop::AllEvents, 5);
+        if (section->height() != last) {
+          last = section->height();
+          samples.append(QJsonArray{double(clock.elapsed()), last});
+        }
+      }
+      motion.append(QJsonObject{{"section", section->objectName()},
+                                {"reduce_motion", theme::reduce_motion()},
+                                {"open_height", open},
+                                {"first_sample", samples.first()},
+                                {"samples", samples}});
+      heading->click();
+      QApplication::processEvents();
+    });
+  }
+  void plan()
+  {
+    open(
+        "nytt-projekt-1440x932-fysisk",
+        [this] {
+          w->resize(1440, 932);
+          get<QAction>("newProject")->trigger();
+        },
+        [this](QWidget *d) {
+          get<QComboBox>("projectTemplate", d)->setCurrentIndex(0);
+          get<QLineEdit>("meshPath", d)->setText(mesh);
+          auto *resolution = get<QComboBox>("documentResolution", d);
+          resolution->setCurrentIndex(resolution->findData(1024));
+          get<QToolButton>("physicalUnitsDisclosure", d)->setChecked(true);
+        },
+        [this](QWidget *d) { get<QPushButton>("createProject", d)->click(); });
+    views("1440");
+    time_fold();
+    open("projektinstallningar-1440", [this] { get<QAction>("projectConfiguration")->trigger(); });
+    open("bakning-dialog-1440", [this] { get<QAction>("bakeMeshMapsAction")->trigger(); });
+    open(
+        "bakning-dialog-minsta",
+        [this] { get<QAction>("bakeMeshMapsAction")->trigger(); },
+        [](QWidget *d) { d->resize(d->minimumSize()); });
+    steps.push_back([this] { get<QAction>("enterBakingMode")->trigger(); });
+    steps.push_back([this] {
+      window("bakningslage-1440");
+      save(get<QWidget>("bakingDock"), "bakningslage-panel-1440");
+      get<QPushButton>("leaveBakingMode")->click();
+    });
+    open("oppna-1440", [this] { get<QAction>("openProject")->trigger(); });
+    open("spara-som-1440", [this] { get<QAction>("saveProjectAs")->trigger(); });
+    open("exportera-1440", [this] { get<QAction>("exportTextures")->trigger(); });
+    steps.push_back([this] { w->resize(1000, 712); });
+    views("1000x712");
+    steps.push_back([this] {
+      auto *more = get<QToolButton>("contextToolbarMore");
+      if (!more->isVisible())
+        return;
+      more->click();
+    });
+    steps.push_back([this] {
+      window("overflodesmeny-1000x712");
+      for (auto *top : QApplication::topLevelWidgets())
+        if (top != w && top->isVisible() && top->windowFlags().testFlag(Qt::Popup)) {
+          save(top, "overflodesmeny-popover-1000x712");
+          top->close();
+        }
+    });
+    steps.push_back([this] { get<QAction>("enterBakingMode")->trigger(); });
+    steps.push_back([this] {
+      window("bakningslage-1000x712");
+      get<QPushButton>("leaveBakingMode")->click();
+    });
+    open(
+        "nytt-projekt-1000x712-fysisk",
+        [this] { get<QAction>("newProject")->trigger(); },
+        [this](QWidget *d) {
+          get<QToolButton>("physicalUnitsDisclosure", d)->setChecked(true);
+          if (auto *scroll = d->findChild<QScrollArea *>("newProjectScroll"))
+            scroll->ensureWidgetVisible(get<QWidget>("physicalUnitsDetails", d));
+        });
+    steps.push_back([this] { finish(); });
+  }
+  void finish()
+  {
+    timer.stop();
+    watch.stop();
+    QFile file(output + "/ui-tour.json");
+    if (!file.open(QIODevice::WriteOnly))
+      qFatal("UI tour cannot write its proof");
+    file.write(QJsonDocument(QJsonObject{{"captures", captures},
+                                         {"motion", motion},
+                                         {"reduce_motion", theme::reduce_motion()}})
+                   .toJson());
+    file.close();
+    QTimer::singleShot(100, qApp, &QCoreApplication::quit);
+  }
+  // Qt never re-enters a timer from its own handler, and a modal dialog runs
+  // inside a step, so the dialog is watched from a second timer.
+  void watch_dialog()
+  {
+    if (expect) {
+      auto *d = dialog();
+      if (!d) {
+        if (++waited > 100) {  // 10 s: the window never appeared; note it and go on
+          std::printf("BTS_UI_TOUR_MISSING %s\n", qPrintable(expect->name));
+          std::fflush(stdout);
+          captures.append(QJsonObject{{"name", expect->name}, {"missing", true}});
+          expect.reset();
+        }
+        return;
+      }
+      waited = 0;
+      if (expect->phase == 0) {
+        if (expect->setup)
+          expect->setup(d);
+        expect->phase = 1;
+        return;
+      }
+      if (expect->phase < 4) {  // let fades and layouts settle
+        // Again once the window has sized itself, so a resize in setup sticks.
+        if (++expect->phase == 3 && expect->setup)
+          expect->setup(d);
+        return;
+      }
+      auto current = *expect;
+      expect.reset();
+      save(d, current.name);
+      current.close(d);
+    }
+  }
+  void tick()
+  {
+    if (++ticks > 2500)
+      qFatal("UI tour timeout at step %d", int(next));
+    if (expect || in_step || next >= steps.size())
+      return;
+    const auto data = state();
+    if (next > 0 && (data["composite_pending"].toBool() || data["render_frames"].toInt() < frame))
+      return;
+    in_step = true;
+    std::printf("BTS_UI_TOUR step=%d\n", int(next));
+    std::fflush(stdout);
+    steps[next++]();
+    in_step = false;
+    frame = state()["render_frames"].toInt() + 2;
+  }
+
+ public:
+  UiTourDemo(QWidget *window,
+             QWidget *viewport,
+             QString directory,
+             QString source,
+             std::function<QJsonObject()> snapshot)
+      : QObject(window),
+        w(window),
+        v(viewport),
+        output(std::move(directory)),
+        mesh(std::move(source)),
+        state(std::move(snapshot))
+  {
+    plan();
+    connect(&timer, &QTimer::timeout, this, [this] { tick(); });
+    timer.start(100);
+    connect(&watch, &QTimer::timeout, this, [this] { watch_dialog(); });
+    watch.start(100);
+    connect(&boxes, &QTimer::timeout, this, [] {
+      for (auto *widget : QApplication::topLevelWidgets())
+        if (auto *box = qobject_cast<QMessageBox *>(widget); box && box->isVisible()) {
+          if (auto *discard = box->button(QMessageBox::Discard))
+            discard->click();
+          else if (auto *no = box->button(QMessageBox::No))
+            no->click();
+          else
+            box->reject();
+        }
+    });
+    boxes.start(40);
+  }
+};
+}  // namespace bts
