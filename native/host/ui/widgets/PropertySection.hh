@@ -85,7 +85,7 @@ class PropertySection final : public QWidget {
     layout->setSpacing(theme::SpaceWide);
     heading_ = new QToolButton(this);
     heading_->setObjectName("propertySectionTitle");
-    heading_->setText(title.toUpper());
+    heading_->setText(title);
     heading_->setCheckable(true);
     heading_->setAutoRaise(true);
     heading_->setFocusPolicy(Qt::StrongFocus);

@@ -25,24 +25,59 @@ inline bool reduce_motion()
     return forced == 1;
   return reduce_motion_source && reduce_motion_source();
 }
-// Turquoise Dark, Blender 5.1 interface_theme. See assets/theme/Turquoise_Dark.xml.
-// Region, panel and widget roles intentionally retain Blender's different grays.
-// Black/White are endpoints for value ramps, never panel backgrounds.
-inline constexpr auto Canvas = "#282828";
-inline constexpr auto Surface = "#424242";
-inline constexpr auto Raised = "#585858";
-inline constexpr auto Hover = "#505050";
-inline constexpr auto OptionInner = "#666666";
-inline constexpr auto OptionOutline = "#373737";
+// Neutrals follow clean-design's dark theme (standards/design/clean-design,
+// assets/tokens.json): faintly cool greys that sit close together, so the
+// difference between canvas, panel and paper is felt rather than seen.
+// Turquoise from Blender's Turquoise Dark (assets/theme/Turquoise_Dark.xml)
+// stays the one accent. Black/White are endpoints for value ramps, never panel
+// backgrounds. Contrast ratios below are WCAG 2.1, checked when the values were
+// set (2026-12-01).
+//
+// Surface ladder, darkest first:
+//   Recessed #1B1D1F < Canvas #1F2124 < Surface #26282C < Paper #2A2D31
+//   < Input/fill #303338 < Raised #34373C < Hover #3D4147
+inline constexpr auto Recessed = "#1B1D1F";
+// Lists, the shelf, the space behind panels (clean-design canvas).
+inline constexpr auto Canvas = "#1F2124";
+// Panels, docks, dialogs and the main window (clean-design sidebar).
+inline constexpr auto Surface = "#26282C";
+// Something lifted off the panel: menus, popovers, tooltips, group boxes,
+// toolbars (clean-design paper).
+inline constexpr auto Paper = "#2A2D31";
+// Buttons and tool buttons at rest: one step above the input fill so a field
+// and a button next to each other still read as different things.
+inline constexpr auto Raised = "#34373C";
+inline constexpr auto Hover = "#3D4147";
+// Checkbox and radio interiors (fill) and outlines (lineStrong).
+inline constexpr auto OptionInner = "#303338";
+inline constexpr auto OptionOutline = "#4A4E54";
 inline constexpr auto OptionItem = "#FFFFFF";
-inline constexpr auto Border = "#373737";
-inline constexpr auto Separator = "#161616";
-inline constexpr auto Text = "#E6E6E6";
+// Hairlines: control outlines, separators between sections (clean-design line).
+inline constexpr auto Border = "#3A3D42";
+inline constexpr auto LineStrong = "#4A4E54";
+// The seam between major regions (viewport, dock areas).
+inline constexpr auto Separator = "#1B1D1F";
+// Text #F3F4F6: 13.4:1 on Surface, 11.5:1 on Input.
+inline constexpr auto Text = "#F3F4F6";
 inline constexpr auto Heading = "#FFFFFF";
-inline constexpr auto Muted = "#A6A6A6";
-inline constexpr auto Disabled = "#838383";
+// Secondary text, captions and helper lines (clean-design secondary #AEB2B9):
+// 6.9:1 on Surface, 6.5:1 on Paper, 7.6:1 on Canvas. The old #A6A6A6 on
+// #424242 was 4.1:1, under 4.5:1 for 11 px text (C-P3-10).
+inline constexpr auto Muted = "#AEB2B9";
+// Tertiary text, inactive tab labels (clean-design tertiary): 5.3:1 on Surface.
+inline constexpr auto Tertiary = "#979CA3";
+// Empty-field hints only, never information: 3.1:1 on Surface.
+inline constexpr auto Placeholder = "#6E737B";
+// Cannot be used right now. 4.0:1 on Surface; WCAG exempts disabled controls.
+inline constexpr auto Disabled = "#80858D";
+// Turquoise Dark accent: the single primary action, focus, checked toggles,
+// the selected tool. White on it is 3.75:1, so text on an Accent fill is
+// semibold (large-text rule) and short.
 inline constexpr auto Accent = "#22947D";
 inline constexpr auto Selection = "#22947D";
+// Turquoise for text and headings on dark: 7.4:1 on Canvas, 6.8:1 on Surface,
+// 6.4:1 on Paper. Accent itself is 3.9:1 on Surface, too low for text.
+inline constexpr auto AccentText = "#4CC3A9";
 inline constexpr auto OnAccent = "#FFFFFF";
 inline constexpr auto Warning = "#E3C16E";
 inline constexpr auto Error = "#FF3352";
@@ -54,42 +89,57 @@ inline constexpr auto AxisZ = "#2890FF";
 inline constexpr auto PlotPurple = "#9B80FF";
 inline constexpr auto Black = "#000000";
 inline constexpr auto White = "#FFFFFF";
+// The 3D viewport is content, not chrome: these keep Turquoise Dark's values.
 inline constexpr auto Viewport = "#727272";
 inline constexpr auto ViewportEdge = "#404147";
-inline constexpr auto Tool = "#585858";
-inline constexpr auto MenuButton = "#2C2C2C";
-inline constexpr auto Panel = "#3D3D3D";
-inline constexpr auto Header = "#424242";
-// A property section heading sits one step up the surface ladder from the panel
-// it divides, the way a Blender panel header does. The old token was the same
-// value as the panel, so the band could not be seen at all.
-inline constexpr auto SectionHeader = "#4C4C4C";
-// Text on a SectionHeader band. Muted (#A6A6A6) on that band is 3.5:1, below the
-// 4.5:1 that 11 px text needs. Contrast is checked in the commit that adds it.
-inline constexpr auto SectionTitle = "#C4C4C4";
-inline constexpr auto Input = "#1F1F1F";
-inline constexpr auto Number = "#595959";
-inline constexpr auto ButtonText = "#D9D9D9";
-inline constexpr auto ListAlternate = "#2D2D2D";
-inline constexpr auto Curve = "#545454";
-inline constexpr auto ListSelection = "#33524B";
-inline constexpr auto ListActive = "#186858";
-inline constexpr auto ScrollHandle = "#676767";
-inline constexpr auto ScrollHover = "#B3B3B3";
-inline constexpr auto Menu = "#1F1F1F";
-inline constexpr auto MenuBar = "#232323";
-inline constexpr auto Status = "#303030";
-inline constexpr auto Tab = "#2B2B2B";
-inline constexpr auto TabText = "#989898";
-inline constexpr auto ToolbarItem = "#313131";
-// Geometry tokens. Blender's wcol roundness is a fraction of a widget's height,
-// so the XML value cannot be copied as a pixel radius. Turquoise Dark rounds
-// nearly every widget (roundness 0.75), which maps here to one shared control
-// radius: buttons, tool buttons, fields and painted cells agree instead of
-// mixing 0, 1, 2 and 3 px. Circles (slider handles, the Fill invert button)
-// stay half of their own fixed size and are not this token.
-inline constexpr auto Radius = "3px";
-inline constexpr int RadiusPx = 3;
+inline constexpr auto Tool = "#34373C";
+// Combo box bodies.
+inline constexpr auto MenuButton = "#303338";
+inline constexpr auto Panel = "#2A2D31";
+inline constexpr auto Header = "#2A2D31";
+// Property sections no longer sit on a band: a heading is AccentText with a
+// hairline under it (clean-design section heading). Kept as the hover fill.
+inline constexpr auto SectionHeader = "#303338";
+inline constexpr auto SectionTitle = "#4CC3A9";
+// Fields you type into (clean-design fill).
+inline constexpr auto Input = "#303338";
+inline constexpr auto Number = "#303338";
+inline constexpr auto ButtonText = "#F3F4F6";
+inline constexpr auto ListAlternate = "#232528";
+inline constexpr auto Curve = "#303338";
+// A selected row or layer: a dark turquoise tint, not the strong accent.
+// Text #F3F4F6 on it is 9.9:1, Muted 5.1:1.
+inline constexpr auto ListSelection = "#1E433B";
+inline constexpr auto SelectionMuted = "#1E433B";
+inline constexpr auto ListActive = "#235A4E";
+inline constexpr auto ScrollHandle = "#4A4E54";
+inline constexpr auto ScrollHover = "#979CA3";
+inline constexpr auto Menu = "#2A2D31";
+inline constexpr auto MenuBar = "#1F2124";
+inline constexpr auto Status = "#1F2124";
+inline constexpr auto Tab = "#1F2124";
+inline constexpr auto TabText = "#979CA3";
+inline constexpr auto ToolbarItem = "#303338";
+// Corner radii (clean-design tokens.json "radius"). Controls and list rows 6,
+// panels and paper 8, popovers, menus and tooltips 10, checkboxes 4. Circles
+// (slider handles, the Fill invert button) are half their own fixed size and
+// are not these tokens.
+inline constexpr auto Radius = "6px";
+inline constexpr int RadiusPx = 6;
+inline constexpr auto RadiusRow = "6px";
+inline constexpr auto RadiusPaper = "8px";
+inline constexpr int RadiusPaperPx = 8;
+inline constexpr auto RadiusPopover = "10px";
+inline constexpr int RadiusPopoverPx = 10;
+inline constexpr int RadiusCheckPx = 4;
+// Motion (clean-design motion.md). Hover colour 100 ms, popovers 110 ms in and
+// out at once, dialogs 150 ms in and 120 ms out, disclosures 220 ms on the
+// critically damped "small" spring. Every animation reads reduce_motion() when
+// it starts.
+inline constexpr int PopoverInMs = 110;
+inline constexpr int DialogInMs = 150;
+inline constexpr int DialogOutMs = 120;
+inline constexpr int FoldMs = 220;
 // Spacing scale in logical pixels. Layouts pick one of these instead of an
 // ad-hoc number, so panels line up with each other.
 inline constexpr int SpaceTight = 2;
@@ -176,6 +226,16 @@ inline QString qss(QString source)
   source.replace("@Tab@", QLatin1String(Tab));
   source.replace("@TabText@", QLatin1String(TabText));
   source.replace("@ToolbarItem@", QLatin1String(ToolbarItem));
+  source.replace("@Recessed@", QLatin1String(Recessed));
+  source.replace("@Paper@", QLatin1String(Paper));
+  source.replace("@LineStrong@", QLatin1String(LineStrong));
+  source.replace("@Tertiary@", QLatin1String(Tertiary));
+  source.replace("@Placeholder@", QLatin1String(Placeholder));
+  source.replace("@AccentText@", QLatin1String(AccentText));
+  source.replace("@SelectionMuted@", QLatin1String(SelectionMuted));
+  source.replace("@RadiusRow@", QLatin1String(RadiusRow));
+  source.replace("@RadiusPaper@", QLatin1String(RadiusPaper));
+  source.replace("@RadiusPopover@", QLatin1String(RadiusPopover));
   source.replace("@Radius@", QLatin1String(Radius));
   return source;
 }

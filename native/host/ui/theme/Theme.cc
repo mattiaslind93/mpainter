@@ -6,6 +6,8 @@
 #endif
 #include <QApplication>
 #include <QComboBox>
+#include <QMenu>
+#include <QPropertyAnimation>
 #include <QGuiApplication>
 #include <QMouseEvent>
 #include <QTabletEvent>
@@ -29,15 +31,28 @@ class OptionStyle final : public QProxyStyle {
                    const QWidget *widget = nullptr) const override
   {
     const auto *menu = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
-    if (element != CE_MenuItem || !menu || qobject_cast<const QComboBox *>(widget) ||
-        menu->checkType == QStyleOptionMenuItem::NotCheckable)
-    {
+    if (element != CE_MenuItem || !menu || qobject_cast<const QComboBox *>(widget)) {
       QProxyStyle::drawControl(element, option, painter, widget);
       return;
     }
     auto text = *menu;
     text.checked = false;
+    // The row under the pointer is a rounded muted tint, not a full-width
+    // accent bar (clean-design selection). The text keeps its normal colour.
+    if ((menu->state & State_Selected) && (menu->state & State_Enabled) &&
+        menu->menuItemType != QStyleOptionMenuItem::Separator)
+    {
+      painter->save();
+      painter->setRenderHint(QPainter::Antialiasing);
+      painter->setPen(Qt::NoPen);
+      painter->setBrush(QColor(SelectionMuted));
+      painter->drawRoundedRect(QRectF(menu->rect).adjusted(0, 0.5, 0, -0.5), RadiusPx, RadiusPx);
+      painter->restore();
+      text.state &= ~State_Selected;
+    }
     QProxyStyle::drawControl(element, &text, painter, widget);
+    if (menu->checkType == QStyleOptionMenuItem::NotCheckable)
+      return;
     QStyleOption indicator;
     indicator.state = menu->state;
     indicator.state &= ~(State_On | State_Off);
@@ -76,6 +91,25 @@ class OptionStyle final : public QProxyStyle {
       painter->restore();
       return;
     }
+    if ((element == PE_PanelMenu || element == PE_FrameMenu) && qobject_cast<const QMenu *>(widget))
+    {
+      // Paper with a hairline and popover corners. The window is translucent
+      // (PopoverPolish), so only the rounded shape is painted.
+      if (element == PE_FrameMenu)
+        return;
+      painter->save();
+      painter->setRenderHint(QPainter::Antialiasing);
+      painter->setCompositionMode(QPainter::CompositionMode_Source);
+      painter->fillRect(option->rect, Qt::transparent);
+      painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
+      painter->setPen(QPen(QColor(Border), 1));
+      painter->setBrush(QColor(Menu));
+      painter->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5),
+                               RadiusPopoverPx,
+                               RadiusPopoverPx);
+      painter->restore();
+      return;
+    }
     if (element != PE_IndicatorCheckBox && element != PE_IndicatorItemViewItemCheck &&
         element != PE_IndicatorRadioButton && element != PE_IndicatorMenuCheckMark)
     {
@@ -99,7 +133,7 @@ class OptionStyle final : public QProxyStyle {
     if (radio)
       painter->drawEllipse(box);
     else
-      painter->drawRoundedRect(box, RadiusPx, RadiusPx);
+      painter->drawRoundedRect(box, RadiusCheckPx, RadiusCheckPx);
     if (checked || mixed || element == PE_IndicatorMenuCheckMark) {
       // XML's item is white; Mattias requests the XML turquoise accent for the mark.
       const QColor mark = enabled ? QColor(Accent) : QColor(Accent).lighter(125);
@@ -122,6 +156,16 @@ class OptionStyle final : public QProxyStyle {
       }
     }
     painter->restore();
+  }
+  int pixelMetric(PixelMetric metric,
+                  const QStyleOption *option = nullptr,
+                  const QWidget *widget = nullptr) const override
+  {
+    // Room inside a menu so the rows clear its rounded corners.
+    if ((metric == PM_MenuHMargin || metric == PM_MenuVMargin) &&
+        qobject_cast<const QMenu *>(widget))
+      return Space;
+    return QProxyStyle::pixelMetric(metric, option, widget);
   }
   int styleHint(StyleHint hint,
                 const QStyleOption *option = nullptr,
@@ -221,6 +265,56 @@ class SliderHitFilter final : public QObject {
     return true;
   }
 };
+// Menus, combo box lists and tooltips are paper on a translucent window, so
+// their corners can be rounded (10 px). Menus and combo lists fade in over
+// 110 ms and vanish at once (clean-design popoverIn / popoverOut). Only the
+// popup's own window opacity moves: nothing under it repaints.
+class PopoverPolish final : public QObject {
+ public:
+  explicit PopoverPolish(QObject *parent) : QObject(parent) {}
+  bool eventFilter(QObject *object, QEvent *event) override
+  {
+    const auto type = event->type();
+    if (type != QEvent::Polish && type != QEvent::Show)
+      return false;
+    auto *widget = qobject_cast<QWidget *>(object);
+    if (!widget || !widget->isWindow())
+      return false;
+    const bool menu = qobject_cast<QMenu *>(widget) != nullptr;
+    const bool combo = widget->inherits("QComboBoxPrivateContainer");
+    const bool tip = widget->inherits("QTipLabel");
+    if (!menu && !combo && !tip)
+      return false;
+    if (type == QEvent::Polish) {
+      if ((menu || tip) && !widget->testAttribute(Qt::WA_TranslucentBackground) &&
+          !widget->testAttribute(Qt::WA_WState_Created))
+        widget->setAttribute(Qt::WA_TranslucentBackground);
+      return false;
+    }
+    if (tip)
+      return false;
+    auto *fade = widget->findChild<QPropertyAnimation *>("popoverFade",
+                                                         Qt::FindDirectChildrenOnly);
+    if (reduce_motion()) {
+      if (fade)
+        fade->stop();
+      widget->setWindowOpacity(1.0);
+      return false;
+    }
+    if (!fade) {
+      fade = new QPropertyAnimation(widget, "windowOpacity", widget);
+      fade->setObjectName("popoverFade");
+      fade->setDuration(PopoverInMs);
+      fade->setEasingCurve(QEasingCurve::OutCubic);
+      fade->setStartValue(0.0);
+      fade->setEndValue(1.0);
+    }
+    fade->stop();
+    widget->setWindowOpacity(0.0);
+    fade->start();
+    return false;
+  }
+};
 }  // namespace
 
 QPalette palette()
@@ -243,8 +337,8 @@ QPalette palette()
   set(QPalette::LinkVisited, Accent);
   set(QPalette::ToolTipBase, Menu);
   set(QPalette::ToolTipText, Heading);
-  set(QPalette::PlaceholderText, Muted);
-  set(QPalette::Light, Border);
+  set(QPalette::PlaceholderText, Placeholder);
+  set(QPalette::Light, LineStrong);
   set(QPalette::Midlight, Hover);
   set(QPalette::Mid, Border);
   set(QPalette::Dark, Canvas);
@@ -267,6 +361,7 @@ void apply(QApplication &app)
   macos_watch_keys();
 #endif
   app.installEventFilter(new SliderHitFilter(&app));
+  app.installEventFilter(new PopoverPolish(&app));
   app.setStyle(new OptionStyle);
   app.setPalette(palette());
   auto menu_palette = palette();
@@ -281,49 +376,66 @@ void apply(QApplication &app)
   QDockWidget::title { background: @Surface@; color: @Heading@; padding: 6px; }
   QToolBar { background: @Surface@; border: 0; spacing: 4px; }
   QToolBar::separator { background: @Border@; width: 1px; margin: 4px; }
-  QGroupBox { background: @Panel@; border: 1px solid @Border@; border-radius: @Radius@;
-    margin-top: 12px; padding-top: 8px; }
-  QGroupBox::title { color: @Heading@; subcontrol-origin: margin; left: 8px; padding: 0 4px; }
+  /* Group with space and a small heading, not with a box (clean-design):
+     a hairline under an AccentText title, no filled panel. */
+  QGroupBox { background: transparent; border: none; border-top: 1px solid @Border@;
+    border-radius: 0; margin-top: 16px; padding-top: 8px; }
+  QGroupBox::title { color: @AccentText@; font-weight: 600; subcontrol-origin: margin;
+    left: 0; padding: 0 0 4px 0; }
   QPushButton { background: @Raised@; color: @ButtonText@; border: 1px solid @Border@;
-    border-radius: @Radius@; padding: 4px 8px; min-height: 20px; }
+    border-radius: @Radius@; padding: 4px 12px; min-height: 20px; }
   QPushButton:hover { background: @Hover@; }
-  QPushButton:pressed { background: @Selection@; color: @Heading@; }
+  QPushButton:pressed { background: @Input@; }
   /* A toggle that is on is not the selected thing: neutral gray with a 1 px
-     accent edge and Heading text (Accent text on Raised is 1.9:1). ui.md §3.4. */
+     accent edge and Heading text (Accent text on Raised is 3.2:1). ui.md §3.4. */
   QPushButton:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
-  QPushButton:default, QPushButton:focus { border-color: @Accent@; }
+  QPushButton:focus { border-color: @Accent@; }
+  /* The one primary action of a dialog carries the strong turquoise. White on
+     Accent is 3.75:1, so the label is semibold. */
+  QPushButton:default { background: @Accent@; border-color: @Accent@; color: @OnAccent@;
+    font-weight: 600; }
+  QPushButton:default:hover { background: @ListActive@; border-color: @Accent@; }
+  QPushButton:default:pressed { background: @ListSelection@; }
   /* Advanced setup is a secondary action; a focus or auto-default ring in
      Accent made it look like the selected or primary button (P3-g). */
   QPushButton#configureSkewBaking:focus, QPushButton#configureSkewBaking:default {
-    border-color: @Border@;
+    background: @Raised@; color: @ButtonText@; border-color: @Border@; font-weight: 400;
   }
-  QPushButton:disabled { background: @Surface@; color: @Disabled@; }
+  QPushButton:disabled, QPushButton:default:disabled { background: @Surface@;
+    color: @Disabled@; border-color: @Border@; font-weight: 400; }
+  /* Plain: text only, for secondary actions that sit in a row of their own. */
+  QPushButton[plain="true"] { background: transparent; border-color: transparent;
+    color: @AccentText@; padding: 4px 8px; }
+  QPushButton[plain="true"]:hover { background: @Paper@; }
   QAbstractItemView { background: @Canvas@; alternate-background-color: @ListAlternate@;
-    color: @Text@; border: 1px solid @Border@; selection-background-color: @Selection@;
+    color: @Text@; border: 1px solid @Border@; selection-background-color: @SelectionMuted@;
     selection-color: @Heading@; outline: none; }
-  QAbstractItemView::item:hover { background: @Hover@; }
-  QAbstractItemView::item:selected { background: @ListSelection@; color: @Heading@; }
+  QAbstractItemView::item:hover { background: @Paper@; }
+  QAbstractItemView::item:selected { background: @SelectionMuted@; color: @Heading@; }
   QHeaderView, QHeaderView::section, QTableCornerButton::section {
-    background: @Surface@; color: @Heading@; border: 0; padding: 4px;
+    background: @Surface@; color: @Muted@; border: 0; border-bottom: 1px solid @Border@;
+    padding: 4px; font-weight: 600;
   }
   QTextEdit, QPlainTextEdit, QLineEdit, QComboBox, QAbstractSpinBox {
-    background: @Canvas@; color: @Text@; border: 1px solid @Border@; border-radius: @Radius@;
+    background: @Input@; color: @Text@; border: 1px solid @Border@; border-radius: @Radius@;
     selection-background-color: @Selection@; selection-color: @Heading@; padding: 2px 4px;
   }
   QAbstractSpinBox:focus { border-color: @Accent@; }
-  QComboBox QAbstractItemView { background: @Canvas@; color: @Text@;
-    selection-background-color: @Selection@; selection-color: @Heading@; }
+  QComboBox QAbstractItemView { background: @Menu@; color: @Text@; border: 1px solid @Border@;
+    selection-background-color: @SelectionMuted@; selection-color: @Heading@; }
   QCheckBox, QRadioButton { spacing: 6px; background: transparent; }
   QCheckBox::indicator, QRadioButton::indicator, QGroupBox::indicator,
   QAbstractItemView::indicator { width: 16px; height: 16px; }
-  QProgressBar { background: @Canvas@; color: @Heading@; border: 1px solid @Border@;
+  QProgressBar { background: @Input@; color: @Heading@; border: 1px solid @Border@;
     border-radius: @Radius@; text-align: center; }
-  QProgressBar::chunk { background: @Selection@; }
-  QLabel#projectSection { color: @Heading@; font-weight: 600; }
+  QProgressBar::chunk { background: @Selection@; border-radius: @Radius@; }
+  QLabel#projectSection { color: @AccentText@; font-weight: 600; }
   QLabel#projectValidationError { color: @Error@; }
   QLabel#projectValidationError[hint="true"] { color: @Muted@; }
   QLabel#uvWorkflowDescription { color: @Muted@; }
   QLabel#minimumSizeHint, QLabel#minimumFlowHint { color: @Muted@; }
+  QLabel[help="true"] { color: @Muted@; }
+  QLabel[warning="true"] { color: @Warning@; }
 
   QMainWindow, QWidget#workspaceRoot, QWidget#toolRail, QWidget#utilityRail,
   QWidget#materialProperties, QScrollArea#propertiesScroll {
@@ -333,26 +445,27 @@ void apply(QApplication &app)
   QFrame#contextToolbarOverflow { background: transparent; border: none; }
   QWidget#dockHeader { background: @Surface@; border-bottom: 1px solid @Separator@; }
   QLabel#dockTitle { color: @Heading@; font-size: 11px; font-weight: 600; }
-  QLabel#sectionTitle { color: @Heading@; font-weight: 600; }
-  /* A section heading sits one step up the surface ladder from the panel it
-     divides, so the band itself says "this is a heading". ui.md §3.1, §7.1. */
+  QLabel#sectionTitle { color: @AccentText@; font-weight: 600; }
+  /* A section heading is AccentText, semibold, sentence case, with a hairline
+     under it (clean-design section heading). No band: the space above and the
+     line below say "this is a heading". */
   QLabel#propertySectionTitle, QToolButton#propertySectionTitle,
   QToolButton[sectionTitle="true"], QToolButton[sectionTitle="true"]:checked,
   QToolButton#fillTransformDisclosure, QToolButton#fill3dDisclosure,
-  QToolButton#fillWarpDisclosure {
-    color: @SectionTitle@; font-weight: 600; letter-spacing: 0.5px;
-    background: @SectionHeader@; border: none; border-radius: @Radius@;
-    padding: 4px 6px; text-align: left;
+  QToolButton#fillWarpDisclosure, QToolButton[disclosure="true"],
+  QToolButton[disclosure="true"]:checked {
+    color: @AccentText@; font-weight: 600; background: transparent; border: none;
+    border-bottom: 1px solid @Border@; border-radius: 0; padding: 4px 2px; text-align: left;
   }
   QToolButton#propertySectionTitle:hover, QToolButton[sectionTitle="true"]:hover,
   QToolButton#fillTransformDisclosure:hover, QToolButton#fill3dDisclosure:hover,
-  QToolButton#fillWarpDisclosure:hover {
-    background: @Raised@; color: @Text@;
+  QToolButton#fillWarpDisclosure:hover, QToolButton[disclosure="true"]:hover {
+    background: transparent; color: @Heading@; border-bottom-color: @LineStrong@;
   }
   QToolButton#propertySectionTitle:pressed, QToolButton[sectionTitle="true"]:pressed,
   QToolButton#fillTransformDisclosure:pressed, QToolButton#fill3dDisclosure:pressed,
-  QToolButton#fillWarpDisclosure:pressed {
-    background: @Hover@;
+  QToolButton#fillWarpDisclosure:pressed, QToolButton[disclosure="true"]:pressed {
+    background: transparent; color: @Heading@;
   }
   QLabel { color: @Text@; background: transparent; }
   QLabel:disabled { color: @Muted@; }
@@ -360,6 +473,7 @@ void apply(QApplication &app)
   QSplitter::handle:hover { background: @Accent@; }
   QToolButton { background: @Tool@; border: 1px solid transparent; border-radius: @Radius@; color: @Text@; }
   QToolButton:hover { background: @Hover@; border-color: @Hover@; }
+  QToolButton:pressed { background: @Input@; }
   QToolButton:checked { background: @Raised@; color: @Heading@; border-color: @Accent@; }
   QWidget#assetShelf, QWidget#textureSetPanel { background: @Canvas@; }
   QListWidget#shelfCategories { background: @Canvas@; padding: 2px 0; }
@@ -372,9 +486,9 @@ void apply(QApplication &app)
     background: @Surface@; border-color: @Hover@; color: @Disabled@;
   }
   QToolButton::menu-indicator { image: none; }
-  QToolButton#shelfCategoryChip { background: @Canvas@; border: 1px solid @Hover@; padding: 2px 4px; }
+  QToolButton#shelfCategoryChip { background: @Canvas@; border: 1px solid @Border@; padding: 2px 4px; }
   QLineEdit, QComboBox, QDoubleSpinBox {
-    background: @Canvas@; color: @Text@; border: 1px solid @Border@;
+    background: @Input@; color: @Text@; border: 1px solid @Border@;
     border-radius: @Radius@; min-height: 20px; padding: 0 4px;
   }
   QLineEdit:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: @Accent@; }
@@ -383,21 +497,29 @@ void apply(QApplication &app)
     color: @Disabled@; background: transparent;
   }
   QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width: 12px; border: none; }
-  QTabWidget::pane { background: @Surface@; border: none; border-top: 1px solid @Separator@; }
+  QTabWidget::pane { background: @Surface@; border: none; border-top: 1px solid @Border@; }
+  /* Tabs switch instantly; the selected one carries a 2 px accent line under
+     its label instead of a filled block. */
   QTabBar::tab {
-    color: @TabText@; background: @Tab@; border: 1px solid transparent;
-    padding: 0 8px; height: 32px; font-size: 11px; font-weight: 600;
+    color: @TabText@; background: transparent; border: none;
+    border-bottom: 2px solid transparent; padding: 0 8px; height: 32px; font-size: 11px;
+    font-weight: 600;
   }
-  QTabBar::tab:selected { background: @Surface@; border-top-color: @Accent@; color: @Heading@; }
-  QTabBar::tab:hover { background: @Hover@; }
+  QTabBar::tab:selected { color: @Heading@; border-bottom-color: @Accent@; }
+  QTabBar::tab:hover { color: @Text@; }
   QListWidget { background: @Canvas@; color: @Heading@; border: none; outline: none; }
-  QListWidget::item { min-height: 22px; border: 1px solid transparent; padding: 0 4px; }
-  QListWidget::item:selected { background: @ListSelection@; border-color: @Accent@; color: @Heading@; }
-  QListWidget::item:hover { background: @Hover@; }
-  QListWidget#layerStack::item { padding: 0; }
+  QListWidget::item { min-height: 22px; border: 1px solid transparent; border-radius: @RadiusRow@;
+    padding: 0 4px; }
+  /* A selected row is a muted turquoise tint with a 1 px accent edge on the
+     left; the strong accent is kept for the one primary action. */
+  QListWidget::item:selected { background: @SelectionMuted@; border-color: transparent;
+    border-left-color: @Accent@; color: @Heading@; }
+  QListWidget::item:hover { background: @Paper@; }
+  QListWidget::item:selected:hover { background: @SelectionMuted@; }
+  QListWidget#layerStack::item { padding: 0; border-radius: 0; }
   QListWidget#shelfCategories { border: none; border-right: 1px solid @Separator@; font-size: 10px; }
   QListWidget#shelfCategories::item { min-height: 18px; }
-  QPlainTextEdit { background: @Canvas@; color: @Text@; border: 1px solid @Border@; }
+  QPlainTextEdit { background: @Input@; color: @Text@; border: 1px solid @Border@; }
   QSlider::groove:horizontal { height: 2px; background: @Border@; }
   QSlider::handle:horizontal {
     width: 7px; height: 7px; margin: -3px 0; border-radius: 4px; background: @Accent@;
@@ -406,11 +528,12 @@ void apply(QApplication &app)
   /* The filled part of a slider shows a value; it is not the thing being acted
      on, and a panel of them carried every bit of accent on screen at once. The
      accent stays on the handle. docs/design/ui.md §3.4, §7.4. */
-  QSlider::sub-page:horizontal { background: @Number@; }
+  QSlider::sub-page:horizontal { background: @LineStrong@; }
   QSlider::sub-page:horizontal:disabled { background: @Hover@; }
-  QScrollBar:vertical { background: @Surface@; width: 8px; margin: 0; }
-  QScrollBar:horizontal { background: @Surface@; height: 8px; margin: 0; }
-  QScrollBar::handle { background: @ScrollHandle@; min-height: 20px; min-width: 20px; }
+  QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }
+  QScrollBar:horizontal { background: transparent; height: 8px; margin: 0; }
+  QScrollBar::handle { background: @ScrollHandle@; min-height: 20px; min-width: 20px;
+    border-radius: 4px; }
   QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
   QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
   /* A bar that floats over the panel instead of taking width from it: no
@@ -424,23 +547,25 @@ void apply(QApplication &app)
   QScrollBar#overlayScrollBar::handle:vertical:hover { background: @ScrollHover@; }
   QStatusBar { background: @Status@; color: @Text@; border-top: 1px solid @Separator@; }
   QStatusBar::item { border: none; }
-  /* QMenu uses the palette and OptionStyle, including unchecked indicators. */
+  /* QMenu is painted by OptionStyle: paper, a hairline and 10 px corners on a
+     translucent window, so the text stays on an opaque fill. */
   QMenuBar { background: @MenuBar@; color: @Heading@; border-bottom: 1px solid @Separator@; }
-  QMenuBar::item { padding: 4px 8px; background: transparent; }
-  QMenuBar::item:selected { background: @Selection@; }
-  QToolTip { background: @Menu@; color: @Heading@; border: 1px solid @Hover@; }
+  QMenuBar::item { padding: 4px 8px; background: transparent; border-radius: @Radius@; }
+  QMenuBar::item:selected { background: @SelectionMuted@; }
+  QToolTip { background: @Menu@; color: @Heading@; border: 1px solid @Border@;
+    border-radius: @RadiusPopover@; padding: 4px 8px; }
   QCheckBox[fillChannelToggle="true"] {
-    spacing: 0; padding: 4px 6px; color: @Text@; background: @Hover@; border: 1px solid @Hover@;
+    spacing: 0; padding: 4px 6px; color: @Text@; background: @Raised@; border: 1px solid @Border@;
     border-radius: @Radius@;
   }
   QCheckBox[fillChannelToggle="true"]::indicator { width: 0; height: 0; border: 0; image: none; }
   QCheckBox[fillChannelToggle="true"]:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
-  QToolButton[artistChannelToggle="true"] { background: @Hover@; border: 1px solid @Hover@; color: @Text@; }
+  QToolButton[artistChannelToggle="true"] { background: @Raised@; border: 1px solid @Border@; color: @Text@; }
   QToolButton[artistChannelToggle="true"]:checked { background: @Raised@; border-color: @Accent@; color: @Heading@; }
   QToolButton#fillMaterialMode, QToolButton[fillChannelHeader="true"] {
-    background: @Hover@; border: 1px solid @Hover@; padding: 4px 8px; text-align: left;
+    background: @Raised@; border: 1px solid @Border@; padding: 4px 8px; text-align: left;
   }
-  QPushButton#colorSwatch { min-height: 28px; border: 1px solid @Hover@; }
+  QPushButton#colorSwatch { min-height: 28px; border: 1px solid @Border@; }
   QToolButton#fillSettingsTab, QToolButton#fillMaterialTab { min-width: 28px; min-height: 20px; }
   QDoubleSpinBox#metallicControl, QDoubleSpinBox#roughnessControl, QDoubleSpinBox#materialBump,
   QDoubleSpinBox#materialDisplacement, QDoubleSpinBox#materialAmbientOcclusion, QDoubleSpinBox[userChannelValue="true"] {
@@ -449,11 +574,12 @@ void apply(QApplication &app)
   QLineEdit, QTextEdit, QPlainTextEdit { background: @Input@; }
   QAbstractSpinBox, QDoubleSpinBox { background: @Number@; }
   QComboBox { background: @MenuButton@; }
-  QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: @ToolbarItem@; }
-  QWidget#toolRail QToolButton:checked, QWidget#utilityRail QToolButton:checked { background: @Selection@; }
+  QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: transparent; }
+  QWidget#toolRail QToolButton:hover, QWidget#utilityRail QToolButton:hover { background: @Raised@; border-color: @Raised@; }
+  QWidget#toolRail QToolButton:checked, QWidget#utilityRail QToolButton:checked { background: @Selection@; border-color: @Selection@; }
   QWidget#utilityRail QToolButton[panelOpen="true"] { background: @Selection@; }
   QWidget#utilityRail QToolButton[toggleButton="true"], QWidget#utilityRail QToolButton[toggleButton="true"]:checked { background: transparent; border-color: transparent; }
-  QFrame#utilityRailDivider { background: @Separator@; border: none; }
+  QFrame#utilityRailDivider { background: @Border@; border: none; }
   QScrollBar::handle:hover { background: @ScrollHover@; }
 )")));
 }

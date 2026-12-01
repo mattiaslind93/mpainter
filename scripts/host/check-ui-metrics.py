@@ -21,7 +21,8 @@ SPACING = {0, 2, 4, 6, 8, 12, 16}
 CONTROL_HEIGHTS = {16, 20, 28}
 # A list row has its own rhythm: it carries a row of text, not a control.
 ROW_HEIGHTS = {18, 22, 26}
-RADIUS = {3}
+# clean-design radii: check 4, control and row 6, paper 8, popover 10.
+RADIUS = {0, 4, 6, 8, 10}
 
 # Sizes that are not control heights and are exempt by role, with the reason.
 HEIGHT_EXEMPT = {

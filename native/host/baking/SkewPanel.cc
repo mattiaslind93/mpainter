@@ -95,7 +95,7 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   const auto section = [&](QGroupBox *content, const QString &label, const char *name, bool open) {
     auto *header = new QToolButton(details);
     header->setObjectName(name);
-    header->setText(label.toUpper());
+    header->setText(label);
     header->setCheckable(true);
     header->setChecked(open);
     header->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);

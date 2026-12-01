@@ -79,7 +79,7 @@ connect(resolution_height_, &QComboBox::currentIndexChanged, this, [this](int in
 });
 auto *channels_header = new QWidget(settings);
 auto *channels_header_layout = row(channels_header);
-channels_header_layout->addWidget(new QLabel("CHANNELS", channels_header));
+channels_header_layout->addWidget(new QLabel("Channels", channels_header));
 channels_header_layout->addStretch();
 auto *configure_channels = new QAction("Add or remove channels…", channels_header);
 configure_channels->setObjectName("configureChannels");

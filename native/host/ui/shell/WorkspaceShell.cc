@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Theme.hh"
+#include "SentenceCaseLabel.hh"
 #include <QDateTime>
 #include "PainterLayerDelegate.hh"
 #include "NameListShortcuts.hh"
@@ -327,7 +328,9 @@ QWidget *header(QWidget *parent, const QString &title, QToolButton **close = nul
   widget->setObjectName("dockHeader");
   widget->setFixedHeight(header_height);
   auto *layout = row(widget, 8);
-  auto *label = new QLabel(title.toUpper(), widget);
+  // Upper case is the logical title other code compares; it is drawn in
+  // sentence case.
+  auto *label = new SentenceCaseLabel(title.toUpper(), widget);
   label->setObjectName("dockTitle");
   layout->addWidget(label);
   layout->addStretch();
@@ -412,11 +415,16 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
     const bool hovered = enabled && (option.state & QStyle::State_MouseOver);
     // A list row, not a chip: only the selected and hovered rows get a fill.
     const QRectF cell = QRectF(option.rect).adjusted(1.5, 0.5, -1.5, -0.5);
+    // Selected: the muted turquoise tint with a 1 px accent edge on the left,
+    // like every other selected row; the strong accent is for primary actions.
     if (selected || hovered) {
-      painter->setPen(selected ? QPen(QColor(bts::theme::Accent), 1.0) : Qt::NoPen);
-      painter->setBrush(selected ? QColor(bts::theme::Selection) : QColor(bts::theme::Raised));
+      painter->setPen(Qt::NoPen);
+      painter->setBrush(selected ? QColor(bts::theme::SelectionMuted) : QColor(bts::theme::Paper));
       painter->drawRoundedRect(cell, bts::theme::RadiusPx, bts::theme::RadiusPx);
     }
+    if (selected)
+      painter->fillRect(QRectF(cell.left(), cell.top() + 2, 1, cell.height() - 4),
+                        QColor(bts::theme::Accent));
 
     const QString text = index.data(Qt::DisplayRole).toString();
     const QColor fg = selected ? QColor(bts::theme::Heading) :

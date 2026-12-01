@@ -103,7 +103,7 @@ search->setObjectName("shelfSearch");
 search->setPlaceholderText("Search assets…");
 search->setToolTip("Combine n:name s:library u:usage p:path; append = for exact matches");
 search->setStyleSheet(bts::theme::qss(
-    "QLineEdit#shelfSearch { margin: 4px 6px 2px 6px; padding: 2px 6px; min-height: 22px; background: @Separator@; border: 1px solid @Hover@; border-radius: @Radius@; } QLineEdit#shelfSearch:focus { border-color: @Accent@; }"));
+    "QLineEdit#shelfSearch { margin: 4px 6px 2px 6px; padding: 2px 6px; min-height: 22px; background: @Input@; border: 1px solid @Border@; border-radius: @Radius@; } QLineEdit#shelfSearch:focus { border-color: @Accent@; }"));
 connect(search, &QLineEdit::textChanged, this, [this](const QString &text) {
   alpha_search_ = text;
   refresh_alpha_shelf();

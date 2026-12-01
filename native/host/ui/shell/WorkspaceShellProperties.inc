@@ -66,7 +66,7 @@ material_layout->setAlignment(Qt::AlignTop);
 // reflows the column either. The handle's own inset is the gap to the fields.
 material_layout->setContentsMargins(8, 8, bts::theme::OverlayScrollPx, 8);
 material_layout->setSpacing(6);
-auto *material_label = new QLabel("MATERIAL", material);
+auto *material_label = new SentenceCaseLabel("MATERIAL", material);
 material_label->setObjectName("sectionTitle");
 material_label_ = material_label;
 material_layout->addWidget(material_label);
