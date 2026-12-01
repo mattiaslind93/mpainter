@@ -205,18 +205,16 @@ static_assert(kLabelLeft % kGrid == 0 && kFieldLeft % kGrid == 0 && kFieldWidth 
               kButtonSize % kGrid == 0 && kButtonGap % kGrid == 0 && kControlH % kGrid == 0 &&
               kRowGap % kGrid == 0 && kSectionGap % kGrid == 0,
               "the property grid is a 4 px grid");
-// Text in a control of this height is centred on its line box (Qt rounds the
-// spare height down above it), which can leave one pixel more above the cap
-// height than below. The grid wants the odd pixel below (Critiquito C-P2-15):
-// lift the text by this many pixels. A row's label and its field use the same
-// value, so they keep one baseline.
+// Qt centres a control's text on its line box, and on our fonts that leaves
+// the odd pixel above the digits when the spare height is odd: 10 px above and
+// 9 below in a 28 px field. The grid wants the odd pixel below (Critiquito
+// C-P2-15), so lift the text one pixel then. Measured on the digits' ink, the
+// part the eye lines up; a row's label and its field use the same value, so
+// they keep one baseline.
 inline int cap_lift(const QFont &font, int height)
 {
-  const QFontMetrics m(font);
-  const int base = (height - m.height()) / 2 + m.ascent();
-  const int above = base - qRound(QFontMetricsF(font).capHeight());
-  const int below = height - base;
-  return above > below ? (above - below + 1) / 2 : 0;
+  const int digits = QFontMetrics(font).tightBoundingRect(QStringLiteral("0123456789")).height();
+  return (height - digits) % 2 != 0 ? 1 : 0;
 }
 }  // namespace grid
 inline constexpr int RemoveColumnPx = 28;
