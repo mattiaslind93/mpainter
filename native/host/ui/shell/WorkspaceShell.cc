@@ -38,6 +38,7 @@
 #include "BugReportDialog.hh"
 #include "ImageDropFilter.hh"
 #include "ResizeHook.hh"
+#include "LayersBar.hh"
 #include "PropertyGrid.hh"
 #include "PropertySection.hh"
 #include "Glyph.hh"

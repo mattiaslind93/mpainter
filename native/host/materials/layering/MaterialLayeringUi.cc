@@ -2,7 +2,7 @@
 #include "MaterialLayeringUi.hh"
 #include "MaterialLayerUdim.hh"
 #include "FileDialogs.hh"
-#include "ResizeHook.hh"
+#include "LayersBar.hh"
 #include "Theme.hh"
 #include <QBoxLayout>
 #include <QComboBox>
@@ -19,63 +19,19 @@ MaterialLayeringUi::MaterialLayeringUi(QWidget &owner,
                                        MaterialLayeringHooks hooks)
     : QObject(&owner), owner_(owner), hooks_(std::move(hooks))
 {
-  bar_ = new QWidget(layers.parentWidget());
-  bar_->setObjectName("materialLayeringControls");
-  auto *layout = new QVBoxLayout(bar_);
   // The bar starts on label_left and ends on line_right at every width, like the rows
-  // above it (C-P2-33): the margins follow the page width through bar_sides().
-  layout->setContentsMargins(4, 2, 8, 2);
-  if (auto *page = bar_->parentWidget()) {
-    new ResizeHook(page, [layout, page, &layers] {
-      const auto pm = layers.contentsMargins();
-      const auto sides = theme::grid::bar_sides(page->width(), pm.left(), pm.right());
-      layout->setContentsMargins(sides.left, 2, sides.right, 2);
-    });
-  }
-  auto *line = new QHBoxLayout;
-  stack_ = new QComboBox(bar_);
-  theme::grid::flat_field(stack_);
-  stack_->setObjectName("materialOpacitySubstack");
-  stack_->addItem("Main", -1);
-  for (int i = 0; i < 3; ++i)
-    stack_->addItem(QString("Opacity %1").arg(i + 1), i);
-  line->addWidget(stack_, 1);
-  settings_ = new QToolButton(bar_);
-  settings_->setObjectName("editUniformMaterialLayering");
-  settings_->setText("Blend materials…");
-  theme::grid::flat_field(settings_);
-  line->addWidget(settings_);
-  layout->addLayout(line);
-  export_button_ = new QToolButton(bar_);
-  export_button_->setObjectName("exportMaterialLayerParameters");
-  export_button_->setText("Export…");
+  // above it (C-P2-33); LayersBar.hh holds the one mechanism.
+  const auto made = make_layering_bar(layers);
+  bar_ = made.bar;
+  stack_ = made.stack;
+  settings_ = made.settings;
+  export_button_ = made.export_button;
+  import_button_ = made.import_button;
+  note_ = made.note;
   export_button_->setToolTip(
       "Export applied materials and three evaluated opacity maps. Paint/effect history is not included. Opacity outside 0..1 and custom surface inputs are unsupported.");
-  import_button_ = new QToolButton(bar_);
-  import_button_->setObjectName("importMaterialLayerParameters");
-  import_button_->setText("Import…");
   import_button_->setToolTip(
       "Import parameter packages into the selected canonical material: version 1 or version 2 with linear ACEScg/Rec.709 Color UDIMs. Existing four-material stacks must be unallocated.");
-  // "Parameters" starts on the label line and Import… ends on the button line
-  // (C-P3-27); Export and Import keep their own width, 28 px high like the rest.
-  auto *transfer = new QHBoxLayout;
-  transfer->setSpacing(4);
-  auto *transfer_label = new QLabel("Parameters", bar_);
-  transfer_label->setProperty("help", true);
-  transfer->addWidget(transfer_label);
-  transfer->addStretch(1);
-  for (auto *button : {export_button_, import_button_}) {
-    button->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    button->setProperty("plain", true);
-    button->setFixedHeight(theme::grid::kControlH);
-    transfer->addWidget(button);
-  }
-  layout->addLayout(transfer);
-  note_ = new QLabel(bar_);
-  note_->setWordWrap(true);
-  note_->setObjectName("materialLayeringScope");
-  layout->addWidget(note_);
-  layers.insertWidget(1, bar_);
   export_timer_ = new QTimer(this);
   export_timer_->setInterval(16);
   connect(export_timer_, &QTimer::timeout, this, [this] { poll_export(); });

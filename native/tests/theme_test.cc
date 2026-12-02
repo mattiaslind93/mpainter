@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Theme.hh"
 #include "PropertyGrid.hh"
+#include "LayersBar.hh"
 #include "LayerRowLayout.hh"
 #include "MaskGeneratorPanel.hh"
 #include "SliderHitArea.hh"
@@ -806,39 +807,52 @@ static void flat_field_heights(QApplication &app)
   for (auto *widget : fields)
     assert(widget->height() == g::kControlH);
 }
-// The Layers tab's Base Color / Main combos and Blend materials button start on
+// The Layers tab's Base Color combo, Main combo and Blend materials button start on
 // label_left and end on line_right at every width, the same edges the layer rows use.
+// The page is built as the shell builds it: 8 px page margins, SidePadding on the
+// actions column, the Base Color row and the real Main / Blend bar from LayersBar.hh.
+// One page is resized up and down, like a splitter drag.
 static void layers_bar_edges(QApplication &app)
 {
   namespace g = bts::theme::grid;
-  for (int width : {296, 328, 360, 392, 424, 444, 592, 720}) {
-    QWidget page;
-    auto *column = new QVBoxLayout(&page);
-    column->setContentsMargins(8, 8, 8, 8);
-    auto *bar = new QWidget(&page);
-    auto *layout = new QVBoxLayout(bar);
-    const auto sides = g::bar_sides(width, 8, 8);
-    layout->setContentsMargins(sides.left, 2, sides.right, 2);
-    auto *combo = new QComboBox(bar);
-    combo->addItem("Main");
-    layout->addWidget(combo);
-    auto *button = new QToolButton(bar);
-    button->setText("Blend materials");
-    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    layout->addWidget(button);
-    column->addWidget(bar);
-    page.resize(width, 200);
-    page.show();
+  QWidget page;
+  auto *layers = new QVBoxLayout(&page);
+  layers->setContentsMargins(8, 8, 8, 8);
+  auto *actions = new QWidget(&page);
+  auto *actions_column = new QVBoxLayout(actions);
+  actions_column->setContentsMargins(0, 4, 0, 4);
+  actions_column->setSpacing(4);
+  auto *context_row = new QWidget(actions);
+  auto *context_layout = new QHBoxLayout(context_row);
+  context_layout->setContentsMargins(0, 0, 0, 0);
+  actions_column->addWidget(context_row);
+  auto *context = new QComboBox(actions);
+  context->addItem("Base Color");
+  g::flat_field(context);
+  context_layout->addWidget(context, 1);
+  layers->addWidget(actions);
+  layers->addWidget(new QListWidget(&page), 1);
+  bts::SidePadding padding(&page);
+  padding.add(actions_column);
+  bts::follow_page_columns(&page, context_row, context_layout);
+  const auto bar = bts::make_layering_bar(*layers);
+  const auto left_of = [&](QWidget *w) { return w->mapTo(&page, QPoint(0, 0)).x(); };
+  const auto right_of = [&](QWidget *w) { return left_of(w) + w->width(); };
+  page.resize(296, 400);
+  page.show();
+  app.processEvents();
+  for (int width : {296, 328, 360, 392, 424, 444, 592, 720, 592, 392, 328, 296, 720}) {
+    page.resize(width, 400);
     app.processEvents();
     const auto m = g::responsive(width);
-    const int combo_right = combo->mapTo(&page, QPoint(0, 0)).x() + combo->width();
-    const int button_right = button->mapTo(&page, QPoint(0, 0)).x() + button->width();
-    std::printf("layers bar %d: combo %d..%d button right %d (label_left %d line_right %d)\n",
-                width, combo->mapTo(&page, QPoint(0, 0)).x(), combo_right, button_right,
-                m.label_left, m.line_right);
-    assert(combo->mapTo(&page, QPoint(0, 0)).x() == m.label_left);
-    assert(combo_right == m.line_right && "Layers combo ends on line_right");
-    assert(button_right == m.line_right && "Blend materials ends on line_right");
+    std::printf(
+        "layers bar %d: Base Color %d..%d, Main %d..%d, Blend right %d (label_left %d line_right %d)\n",
+        width, left_of(context), right_of(context), left_of(bar.stack), right_of(bar.stack),
+        right_of(bar.settings), m.label_left, m.line_right);
+    assert(left_of(context) == m.label_left && left_of(bar.stack) == m.label_left);
+    assert(right_of(context) == m.line_right && "Base Color ends on line_right");
+    assert(right_of(bar.settings) == m.line_right && "Blend materials ends on line_right");
+    assert(right_of(bar.import_button) == m.line_right && "Import ends on line_right");
   }
 }
 

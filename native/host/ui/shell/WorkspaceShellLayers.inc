@@ -20,9 +20,11 @@ layer_actions_column->setContentsMargins(0, bts::theme::Space, 0, bts::theme::Sp
 layer_actions_column->setSpacing(bts::theme::Space);
 auto *layer_context_row = new QWidget(layer_actions);
 auto *layer_context_layout = row(layer_context_row, bts::theme::SpaceLoose);
-// Left edge on label_left (8 + 4 = 12) like the button rows; the right edge stays
-// on line_right (C-P2-33).
-layer_context_layout->setContentsMargins(bts::theme::Space, 0, bts::theme::SpaceLoose, 0);
+// Left edge on label_left and right edge on line_right at every width (C-P2-33):
+// the margins follow where the row really sits on the page, whatever SidePadding
+// and the page margins add.
+layer_context_layout->setContentsMargins(0, 0, 0, 0);
+bts::follow_page_columns(layers, layer_context_row, layer_context_layout);
 layer_actions_column->addWidget(layer_context_row);
 // Nine 28 x 28 actions do not fit one row of the column: the layer actions
 // (paint, fill, mask, folder, delete) sit on the first row, the content
