@@ -62,6 +62,8 @@ class UiTourDemo final : public QObject {
     return value;
   }
   // BTS_UI_TOUR_INSPECTOR_WIDTH=<px> sets the right inspector's width before every shot.
+  // The width is that of the "inspectorSplitter" pane in workspaceSplitter (the fixed right rail
+  // sits after it, so the last pane is not the inspector). Pane 0 gives or takes the difference.
   void apply_inspector_width()
   {
     bool ok = false;
@@ -69,18 +71,43 @@ class UiTourDemo final : public QObject {
     if (!ok || width <= 0)
       return;
     auto *splitter = w->findChild<QSplitter *>("workspaceSplitter");
-    if (!splitter || splitter->count() < 2)
+    auto *inspector = w->findChild<QWidget *>("inspectorSplitter");
+    if (!splitter || !inspector || splitter->count() < 2)
       return;
-    // The inspector is the last pane; the first pane gives or takes the difference.
+    const int index = splitter->indexOf(inspector);
+    if (index <= 0)
+      return;
     QList<int> sizes = splitter->sizes();
-    const int delta = width - sizes.back();
-    sizes.back() = width;
+    if (sizes[index] == width)
+      return;
+    const int delta = width - sizes[index];
+    sizes[index] = width;
     sizes.front() = std::max(0, sizes.front() - delta);
     splitter->setSizes(sizes);
+    QElapsedTimer settle;
+    settle.start();
+    while (settle.elapsed() < 50)
+      QApplication::processEvents(QEventLoop::AllEvents, 10);
+  }
+  void print_panel(const QString &name)
+  {
+    const bool forced = qEnvironmentVariableIsSet("BTS_UI_TOUR_INSPECTOR_WIDTH");
+    if (!forced && !qEnvironmentVariableIsSet("BTS_UI_TOUR_WINDOW_SHOT"))
+      return;
+    auto *inspector = w->findChild<QWidget *>("inspectorSplitter");
+    auto *scroll = w->findChild<QScrollArea *>("propertiesScroll");
+    if (!inspector || !scroll)
+      return;
+    std::printf("BTS_UI_TOUR_PANEL %s inspector=%d viewport=%d\n",
+                qPrintable(forced ? name : QStringLiteral("default")),
+                inspector->width(),
+                scroll->viewport()->width());
+    std::fflush(stdout);
   }
   void save(QWidget *widget, const QString &name)
   {
     apply_inspector_width();
+    print_panel(name);
     // On a real screen, hold a window still so an outside tool can photograph
     // it with its title bar (BTS_UI_TOUR_WINDOW_SHOT=1, never set offscreen).
     if (widget->isWindow() && qEnvironmentVariableIsSet("BTS_UI_TOUR_WINDOW_SHOT")) {
