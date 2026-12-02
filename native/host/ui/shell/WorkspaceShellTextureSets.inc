@@ -78,8 +78,11 @@ const auto fit_set_list = [this, texture_panel, set_header] {
     if (!uv_tiles_->isHidden())
       panel += uv_tiles_->maximumHeight() + texture_panel->layout()->spacing();
     const QMargins margins = texture_panel->layout()->contentsMargins();
-    texture_panel->setMaximumHeight(panel + texture_panel->layout()->spacing() + margins.top() +
-                                    margins.bottom());
+    // Fixed, not just capped: the splitter under it (textureSetsPage) otherwise gives the
+    // panel less than its whole rows (it ended 6 px short, so the second shader button lost
+    // its bottom edge and corner radius, C-P2-35).
+    texture_panel->setFixedHeight(panel + texture_panel->layout()->spacing() + margins.top() +
+                                  margins.bottom());
   });
 };
 for (QAbstractItemModel *model : {texture_sets_->model(), uv_tiles_->model()}) {

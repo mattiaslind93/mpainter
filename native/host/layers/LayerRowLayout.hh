@@ -62,7 +62,8 @@ inline QRect layer_effect_delete_rect(const QRect &row)
 inline QRect layer_eye_rect(const QRect &full, int indent = 0)
 {
   const QRect row = layer_content_rect(full);
-  return {row.left() + 4 + indent, row.center().y() - 8, 16, 16};
+  // 5 px: the eye's ink began 1 px left of label_left at 4 (C-P3-32).
+  return {row.left() + 5 + indent, row.center().y() - 8, 16, 16};
 }
 inline int layer_thumbnail_x(const QModelIndex &index, const QRect &full)
 {

@@ -239,7 +239,11 @@ inline constexpr int kLabelGrowMax = 16;
 inline constexpr int kFieldMax = 480;
 struct Responsive {
   int padding;        // growth of the label inset and of the right margin
-  int label_left;     // x of the labels, kLabelLeft + padding
+  // Past the field's maximum the spare width is split: half of it moves every column
+  // to the right (the left clearance grows) instead of all of it staying on the right
+  // (C-P3-31). 0 while the field still grows, so nothing at or below 592 px moves.
+  int shift;
+  int label_left;     // x of the labels, kLabelLeft + padding + shift
   int label_width;    // label column, at least kLabelWidth
   int field_left;     // x of the field column
   int field_width;    // kFieldWidth up to kFieldMax
@@ -281,7 +285,9 @@ constexpr Responsive responsive(int available_width, int min_label_width = kLabe
   }
   Responsive r{};
   r.padding = detail::steps(extra4, kPaddingSpan, kPaddingMax);
-  r.label_left = kLabelLeft + r.padding;
+  const int excess = field > kFieldMax ? field - kFieldMax : 0;
+  r.shift = excess / 2 / kGrid * kGrid;
+  r.label_left = kLabelLeft + r.padding + r.shift;
   r.label_width = label_base + detail::steps(extra4 + kLabelPhase, kLabelSpan, kLabelGrowMax);
   r.field_left = r.label_left + r.label_width + kButtonGap;
   r.field_width = field < kFieldMax ? field : kFieldMax;

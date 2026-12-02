@@ -400,9 +400,18 @@ const auto apply_settings_columns = [settings_scroll, scope_root, settings, tile
     if (now.left() != left || now.right() != 0)
       layout->setContentsMargins(left, now.top(), 0, now.bottom());
   }
-  for (auto *label : labels)
-    if (label->property("settingsLabel").toBool() && label->width() != wide.label_width)
+  for (auto *label : labels) {
+    if (!label->property("settingsLabel").toBool())
+      continue;
+    if (label->width() != wide.label_width)
       label->setFixedWidth(wide.label_width);
+    // The choice beside a label starts on field_left and ends on the field's right
+    // edge, at most kFieldMax wide, like the Properties fields (C-P3-34). The 28 px
+    // button column and the right margin stay empty past it.
+    if (auto *row_widget = label->parentWidget())
+      if (auto *choice = row_widget->findChild<QComboBox *>(QString(), Qt::FindDirectChildrenOnly))
+        choice->setMaximumWidth(wide.field_width);
+  }
 };
 new bts::ResizeHook(settings_scroll->viewport(), apply_settings_columns);
 texture_page->addWidget(settings_scroll);

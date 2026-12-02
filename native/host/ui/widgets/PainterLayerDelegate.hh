@@ -150,10 +150,11 @@ class PainterLayerDelegate final : public InlineNameDelegate {
     painter->drawText(text_rect,
                       Qt::AlignVCenter | Qt::AlignLeft,
                       style.fontMetrics.elidedText(name, Qt::ElideRight, text_rect.width()));
-    painter->drawText(controls.adjusted(0, 3, -5, -3),
+    // 7 px in from the controls' edge: the "▾" ink ended 2 px past line_right at 5 (C-P3-32).
+    painter->drawText(controls.adjusted(0, 3, -7, -3),
                       Qt::AlignTop | Qt::AlignRight,
                       layer_row_blend(index.data(Qt::UserRole + 5).toInt()) + " ▾");
-    painter->drawText(controls.adjusted(0, 3, -5, -3),
+    painter->drawText(controls.adjusted(0, 3, -7, -3),
                       Qt::AlignBottom | Qt::AlignRight,
                       compact_layer_opacity(index.data(Qt::UserRole + 1).toDouble()) + " ▾");
     painter->restore();

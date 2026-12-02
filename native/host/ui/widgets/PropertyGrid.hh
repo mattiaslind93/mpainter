@@ -16,9 +16,79 @@
 #include <QPointer>
 #include <QScrollArea>
 #include <QWidget>
+#include <QAbstractSpinBox>
+#include <QStyle>
 #include <algorithm>
 #include <vector>
 namespace bts {
+// A field in a panel's own rows (Stencil, Projection, Alpha, ...) put on the property grid:
+// 28 px tall, and a spin box right-aligned without step arrows, as align_property_rows does
+// for the Properties rows.
+inline void grid_field(QWidget *field)
+{
+  namespace g = theme::grid;
+  if (auto *spin = qobject_cast<QAbstractSpinBox *>(field)) {
+    spin->setFixedHeight(g::kControlH);
+    spin->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    spin->setProperty("propertyGrid", true);
+    spin->style()->unpolish(spin);
+    spin->style()->polish(spin);
+  }
+  else {
+    g::flat_field(field);
+  }
+}
+// One label-field row on the grid: label column, field column and a 28 px trailing column
+// (empty, or `trailing`), the shape PropertyGrid::apply_width sizes from
+// theme::grid::responsive(). The row's left edge is the hosting panel's, which
+// PropertyGrid::mark_panel insets to label_left. The field ends on the field's right edge,
+// not on line_right.
+inline QWidget *grid_row(QWidget *parent, const QString &text, QWidget *field,
+                         QWidget *trailing = nullptr, int left_margin = 0)
+{
+  namespace g = theme::grid;
+  auto *line = new QWidget(parent);
+  line->setProperty("propertyGrid", true);
+  auto *layout = new QHBoxLayout(line);
+  layout->setContentsMargins(left_margin, 0, 0, 0);
+  layout->setSpacing(g::kButtonGap);
+  auto *label = new QLabel(text, line);
+  label->setFixedWidth(g::kLabelWidth);
+  label->setContentsMargins(0, 0, 0, 2 * g::cap_lift(label->font(), g::kControlH));
+  layout->addWidget(label);
+  grid_field(field);
+  field->setFixedWidth(g::kFieldWidth);
+  layout->addWidget(field);
+  if (!trailing) {
+    trailing = new QWidget(line);
+    trailing->setFixedSize(g::kButtonSize, g::kControlH);
+  }
+  layout->addWidget(trailing);
+  layout->addStretch(1);
+  line->setSizePolicy(line->sizePolicy().horizontalPolicy(), QSizePolicy::Maximum);
+  return line;
+}
+// A row of toggle chips from the grid's left edge: 28 px tall, a fixed 4 px gap, and the
+// leftover width stays on the right instead of being shared out as spacing.
+inline QHBoxLayout *chip_row(QWidget *line)
+{
+  namespace g = theme::grid;
+  auto *layout = new QHBoxLayout(line);
+  layout->setContentsMargins(g::kRowInset, 0, 0, 0);
+  layout->setSpacing(g::kButtonGap);
+  layout->addStretch(1);
+  return layout;
+}
+// Adds a chip before the trailing stretch, or at `index` when given.
+inline void add_chip(QHBoxLayout *layout, QWidget *chip, int index = -1)
+{
+  chip->setFixedHeight(theme::grid::kControlH);
+  // Maximum: as wide as its text and never wider, and it may shrink when the column is
+  // narrow, so a row of chips does not set the panel's minimum width.
+  chip->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+  layout->insertWidget(index >= 0 ? index : layout->count() - 1, chip);
+}
 // The side padding of theme::grid::responsive() for any container. It stores each
 // layout's margins as they are when added (the base) and sets base + padding on
 // the left and right whenever the width moves a padding step. At the minimum
@@ -57,13 +127,16 @@ class SidePadding final : public QObject {
   // The padding for a width, so a test can drive it without a window.
   void apply_width(int width)
   {
-    set_padding(theme::grid::responsive(width).padding);
+    const auto m = theme::grid::responsive(width);
+    set_padding(m.padding, m.shift);
   }
-  void set_padding(int padding)
+  // `shift` is extra room on the left only (past the field's maximum width).
+  void set_padding(int padding, int shift = 0)
   {
-    if (padding == padding_)
+    if (padding == padding_ && shift == shift_)
       return;
     padding_ = padding;
+    shift_ = shift;
     for (const auto &entry : entries_)
       if (entry.layout)
         entry.layout->setContentsMargins(side_margins(entry.base));
@@ -88,11 +161,12 @@ class SidePadding final : public QObject {
   };
   QMargins side_margins(const QMargins &base) const
   {
-    return {base.left() + padding_, base.top(), base.right() + padding_, base.bottom()};
+    return {base.left() + padding_ + shift_, base.top(), base.right() + padding_, base.bottom()};
   }
   QPointer<QWidget> watched_;
   std::vector<Entry> entries_;
   int padding_ = 0;
+  int shift_ = 0;
 };
 class PropertyGrid final : public QObject {
  public:
@@ -140,13 +214,13 @@ class PropertyGrid final : public QObject {
     const int widest = widest_label();
     const g::Responsive m = g::responsive(available, widest);
     if (applied_ && available == last_available_ && m.padding == last_.padding &&
-        m.label_width == last_.label_width && m.field_width == last_.field_width)
+        m.shift == last_.shift && m.label_width == last_.label_width && m.field_width == last_.field_width)
       return;
     applied_ = true;
     last_available_ = available;
     last_ = m;
     panel_->setUpdatesEnabled(false);
-    side_.set_padding(m.padding);
+    side_.set_padding(m.padding, m.shift);
     for (auto *line : panel_->findChildren<QWidget *>()) {
       if (line->property("propertyContent").toBool()) {
         line->setFixedWidth(m.content_width);
@@ -168,8 +242,8 @@ class PropertyGrid final : public QObject {
           // rows that wrapped at the narrower width overlapped (Warp at 296 px).
           // The right edge on line_right is a layout margin instead.
           const int column = available - base_margins_.left() - base_margins_.right() -
-                             2 * m.padding;
-          const int cap = m.line_right - base_margins_.left() - m.padding;
+                             2 * m.padding - m.shift;
+          const int cap = m.line_right - base_margins_.left() - m.padding - m.shift;
           const QMargins own = inner->contentsMargins();
           inner->setContentsMargins(own.left(), own.top(),
                                     line->property("propertyPanelBaseRight").toInt() +

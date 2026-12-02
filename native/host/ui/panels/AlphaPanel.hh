@@ -2,6 +2,7 @@
 #include "NumericLocale.hh"
 #pragma once
 #include "Theme.hh"
+#include "PropertyGrid.hh"
 #include "BrushSettings.hh"
 #include "Performance.hh"
 #include <QCheckBox>
@@ -55,6 +56,7 @@ class AlphaPanel final : public QWidget {
     });
     auto *import = new QPushButton("Import alpha…", this);
     import->setObjectName("importBrushAlpha");
+    bts::theme::grid::flat_field(import);
     layout->addWidget(import);
     connect(import, &QPushButton::clicked, this, [this] {
       if (import_requested)
@@ -131,29 +133,22 @@ class AlphaPanel final : public QWidget {
     connect(dynamic_width_, &QDoubleSpinBox::valueChanged, this, dynamic_update);
     connect(dynamic_cycle_slider_, &QSlider::valueChanged, dynamic_cycle_, &QSpinBox::setValue);
     connect(dynamic_cycle_, &QSpinBox::valueChanged, dynamic_cycle_slider_, &QSlider::setValue);
-    uniform_row_ = new QWidget(this);
-    auto *u = new QHBoxLayout(uniform_row_);
-    u->setContentsMargins(0, 0, 0, 0);
-    u->addWidget(new QLabel("Grayscale", this));
     uniform_ = new bts::NumericSpinBox(this);
     uniform_->setObjectName("alphaUniform");
     uniform_->setRange(0, 1);
     uniform_->setDecimals(3);
     uniform_->setSingleStep(.05);
     uniform_->setKeyboardTracking(false);
-    u->addWidget(uniform_);
+    // Grid rows: 28 px, on field_left, ending on the field's right edge (C-P2-39).
+    uniform_row_ = bts::grid_row(this, "Grayscale", uniform_);
     layout->addWidget(uniform_row_);
-    hardness_row_ = new QWidget(this);
-    auto *h = new QHBoxLayout(hardness_row_);
-    h->setContentsMargins(0, 0, 0, 0);
-    h->addWidget(new QLabel("Hardness", this));
     hardness_ = new bts::NumericSpinBox(this);
     hardness_->setObjectName("alphaHardness");
     hardness_->setRange(0, 1);
     hardness_->setDecimals(3);
     hardness_->setSingleStep(.05);
     hardness_->setKeyboardTracking(false);
-    h->addWidget(hardness_);
+    hardness_row_ = bts::grid_row(this, "Hardness", hardness_);
     layout->addWidget(hardness_row_);
     invert_ = new QCheckBox("Invert", this);
     invert_->setObjectName("alphaInvert");

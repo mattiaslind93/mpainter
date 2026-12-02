@@ -291,7 +291,8 @@ stencil_panel_->asset_requested = [this](QUuid id) {
   return callbacks_.stencil_asset_requested && callbacks_.stencil_asset_requested(id);
 };
 auto *channel_line = new QWidget(brush_controls_);
-auto *brush_channel_layout = row(channel_line);
+// Chips from label_left, 28 px, a 4 px gap; the leftover width is not spacing (C-P2-37).
+auto *brush_channel_layout = bts::chip_row(channel_line);
 const char *labels[] = {"color", "metal", "rough", "nrm", "bump"};
 for (int i = 0; i < 5; ++i) {
   auto *button = new QToolButton(channel_line);
@@ -305,7 +306,7 @@ for (int i = 0; i < 5; ++i) {
   if (i == 3)
     button->hide();
   button->setObjectName(QString("brushChannel%1").arg(i));
-  brush_channel_layout->addWidget(button);
+  bts::add_chip(brush_channel_layout, button);
   connect(button, &QToolButton::toggled, this, [this, i](bool checked) {
     if (callbacks_.brush_channel_changed)
       callbacks_.brush_channel_changed(i, checked);
@@ -317,7 +318,7 @@ brush_ao_->setProperty("artistChannelToggle", true);
 brush_ao_->setText("ao");
 brush_ao_->setCheckable(true);
 brush_ao_->hide();
-brush_channel_layout->addWidget(brush_ao_);
+bts::add_chip(brush_channel_layout, brush_ao_);
 connect(brush_ao_, &QToolButton::toggled, this, [this](bool enabled) {
   if (callbacks_.brush_channel_changed)
     callbacks_.brush_channel_changed(5, enabled);
@@ -354,17 +355,22 @@ brush_alignment_->setMinimumContentsLength(1);
 alignment_layout->addWidget(brush_alignment_);
 alignment_section->add(alignment_line);
 auto *cull_line = new QWidget(brush_controls_);
+// The checkbox text is wider than the label column, so the checkbox has its own line and the
+// angle is a grid row: the field on field_left, ending on the field's right edge (C-P2-38).
 auto *cull_layout = row(cull_line);
+cull_layout->setContentsMargins(bts::theme::grid::kRowInset, 0, 0, 0);
 brush_cull_ = new QCheckBox("Backface culling", cull_line);
 brush_cull_->setObjectName("brushBackfaceCulling");
 cull_layout->addWidget(brush_cull_);
-brush_cull_angle_ = new bts::NumericSpinBox(cull_line);
+cull_layout->addStretch(1);
+alignment_section->add(cull_line);
+brush_cull_angle_ = new bts::NumericSpinBox(brush_controls_);
 brush_cull_angle_->setObjectName("brushCullingAngle");
 brush_cull_angle_->setRange(0, 180);
 brush_cull_angle_->setDecimals(1);
 brush_cull_angle_->setKeyboardTracking(false);
-cull_layout->addWidget(brush_cull_angle_);
-alignment_section->add(cull_line);
+alignment_section->add(bts::grid_row(brush_controls_, "Max angle", brush_cull_angle_, nullptr,
+                                     bts::theme::grid::kRowInset));
 brush_cull_slider_ = new QSlider(Qt::Horizontal, brush_controls_);
 brush_cull_slider_->setObjectName("brushCullingAngleSlider");
 brush_cull_slider_->setRange(0, 1800);

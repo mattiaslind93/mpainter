@@ -28,7 +28,11 @@ class ShelfCardDelegate final : public InlineNameDelegate {
     (widget ? widget->style() : QApplication::style())
         ->drawControl(QStyle::CE_ItemViewItem, &style, painter, widget);
     painter->save();
-    const int icon_size = qMin(style.rect.width() - 6, qMax(16, style.rect.height() - 32));
+    // The cell holds the thumbnail and two title lines, so a two-line title ends one line
+    // above the next thumbnail, as far from it as a one-line title (C-P3-33). The shelf
+    // sets the cell height to 104 + one line.
+    const int icon_size = qMin(style.rect.width() - 6,
+                               qMax(16, style.rect.height() - 32 - style.fontMetrics.height()));
     const QRect image(
         style.rect.center().x() - icon_size / 2, style.rect.top() + 2, icon_size, icon_size);
     // Thumbnails share the control radius, like every other frame (6 px).

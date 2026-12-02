@@ -2,6 +2,18 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-02 UI round 3, fix round 22: Texture Sets list, Tiling, chips, culling, Alpha, Mesh maps (feat/ui-round2-clean-dark, uncommitted)
+
+- C-P2-35: the Texture Sets panel is fixed to header + whole list rows (`setFixedHeight`, was only capped), so the splitter under it cannot hand the list 66 px for two 36 px rows. I could not measure why the list ended at y 100; the splitter is the only thing in the code that can shrink a fixed-height list. Not verified in the app, and no test (the shell is not in the theme test).
+- C-P2-36/39: `bts::grid_row()` (PropertyGrid.hh) builds label + field + 28 px trailing column, 28 px field, with `propertyGrid` so PropertyGrid sizes it from `responsive()`. Used for Tiling mode (Stencil and Projection), Alpha Grayscale and Hardness. Import alpha is a flat 28 px field.
+- C-P2-37: channel chips use `bts::chip_row()` / `add_chip()`: from label_left, 28 px, fixed 4 px gap, trailing stretch. The 7 px offset at 296 and the spread at 444+ were the layout centring buttons in the leftover width.
+- C-P2-38: the cull row was never on the grid (its first item is a checkbox, so `align_property_rows` skipped it). It is now the checkbox on its own line and a "Max angle" grid row (the checkbox text is wider than the label column). Added the label "Max angle".
+- C-P2-40: Mesh maps columns are set by `MeshMapsPanel::fit_columns()` on the viewport's resize: name column from the longest name, remove column 28 px at the right edge, map name in between; frame removed, remove buttons 28 px.
+- C-P3-31: `responsive()` has a new `shift`: past the field cap half of the spare width moves the columns right (720: label_left 24 -> 48, trailing 80 -> 56). 0 up to 592. SidePadding and PropertyGrid carry it as left-only padding.
+- C-P3-32: eye +1 px, blend/opacity text 2 px further in. C-P3-33: shelf cell is 104 + one text line, thumbnails keep 72 px. C-P3-34: combos beside a settingsLabel are capped at the field width. Not measured in the app.
+- C-P3-35: nothing changed. The section heading is drawn white only while `underMouse() || isDown() || hasFocus()` (PropertySection.hh), turquoise otherwise. "Linked" is the checked state of `textureSetSizeLock`; the filled look is `QToolButton[flatField]:checked`, which arrived when flat_field was put on every settings button.
+- Tests: `hosted_rows_on_grid` (real StencilPanel, ProjectionPanel, AlphaPanel under PropertyGrid, chips and cull row from the shell's helpers) and `mesh_maps_columns` (real MeshMapsPanel) at 296..720; `responsive_metrics` checks the shift. bt.sh both: theme-tests exit=0. The theme test now also compiles MeshMapsPanel.cc and Glyph.cc. No app run.
+
 ## 2026-12-02 UI round 3, fix round 21: Base Color, Main and Blend end on line_right (feat/ui-round2-clean-dark)
 
 - Layers tab: one mechanism for the Base Color row and the Main / Blend bar. `PageColumnsFollower` (`follow_page_columns()` in `ui/widgets/LayersBar.hh`) watches the host widget's Resize, Move and Show and sets the layout's side margins from where the host really sits on the page: left = label_left - x, right = x + width - line_right. It no longer assumes the page margins, SidePadding or a fixed trailing. The Base Color row lost its hardcoded (4, 8) margins; the bar is built by `make_layering_bar()` (moved out of `MaterialLayeringUi`, which now calls it). `theme::grid::bar_sides` and the page ResizeHook are gone.

@@ -1787,7 +1787,7 @@ install(FILES
   ${BTS_HOST_SOURCE_DIR}/../../assets/meshes/CC-BY-4.0.txt
   DESTINATION assets/meshes)
 
-add_executable(bts-theme-tests ${BTS_HOST_SOURCE_DIR}/../tests/theme_test.cc ${BTS_HOST_SOURCE_DIR}/ui/theme/Theme.cc)
+add_executable(bts-theme-tests ${BTS_HOST_SOURCE_DIR}/../tests/theme_test.cc ${BTS_HOST_SOURCE_DIR}/ui/theme/Theme.cc ${BTS_HOST_SOURCE_DIR}/ui/panels/MeshMapsPanel.cc ${BTS_HOST_SOURCE_DIR}/ui/widgets/Glyph.cc)
 target_include_directories(bts-theme-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
 target_compile_features(bts-theme-tests PRIVATE cxx_std_20)
 target_compile_options(bts-theme-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")

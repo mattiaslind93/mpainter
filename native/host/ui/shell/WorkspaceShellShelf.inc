@@ -177,7 +177,7 @@ assets->setDragEnabled(true);
 assets->setDragDropMode(QAbstractItemView::DragOnly);
 assets->setDefaultDropAction(Qt::CopyAction);
 assets->setIconSize(QSize(84, 84));
-assets->setGridSize(QSize(90, 104));
+assets->setGridSize(QSize(90, 104 + assets->fontMetrics().height()));
 assets->setSpacing(bts::theme::SpaceTight);
 shelf_body_layout->addWidget(assets, 1);
 {

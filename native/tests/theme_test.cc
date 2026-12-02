@@ -4,6 +4,10 @@
 #include "LayersBar.hh"
 #include "LayerRowLayout.hh"
 #include "MaskGeneratorPanel.hh"
+#include "StencilPanel.hh"
+#include "ProjectionPanel.hh"
+#include "AlphaPanel.hh"
+#include "MeshMapsPanel.hh"
 #include "SliderHitArea.hh"
 #include "FillGradient.hh"
 #include "LevelsRampEditor.hh"
@@ -276,7 +280,22 @@ static void responsive_metrics()
   assert(g::responsive(g::kMinPanelWidth + 96).padding == g::kPaddingMax);
   assert(g::responsive(g::kMinPanelWidth + 128).padding == g::kPaddingMax);
   // The cap is +12: label_left runs 12, 16, 20, 24 and no further.
-  assert(g::kPaddingMax == 12 && g::responsive(2000).label_left == 24);
+  assert(g::kPaddingMax == 12 && g::responsive(2000).padding == 12);
+  // Past the field's maximum the spare width is split between the two sides (C-P3-31):
+  // nothing moves while the field still grows (592 and below), and at 720 the left
+  // clearance and the right clearance are within 8 px of each other (they were 24 and 80).
+  for (int width = g::kMinPanelWidth; width <= 1400; ++width) {
+    const auto m = g::responsive(width);
+    assert(m.label_left == g::kLabelLeft + m.padding + m.shift && m.shift % g::kGrid == 0);
+    if (width <= 592)
+      assert(m.shift == 0 && "columns up to 592 px stay where they are");
+    if (m.shift > 0) {
+      assert(m.field_width == g::kFieldMax);
+      assert(m.trailing - m.label_left >= 0 && m.trailing - m.label_left <= 16);
+    }
+  }
+  assert(g::responsive(720).shift > 0 && g::responsive(720).field_width == 480);
+  assert(std::abs(g::responsive(720).label_left - (g::responsive(720).trailing - 4)) <= 8);
   assert(g::responsive(g::kMinPanelWidth + 64).label_left == 20);
   assert(g::responsive(2000).padding == g::kPaddingMax);
   assert(g::responsive(2000).label_width == g::kLabelWidth + g::kLabelGrowMax);
@@ -915,10 +934,141 @@ static void mask_generator_min_width(QApplication &app)
   }
 }
 
+// The Stencil and Alpha panels (real widgets, hosted as the shell hosts them), a chip row
+// and the backface-culling angle row (built with the shell's helpers) sit on the grid at
+// every width: 28 px tall, fields on field_left and ending on the field's right edge
+// (never past kFieldMax), chips from label_left with a fixed 4 px gap
+// (C-P2-36, C-P2-37, C-P2-38, C-P2-39).
+static void hosted_rows_on_grid(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  QScrollArea scroll;
+  scroll.setFrameShape(QFrame::NoFrame);
+  scroll.setWidgetResizable(true);
+  scroll.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  auto *content = new QWidget;
+  auto *column = new QVBoxLayout(content);
+  column->setContentsMargins(8, 8, bts::theme::OverlayScrollPx, 8);
+  column->setSpacing(g::kRowGap);
+  auto *chip_line = new QWidget(content);
+  auto *chips_layout = bts::chip_row(chip_line);
+  std::vector<QToolButton *> chips;
+  for (const char *name : {"color", "metal", "rough", "bump", "disp"}) {
+    auto *chip = new QToolButton(chip_line);
+    chip->setProperty("artistChannelToggle", true);
+    chip->setCheckable(true);
+    chip->setText(name);
+    bts::add_chip(chips_layout, chip);
+    chips.push_back(chip);
+  }
+  column->addWidget(chip_line);
+  auto *angle = new QDoubleSpinBox(content);
+  angle->setObjectName("brushCullingAngle");
+  column->addWidget(bts::grid_row(content, "Max angle", angle, nullptr, g::kRowInset));
+  auto *stencil = new bts::StencilPanel(content);
+  bts::PropertyGrid::mark_panel(stencil);
+  column->addWidget(stencil);
+  auto *alpha = new bts::AlphaPanel(content);
+  bts::PropertyGrid::mark_panel(alpha);
+  column->addWidget(alpha);
+  column->addStretch(1);
+  scroll.setWidget(content);
+  bts::PropertyGrid grid(&scroll, content);
+  scroll.resize(g::kMinPanelWidth, 1200);
+  scroll.show();
+  app.processEvents();
+  const auto left_of = [&](QWidget *w) { return w->mapTo(content, QPoint(0, 0)).x(); };
+  const auto on_field = [&](QWidget *field, const g::Responsive &m, const char *what) {
+    std::printf("%s: x %d..%d h %d (field %d..%d)\n", what, left_of(field),
+                left_of(field) + field->width(), field->height(), m.field_left,
+                m.field_left + m.field_width);
+    assert(field->height() == g::kControlH && "field is 28 px tall");
+    assert(left_of(field) == m.field_left && "field starts on field_left");
+    assert(left_of(field) + field->width() == m.field_left + m.field_width &&
+           "field ends on the field's right edge");
+    assert(field->width() <= g::kFieldMax);
+  };
+  bts::BrushSettings brush;
+  brush.alpha.kind = bts::AlphaKind::Shape;
+  alpha->synchronize(brush);
+  for (int width : {296, 328, 360, 392, 424, 444, 592, 720, 592, 296, 720}) {
+    scroll.resize(width, 1200);
+    app.processEvents();
+    const auto m = grid.metrics();
+    assert(m.field_left > 0 && "the grid has been applied");
+    for (auto *chip : chips) {
+      assert(chip->height() == g::kControlH && "chips are 28 px tall");
+      assert(chip->width() <= chip->sizeHint().width() && "a chip is never wider than its text");
+    }
+    assert(left_of(chips.front()) == m.label_left && "chips start on label_left");
+    for (std::size_t i = 1; i < chips.size(); ++i)
+      assert(left_of(chips[i]) - (left_of(chips[i - 1]) + chips[i - 1]->width()) == g::kButtonGap &&
+             "chips are a fixed 4 px apart, leftover width is not spacing");
+    on_field(angle, m, "cull angle");
+    on_field(stencil->findChild<QComboBox *>("stencilTiling"), m, "stencil tiling");
+    on_field(alpha->findChild<QDoubleSpinBox *>("alphaHardness"), m, "alpha hardness");
+    auto *import = alpha->findChild<QPushButton *>("importBrushAlpha");
+    assert(import->height() == g::kControlH && "Import alpha is 28 px tall");
+  }
+  brush.alpha.kind = bts::AlphaKind::Uniform;
+  alpha->synchronize(brush);
+  app.processEvents();
+  on_field(alpha->findChild<QDoubleSpinBox *>("alphaUniform"), grid.metrics(), "alpha grayscale");
+  auto *projection = new bts::ProjectionPanel(content);
+  bts::PropertyGrid::mark_panel(projection);
+  column->insertWidget(column->count() - 1, projection);
+  grid.refresh();
+  app.processEvents();
+  on_field(projection->findChild<QComboBox *>("projectionTiling"), grid.metrics(),
+           "projection tiling");
+}
+
+// Texture Sets, Mesh maps: every name is whole at every width, and the remove buttons are
+// in the 28 px button column, button_left .. line_right (C-P2-40). The panel is laid out
+// as the shell lays it out: label_left on the left, line_right on the right.
+static void mesh_maps_columns(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  QWidget holder;
+  auto *layout = new QVBoxLayout(&holder);
+  layout->setContentsMargins(0, 0, 0, 0);
+  auto *panel = new bts::MeshMapsPanel(&holder);
+  layout->addWidget(panel);
+  panel->synchronize(nullptr);
+  holder.resize(g::kMinPanelWidth, 900);
+  holder.show();
+  app.processEvents();
+  for (int width : {296, 328, 360, 392, 424, 444, 592, 720}) {
+    const auto m = g::responsive(width);
+    layout->setContentsMargins(m.label_left, 0, width - m.line_right, 0);
+    holder.resize(width, 900);
+    app.processEvents();
+    auto *tree = panel->findChild<QTreeWidget *>("meshMapResources");
+    assert(tree && tree->topLevelItemCount() == 7);
+    for (int i = 0; i < tree->topLevelItemCount(); ++i) {
+      const QString name = tree->topLevelItem(i)->text(0);
+      assert(tree->columnWidth(0) >= tree->fontMetrics().horizontalAdvance(name) + 36 &&
+             "the name column holds the whole name beside the thumbnail");
+    }
+    const auto buttons = panel->findChildren<QToolButton *>("meshMapRemove");
+    assert(buttons.size() == 7);
+    for (auto *button : buttons) {
+      const int left = button->mapTo(&holder, QPoint(0, 0)).x();
+      std::printf("mesh maps %d: remove %d..%d (button_left %d line_right %d)\n", width, left,
+                  left + button->width(), m.button_left, m.line_right);
+      assert(button->width() == g::kButtonSize && left == m.button_left &&
+             left + button->width() == m.line_right &&
+             "remove buttons sit in the button column");
+    }
+  }
+}
+
 int main(int argc, char **argv)
 {
   QApplication app(argc, argv);
   bts::theme::apply(app);
+  hosted_rows_on_grid(app);
+  mesh_maps_columns(app);
   layers_bar_edges(app);
   mask_generator_min_width(app);
   dropdown_pixels(app);

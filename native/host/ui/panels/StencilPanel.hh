@@ -2,6 +2,7 @@
 #include "NumericLocale.hh"
 #pragma once
 #include "BrushStencil.hh"
+#include "PropertyGrid.hh"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -26,12 +27,11 @@ class StencilPanel final : public QWidget {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(
         0, 0, 0, 0); /* The heading belongs to the PropertySection around this panel. */
-    auto *form = new QFormLayout;
     tiling_ = new QComboBox(this);
     tiling_->setObjectName("stencilTiling");
     tiling_->addItems({"No Tiling", "Horizontal Tiling", "Vertical Tiling", "H and V Tiling"});
-    form->addRow("Tiling mode", tiling_);
-    layout->addLayout(form);
+    // A grid row: 28 px, on field_left, ending on the field's right edge (C-P2-36).
+    layout->addWidget(bts::grid_row(this, "Tiling mode", tiling_));
     connect(tiling_, &QComboBox::currentIndexChanged, this, [this](int value) {
       settings_.tiling = value;
       publish();

@@ -296,7 +296,7 @@ disp_toggle->setProperty("artistChannelToggle", true);
 disp_toggle->setText("disp");
 disp_toggle->setToolTip("Displacement. Moves the surface. Separate from grayscale Bump.");
 disp_toggle->setCheckable(true);
-brush_channel_layout->insertWidget(brush_channel_layout->indexOf(brush_ao_), disp_toggle);
+bts::add_chip(brush_channel_layout, disp_toggle, brush_channel_layout->indexOf(brush_ao_));
 disp_line->addWidget(new QLabel("Displacement", disp_row));
 auto *disp_value = new bts::NumericSpinBox(disp_row);
 disp_value->setObjectName("materialDisplacement");
