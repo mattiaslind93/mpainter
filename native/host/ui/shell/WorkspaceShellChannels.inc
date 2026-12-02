@@ -97,7 +97,9 @@ auto *channel_menu = new QMenu(add_channel);
 add_channel->setMenu(channel_menu);
 channels_header_layout->addWidget(add_channel);
 settings_layout->addWidget(channels_header);
-settings_layout->addWidget(configure_button, 0, Qt::AlignLeft);
+// Spans label_left..line_right like every other single button in the settings.
+configure_button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+settings_layout->addWidget(configure_button);
 auto *channel_scroll = new QScrollArea(settings);
 channel_scroll->setWidgetResizable(true);
 channel_scroll->setFrameShape(QFrame::NoFrame);
