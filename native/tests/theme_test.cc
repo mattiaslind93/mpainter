@@ -10,6 +10,9 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QFrame>
+#include <QMouseEvent>
+#include <QStyle>
 #include <QImage>
 #include <QPropertyAnimation>
 #include <QTextStream>
