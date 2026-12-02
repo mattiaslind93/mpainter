@@ -46,6 +46,17 @@ class OptionStyle final : public QProxyStyle {
                    const QWidget *widget = nullptr) const override
   {
     const auto *menu = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
+    if (element == CE_MenuItem && menu && qobject_cast<const QComboBox *>(widget) &&
+        (menu->state & State_Selected))
+    {
+      // The combo popup's delegate paints rows with the base style's highlight, which is the
+      // palette's Accent. A panel selection is the muted tint (C-P3-45).
+      auto row = *menu;
+      row.palette.setColor(QPalette::Highlight, QColor(SelectionMuted));
+      row.palette.setColor(QPalette::HighlightedText, QColor(Heading));
+      QProxyStyle::drawControl(element, &row, painter, widget);
+      return;
+    }
     if (element != CE_MenuItem || !menu || qobject_cast<const QComboBox *>(widget)) {
       QProxyStyle::drawControl(element, option, painter, widget);
       return;
@@ -531,7 +542,9 @@ QString with_chevrons(QString sheet)
   QColor normal(Text);
   normal.setAlphaF(0.6);
   sheet.replace("CHEVRON_NORMAL", chevron_file("combo-chevron", normal));
-  sheet.replace("CHEVRON_DISABLED", chevron_file("combo-chevron-disabled", QColor(Disabled)));
+  QColor disabled(Disabled);
+  disabled.setAlphaF(0.6);
+  sheet.replace("CHEVRON_DISABLED", chevron_file("combo-chevron-disabled", disabled));
   return sheet;
 }
 }  // namespace
@@ -724,18 +737,23 @@ void apply(QApplication &app)
   QCheckBox[fillChannelToggle="true"]:checked:disabled {
     background: @Surface@; border-color: @Hover@; color: @Disabled@;
   }
-  QToolButton::menu-indicator { image: none; }
   QToolButton#shelfCategoryChip { background: @Canvas@; border: 1px solid @Border@; padding: 2px 4px; }
   QLineEdit, QComboBox, QDoubleSpinBox {
     background: @Input@; color: @Text@; border: 1px solid @Border@;
     border-radius: @Radius@; min-height: 20px; padding: 0 4px;
   }
   QLineEdit:focus, QDoubleSpinBox:focus, QComboBox:focus { border-color: @Accent@; }
-  QLineEdit:disabled, QComboBox:disabled { color: @Muted@; }
+  QLineEdit:disabled { color: @Muted@; }
   QAbstractSpinBox:disabled, QAbstractSpinBox:disabled QLineEdit {
     color: @Disabled@; background: transparent;
   }
-  QDoubleSpinBox::up-button, QDoubleSpinBox::down-button { width: 12px; border: none; }
+  /* A spin box is a flat field with no up/down cells (C-P2-52a): the value changes by
+     typing, dragging and the wheel. NoButtons makes the style skip the cells; a rule on
+     the two subcontrols (width 0, no border) keeps Fusion from drawing a bevelled cell
+     there anyway, the same lesson as the combo's ::drop-down. */
+  QAbstractSpinBox { qproperty-buttonSymbols: NoButtons; }
+  QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { width: 0; height: 0;
+    border: none; background: transparent; }
   QTabWidget::pane { background: @Surface@; border: none; border-top: 1px solid @Border@; }
   /* Tabs switch instantly; the selected one carries a 2 px accent line under
      its label instead of a filled block. */
@@ -822,6 +840,15 @@ void apply(QApplication &app)
     border-color: @Accent@; }
   QLineEdit, QTextEdit, QPlainTextEdit { background: @Input@; }
   QAbstractSpinBox, QDoubleSpinBox { background: @Number@; }
+  /* Every spin box, flatField or not, is the 28 px flat field of the combos: Input fill,
+     1 px hairline, 6 px radius, hover lightens the fill, focus is the accent border. Rules
+     with an id, a property or the toolbar in front of the type are more specific and keep
+     their own height and fill. The editor inside paints nothing, so the fill and the
+     hover show through. */
+  QAbstractSpinBox { min-height: 26px; max-height: 26px; padding: 0 4px; }
+  QAbstractSpinBox:hover { background: @Hover@; }
+  QDoubleSpinBox[userChannelValue="true"]:hover { background: transparent; }
+  QAbstractSpinBox QLineEdit { background: transparent; border: none; padding: 0; }
   /* The property grid (theme::grid): numbers right-aligned with 8 px inside the
      field's edge, measured to the ink (1 px border, 1 px padding, the editor's
      own margins and the glyph's side bearing make up the rest), the
@@ -893,7 +920,7 @@ void apply(QApplication &app)
   }
   QComboBox:hover, QWidget#contextToolbar QComboBox:hover { background: @Hover@; }
   QComboBox:focus, QWidget#contextToolbar QComboBox:focus { border-color: @Accent@; }
-  QComboBox:disabled { color: @Muted@; background: @Input@; }
+  QComboBox:disabled { color: @Disabled@; background: @Input@; }
   QComboBox[flatField="true"], QWidget#contextToolbar QComboBox { padding: 0 0 0 8px; }
   /* The arrow cell is a transparent 24 px area, 3 px in from the inside edge, so the
      chevron (12x8 image) is centred 16 px from the field's edge. A rule on ::drop-down is
@@ -910,6 +937,23 @@ void apply(QApplication &app)
   QWidget#utilityRail QToolButton[toggleButton="true"], QWidget#utilityRail QToolButton[toggleButton="true"]:checked { background: transparent; border-color: transparent; }
   QFrame#utilityRailDivider { background: @Border@; border: none; }
   QScrollBar::handle:hover { background: @ScrollHover@; }
+  /* A tool button with a menu (C-P2-52b). InstantPopup draws ::menu-indicator, MenuButtonPopup
+     draws ::menu-button with ::menu-arrow inside it. Without a rule on them Fusion paints a
+     bevelled cell; here both are transparent and borderless and show the combo's chevron. The
+     button's popupMode property is 1 for MenuButtonPopup, 2 for InstantPopup. Section titles
+     and disclosure triangles have no menu and are not touched. */
+  QToolButton::menu-indicator { image: url("CHEVRON_NORMAL"); width: 12px; height: 8px;
+    subcontrol-origin: padding; subcontrol-position: bottom right; right: 2px; bottom: 3px;
+    border: none; background: transparent; }
+  QToolButton::menu-indicator:disabled { image: url("CHEVRON_DISABLED"); }
+  QToolButton[popupMode="1"] { padding-right: 16px; }
+  QToolButton::menu-button { subcontrol-origin: padding; subcontrol-position: right center;
+    width: 16px; border: none; background: transparent; }
+  QToolButton::menu-arrow { image: url("CHEVRON_NORMAL"); width: 12px; height: 8px; }
+  QToolButton::menu-arrow:disabled { image: url("CHEVRON_DISABLED"); }
+  QWidget#toolRail QToolButton[popupMode="1"] { padding-right: 0; }
+  QWidget#toolRail QToolButton::menu-button { width: 10px; }
+  QWidget#toolRail QToolButton::menu-arrow { width: 8px; height: 5px; }
 )"))));
 }
 }  // namespace bts::theme

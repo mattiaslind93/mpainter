@@ -24,6 +24,7 @@
 #include <QFormLayout>
 #include <QFrame>
 #include <QMouseEvent>
+#include <QWheelEvent>
 #include <QScreen>
 #include <QWindow>
 #include <QStyle>
@@ -851,6 +852,151 @@ static void flat_combo_pixels(QApplication &app)
   }
 }
 
+// A plain spin box is the flat field too (C-P2-52a): 28 px, Input fill, 1 px hairline, no
+// up/down cell, divider or dark edge on the right, hover lightens it. Typing, the wheel and
+// stepBy still change the value without buttons.
+static void flat_spin_pixels(QApplication &app)
+{
+  QWidget page;
+  auto *column = new QVBoxLayout(&page);
+  auto *whole = new QSpinBox(&page);
+  auto *real = new QDoubleSpinBox(&page);
+  whole->setRange(0, 11);
+  real->setRange(0, 10);
+  real->setSingleStep(.5);
+  column->addWidget(whole);
+  column->addWidget(real);
+  page.resize(240, 200);
+  page.show();
+  page.activateWindow();
+  app.processEvents();
+  const QColor input(bts::theme::Input);
+  for (QAbstractSpinBox *spin : {static_cast<QAbstractSpinBox *>(whole),
+                                 static_cast<QAbstractSpinBox *>(real)})
+  {
+    qInfo("spin height %d hint %d", spin->height(), spin->sizeHint().height());
+    assert(spin->height() == 28 && "a spin box is 28 px high");
+    assert(spin->buttonSymbols() == QAbstractSpinBox::NoButtons && "no up/down buttons");
+    spin->clearFocus();
+    app.processEvents();
+    const int w = spin->width();
+    const int mid = spin->height() / 2;
+    const QImage image = spin->grab().toImage();
+    for (int x = 8; x < w - 8; ++x)
+      assert(image.pixelColor(x, 4) == input && "no cell, divider or edge inside the field");
+    assert(image.pixelColor(w - 1, mid) == QColor(bts::theme::Border) && "1 px border");
+    assert(image.pixelColor(w - 4, 4) == input && "nothing dark right of the value");
+    spin->setAttribute(Qt::WA_UnderMouse, true);
+    spin->update();
+    app.processEvents();
+    assert(spin->grab().toImage().pixelColor(w - 9, 4) == QColor(bts::theme::Hover) &&
+           "hover lightens the whole field");
+    spin->setAttribute(Qt::WA_UnderMouse, false);
+    spin->update();
+  }
+  whole->setValue(3);
+  whole->stepBy(1);
+  assert(whole->value() == 4 && "stepBy changes the value");
+  real->setValue(2);
+  real->stepBy(-2);
+  assert(real->value() == 1 && "stepBy changes the real value");
+  whole->setValue(5);
+  QWheelEvent wheel(QPointF(20, 10), whole->mapToGlobal(QPointF(20, 10)), QPoint(), QPoint(0, 120),
+                    Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+  QApplication::sendEvent(whole, &wheel);
+  assert(whole->value() == 6 && "the wheel steps the value");
+  whole->findChild<QLineEdit *>()->setText("9");
+  whole->interpretText();
+  assert(whole->value() == 9 && "typing sets the value");
+}
+
+// A tool button with a menu draws the combo's chevron and no bevelled cell (C-P2-52b).
+static void menu_button_pixels(QApplication &app)
+{
+  QWidget page;
+  auto *row = new QHBoxLayout(&page);
+  std::vector<QToolButton *> buttons;
+  for (auto mode : {QToolButton::MenuButtonPopup, QToolButton::InstantPopup}) {
+    auto *button = new QToolButton(&page);
+    button->setText("Add");
+    button->setPopupMode(mode);
+    button->setMenu(new QMenu(button));
+    button->setFixedSize(72, 28);
+    row->addWidget(button);
+    buttons.push_back(button);
+  }
+  page.resize(240, 80);
+  page.show();
+  app.processEvents();
+  const auto differs = [](const QColor &c, const QColor &base) {
+    return std::abs(c.red() - base.red()) + std::abs(c.green() - base.green()) +
+               std::abs(c.blue() - base.blue()) > 60;
+  };
+  for (auto *button : buttons) {
+    const QImage image = button->grab().toImage();
+    const QColor base = image.pixelColor(3, 3);
+    const int w = image.width(), h = image.height();
+    int chevron = 0;
+    // Corners stay the plain fill: a cell would show as a divider or a raised edge up there.
+    for (int x = w - 16; x < w - 2; ++x) {
+      assert(!differs(image.pixelColor(x, 3), base) && "no cell edge along the top");
+      assert(!differs(image.pixelColor(x, h - 3), base) && "no cell edge along the bottom");
+    }
+    for (int y = 3; y < h - 3; ++y)
+      for (int x = w - 18; x < w - 2; ++x)
+        chevron += differs(image.pixelColor(x, y), base);
+    assert(chevron > 6 && "the chevron is drawn at the right end");
+    int divider = 0;
+    for (int x = w - 22; x < w - 18; ++x)
+      for (int y = 6; y < h - 6; ++y)
+        divider += differs(image.pixelColor(x, y), base);
+    assert(divider == 0 && "no divider left of the chevron");
+  }
+}
+
+// The popup list: the row under the pointer is the muted panel selection, not the accent.
+static void combo_popup_selection(QApplication &app)
+{
+  QWidget host;
+  auto *layout = new QVBoxLayout(&host);
+  auto &combo = *new QComboBox(&host);
+  combo.addItems({"Normal", "Overlay", "Multiply"});
+  layout->addWidget(&combo);
+  host.resize(240, 100);
+  host.show();
+  app.processEvents();
+  combo.showPopup();
+  app.processEvents();
+  combo.view()->setCurrentIndex(combo.model()->index(1, 0));
+  app.processEvents();
+  const QImage image = combo.view()->viewport()->grab().toImage();
+  const QRect row = combo.view()->visualRect(combo.model()->index(1, 0));
+  const QColor got = image.pixelColor(row.left() + 3, row.center().y());
+  qInfo("popup selected row %s", qPrintable(got.name()));
+  assert(got != QColor(bts::theme::Accent) && "the selected row is not the accent");
+  assert(got == QColor(bts::theme::SelectionMuted) && "the selected row is the muted tint");
+  combo.hidePopup();
+}
+
+// A disabled combo reads as the Disabled colour of every other disabled field, not Muted.
+static void disabled_combo_text(QApplication &app)
+{
+  QComboBox combo;
+  combo.addItems({"Overlay"});
+  combo.setEnabled(false);
+  combo.resize(120, 28);
+  combo.show();
+  app.processEvents();
+  const QImage image = combo.grab().toImage();
+  int brightest = 0;
+  for (int x = 6; x < combo.width() - 30; ++x)
+    for (int y = 4; y < combo.height() - 4; ++y)
+      brightest = std::max(brightest, image.pixelColor(x, y).red());
+  qInfo("disabled combo text brightest red %d", brightest);
+  assert(brightest > 100 && brightest <= QColor(bts::theme::Disabled).red() + 4 &&
+         "disabled combo text is the Disabled colour");
+}
+
 // flat_field() with the real theme: every kind of control in a Layers-top-like row and a
 // Texture-Sets-like row is 28 px high. The theme's min-height rules used to replace
 // the minimum of setFixedHeight() when the widget was polished, which left combos and
@@ -1526,6 +1672,10 @@ int main(int argc, char **argv)
   layer_row_columns();
   flat_field_heights(app);
   flat_combo_pixels(app);
+  flat_spin_pixels(app);
+  menu_button_pixels(app);
+  combo_popup_selection(app);
+  disabled_combo_text(app);
   popover_fade(app);
   assert(!app.styleSheet().contains('@'));
   assert(app.palette().color(QPalette::Accent) == QColor(bts::theme::Accent));

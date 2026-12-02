@@ -46,6 +46,7 @@
 #include <QTabWidget>
 #include <QTimer>
 #include <cstdio>
+#include <QSpinBox>
 #include <QToolButton>
 #include <functional>
 #include <memory>
@@ -703,6 +704,37 @@ class UiTourDemo final : public QObject {
       tab("Layers");
       settle(150);
       combo_shots(first_visible_combo(tab_page("Layers")), "combo-layers");
+    });
+    // Close-ups for C-P2-52 / C-P3-44: the Divisions spin box, the menu buttons of Layers and
+    // Assets, and a disabled combo, each as its row at the current inspector width.
+    steps.push_back([this] {
+      const auto close_up = [this](QWidget *widget, const QString &name) {
+        if (!widget || !widget->isVisible()) {
+          panel_missing(name, "control not visible");
+          return;
+        }
+        settle(60);
+        save_quiet(widget, name);
+      };
+      tab("Texture Sets");
+      settle(200);
+      QWidget *sets = tab_page("Texture Sets");
+      auto *divisions = w->findChild<QSpinBox *>("displacementSubdivisionCount");
+      close_up(divisions ? divisions->parentWidget() : nullptr, "spin-divisions");
+      QComboBox *disabled = nullptr;
+      if (sets)
+        for (auto *combo : sets->findChildren<QComboBox *>())
+          if (!disabled && !combo->isEnabled() && combo->isVisible() && combo->width() > 40)
+            disabled = combo;
+      close_up(disabled ? disabled->parentWidget() : nullptr, "combo-disabled");
+      tab("Layers");
+      settle(200);
+      auto *paint = w->findChild<QToolButton *>("addPaintLayer");
+      close_up(paint ? paint->parentWidget() : nullptr, "menubutton-layers");
+      tab("Properties");
+      settle(100);
+      auto *import_button = w->findChild<QToolButton *>("importResources");
+      close_up(import_button ? import_button->parentWidget() : nullptr, "menubutton-assets");
     });
     steps.push_back([this] {
       tab("Texture Sets");

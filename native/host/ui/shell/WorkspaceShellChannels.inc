@@ -128,7 +128,7 @@ for (int index = 0; index < 5; ++index) {
   format->setObjectName(QString("channelPrecision%1").arg(index));
   for (auto name : channel_precision_names)
     format->addItem(name);
-  format->setFixedWidth(72);
+  format->setFixedWidth(76);  // 72 left 5 px between "sRGB8" and the chevron (C-P3-46)
   format->setEnabled(true);
   format->setToolTip(
       "Channel evaluation precision; original authoring values are retained. L formats evaluate luminance.");
@@ -168,7 +168,7 @@ connect(ao_format, &QComboBox::currentIndexChanged, this, [this](int format) {
   if (callbacks_.channel_precision_changed)
     callbacks_.channel_precision_changed(5, format);
 });
-ao_format->setFixedWidth(72);
+ao_format->setFixedWidth(76);
 ao_line->addWidget(ao_format);
 auto *remove_ao = new QToolButton(ao_channel_row_);
 remove_ao->setText("−");
@@ -219,7 +219,7 @@ for (int slot = 0; slot < custom_channel_count; ++slot) {
   user_formats_[slot]->setObjectName(QString("userChannelPrecision%1").arg(slot));
   for (auto name : channel_precision_names)
     user_formats_[slot]->addItem(name);
-  user_formats_[slot]->setFixedWidth(72);
+  user_formats_[slot]->setFixedWidth(76);
   layout->addWidget(user_formats_[slot]);
   connect(user_formats_[slot], &QComboBox::currentIndexChanged, this, [this, slot](int value) {
     if (callbacks_.user_precision_changed)
