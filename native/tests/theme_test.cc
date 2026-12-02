@@ -284,9 +284,11 @@ static void responsive_metrics()
   }
   assert(g::responsive(g::kMinPanelWidth).trailing == 16);
   // The field never shrinks, and while it grows it never sits still for more than
-  // 12 px (a padding step holds it for 8 px, the 4 px step quantum adds 3).
+  // 11 px (a padding step holds it for 8 px, the 4 px step quantum adds 3). The
+  // check stops where the field reaches kFieldMax; past that it rightly sits still.
   int still = 0;
-  for (int width = g::kMinPanelWidth + 1; width <= 680; ++width) {
+  for (int width = g::kMinPanelWidth + 1; width <= 1400; ++width) {
+    if (g::responsive(width - 1).field_width >= g::kFieldMax) break;
     const int grown = g::responsive(width).field_width - g::responsive(width - 1).field_width;
     assert(grown >= 0);
     still = grown == 0 ? still + 1 : 0;
