@@ -579,6 +579,51 @@ class UiTourDemo final : public QObject {
         return tabs->widget(i);
     return nullptr;
   }
+  static QComboBox *first_visible_combo(QWidget *root)
+  {
+    if (!root)
+      return nullptr;
+    for (auto *combo : root->findChildren<QComboBox *>())
+      if (combo->isVisibleTo(root) && combo->isEnabled() && combo->width() > 40 && combo->count() > 1)
+        return combo;
+    return nullptr;
+  }
+  // One combo in four states at the current inspector width, for the flat-combo check
+  // (C-P2-45): <name>-normal, -hover, -focus, -open (the field with its list open) and
+  // -open-list (the popup window). Each picture is the combo's own row, so the field is
+  // measured at the width the user sees. Hover and focus are set on the widget without
+  // moving the pointer.
+  void combo_shots(QComboBox *combo, const QString &name)
+  {
+    if (!combo) {
+      panel_missing(name, "no visible combo");
+      return;
+    }
+    QWidget *row = combo->parentWidget() ? combo->parentWidget() : combo;
+    w->activateWindow();
+    settle(80);
+    save_quiet(row, name + "-normal");
+    combo->setAttribute(Qt::WA_UnderMouse, true);
+    combo->update();
+    settle(60);
+    save_quiet(row, name + "-hover");
+    combo->setAttribute(Qt::WA_UnderMouse, false);
+    combo->setFocus(Qt::TabFocusReason);
+    combo->update();
+    settle(60);
+    save_quiet(row, name + "-focus");
+    combo->showPopup();
+    settle(400);
+    save_quiet(row, name + "-open");
+    if (QWidget *list = combo->view() ? combo->view()->window() : nullptr; list && list->isVisible())
+      save_quiet(list, name + "-open-list");
+    else
+      panel_missing(name + "-open-list", "popup not visible");
+    combo->hidePopup();
+    settle(100);
+    combo->clearFocus();
+    combo->update();
+  }
   void panel_tour()
   {
     steps.push_back([this] {
@@ -647,6 +692,17 @@ class UiTourDemo final : public QObject {
         panel_missing("props-fill", "FillPanel not found");
       // Layer settings is the layerSettingsTabs widget as the user sees it.
       save_quiet(get<QWidget>("layerSettingsTabs"), "layer-settings");
+    });
+    steps.push_back([this] {
+      tab("Properties");
+      settle(150);
+      combo_shots(first_visible_combo(get<QScrollArea>("propertiesScroll")->widget()), "combo-properties");
+      tab("Texture Sets");
+      settle(150);
+      combo_shots(first_visible_combo(tab_page("Texture Sets")), "combo-texturesets");
+      tab("Layers");
+      settle(150);
+      combo_shots(first_visible_combo(tab_page("Layers")), "combo-layers");
     });
     steps.push_back([this] {
       tab("Texture Sets");

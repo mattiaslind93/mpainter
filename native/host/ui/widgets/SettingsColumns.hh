@@ -29,6 +29,9 @@ inline QLabel *texture_set_heading(const QString &text, QWidget *parent)
 {
   auto *heading = new QLabel(text, parent);
   heading->setObjectName("propertySectionTitle");
+  // Text origin on label_left, like PropertySectionHeading (C-P2-50): no style indent.
+  heading->setIndent(0);
+  heading->setContentsMargins(0, 0, 0, 0);
   return heading;
 }
 
@@ -48,6 +51,26 @@ inline void fit_settings_label(QLabel *label, int width)
     label->setToolTip(QString());
   if (label->width() != width)
     label->setFixedWidth(width);
+}
+
+// The Size row: width combo, Link button, height combo. Link is 64 px and both combos are
+// multiples of 4, so every start edge sits on the 4 px grid; the first combo takes the
+// remainder and the row still ends on `content_width` (C-P3-40).
+inline void fit_size_row(QWidget *row, int content_width)
+{
+  auto *box = row ? row->layout() : nullptr;
+  if (!box || box->count() != 3)
+    return;
+  constexpr int kLinkWidth = 64;
+  const int gaps = 2 * box->spacing();
+  const int available = std::max(0, content_width - kLinkWidth - gaps);
+  const int second = std::max(4, available / 2 / 4 * 4);
+  const int first = std::max(4, available - second);
+  const int widths[3] = {first, kLinkWidth, second};
+  for (int i = 0; i < 3; ++i)
+    if (QWidget *w = box->itemAt(i)->widget();
+        w && (w->minimumWidth() != widths[i] || w->maximumWidth() != widths[i]))
+      w->setFixedWidth(widths[i]);
 }
 
 // `scroll` is the settings scroll area, `scope_root` its widget, `settings` the column of
@@ -110,6 +133,7 @@ inline void apply_settings_columns(QScrollArea *scroll,
                            "uvTileResolution"})
     if (auto *wide = scope_root->findChild<QWidget *>(name))
       wide->setMaximumWidth(m.content_width);
+  fit_size_row(scope_root->findChild<QWidget *>("textureSetSizeRow"), m.content_width);
 }
 
 }  // namespace bts

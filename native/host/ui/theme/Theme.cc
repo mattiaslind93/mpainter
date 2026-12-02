@@ -5,6 +5,9 @@
 #include "MacAppearance.hh"
 #endif
 #include <QApplication>
+#include <QDir>
+#include <QImage>
+#include <QStandardPaths>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QLabel>
@@ -84,25 +87,6 @@ class OptionStyle final : public QProxyStyle {
                      QPainter *painter,
                      const QWidget *widget = nullptr) const override
   {
-    if (element == PE_IndicatorArrowDown && qobject_cast<const QComboBox *>(widget)) {
-      // Rules on ::drop-down or ::down-arrow stop Qt from calling this, so leave them out.
-      const bool enabled = option->state & State_Enabled;
-      const QPointF center = QRectF(option->rect).center();
-      painter->save();
-      painter->setRenderHint(QPainter::Antialiasing);
-      painter->setPen(QPen(QColor(enabled ? ButtonText : Disabled),
-                           1.5,
-                           Qt::SolidLine,
-                           Qt::RoundCap,
-                           Qt::RoundJoin));
-      QPainterPath chevron;
-      chevron.moveTo(center.x() - 3.5, center.y() - 1.5);
-      chevron.lineTo(center.x(), center.y() + 2);
-      chevron.lineTo(center.x() + 3.5, center.y() - 1.5);
-      painter->drawPath(chevron);
-      painter->restore();
-      return;
-    }
     if ((element == PE_PanelMenu || element == PE_FrameMenu) && qobject_cast<const QMenu *>(widget))
     {
       // Paper with a hairline and popover corners. The window is translucent
@@ -515,6 +499,41 @@ class PopoverPolish final : public QObject {
         Qt::QueuedConnection);
   }
 };
+// The combo chevron: 8x5 px of ink, 1.5 px stroke, text colour at 60 % (Disabled colour when
+// disabled), in a 12x8 image drawn at 3x and scaled by the stylesheet. QSS can only take an
+// image from a file, so the two PNGs are written to the cache folder when the theme is applied
+// and the CHEVRON_NORMAL / CHEVRON_DISABLED placeholders are replaced by their paths.
+QString chevron_file(const QString &name, QColor ink)
+{
+  constexpr int Scale = 3;
+  QImage image(12 * Scale, 8 * Scale, QImage::Format_ARGB32_Premultiplied);
+  image.fill(Qt::transparent);
+  {
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.scale(Scale, Scale);
+    painter.setPen(QPen(ink, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    QPainterPath chevron;
+    chevron.moveTo(2, 1.5);
+    chevron.lineTo(6, 6.5);
+    chevron.lineTo(10, 1.5);
+    painter.drawPath(chevron);
+  }
+  const QString folder = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) +
+                         "/theme";
+  QDir().mkpath(folder);
+  const QString path = folder + "/" + name + ".png";
+  image.save(path, "PNG");
+  return QDir::fromNativeSeparators(path);
+}
+QString with_chevrons(QString sheet)
+{
+  QColor normal(Text);
+  normal.setAlphaF(0.6);
+  sheet.replace("CHEVRON_NORMAL", chevron_file("combo-chevron", normal));
+  sheet.replace("CHEVRON_DISABLED", chevron_file("combo-chevron-disabled", QColor(Disabled)));
+  return sheet;
+}
 }  // namespace
 
 QPalette palette()
@@ -572,7 +591,7 @@ void apply(QApplication &app)
   auto menu_palette = palette();
   menu_palette.setColor(QPalette::Window, QColor(Menu));
   app.setPalette(menu_palette, "QMenu");
-  app.setStyleSheet(qss(QString::fromLatin1(R"(
+  app.setStyleSheet(with_chevrons(qss(QString::fromLatin1(R"(
   QWidget { color: @Text@; }
   QDialog, QMessageBox, QMainWindow, QDockWidget, QScrollArea, QStackedWidget {
     background: @Surface@;
@@ -864,7 +883,26 @@ void apply(QApplication &app)
   QToolButton[flatField="true"]:checked { background: @Selection@; border-color: @Selection@; }
   QToolButton[flatField="true"]:disabled, QPushButton[flatField="true"]:disabled {
     color: @Muted@; background: transparent; }
-  QComboBox { background: @MenuButton@; }
+  /* Every QComboBox, flatField or not (hosted panels never set it): the flat
+     28 px field, text 8 px from the left, 28 px on the right for the chevron
+     OptionStyle::drawComplexControl draws. No ::drop-down or ::down-arrow rule:
+     either stops Qt from calling the style. */
+  QComboBox {
+    background: @Input@; color: @Text@; border: 1px solid @Border@; border-radius: @Radius@;
+    min-height: 26px; max-height: 26px; padding: 0 0 0 8px;
+  }
+  QComboBox:hover, QWidget#contextToolbar QComboBox:hover { background: @Hover@; }
+  QComboBox:focus, QWidget#contextToolbar QComboBox:focus { border-color: @Accent@; }
+  QComboBox:disabled { color: @Muted@; background: @Input@; }
+  QComboBox[flatField="true"], QWidget#contextToolbar QComboBox { padding: 0 0 0 8px; }
+  /* The arrow cell is a transparent 24 px area, 3 px in from the inside edge, so the
+     chevron (12x8 image) is centred 16 px from the field's edge. A rule on ::drop-down is
+     what stops Qt from asking the base style (Fusion) for its raised cell and bevel. */
+  QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: right center;
+    width: 24px; margin-right: 3px; border: none; background: transparent; }
+  QComboBox::down-arrow { image: url("CHEVRON_NORMAL"); width: 12px; height: 8px; }
+  QComboBox::down-arrow:disabled { image: url("CHEVRON_DISABLED"); }
+  QComboBox QAbstractItemView { background: @Input@; border-radius: @Radius@; }
   QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: transparent; }
   QWidget#toolRail QToolButton:hover, QWidget#utilityRail QToolButton:hover { background: @Raised@; border-color: @Raised@; }
   QWidget#toolRail QToolButton:checked, QWidget#utilityRail QToolButton:checked { background: @Selection@; border-color: @Selection@; }
@@ -872,6 +910,6 @@ void apply(QApplication &app)
   QWidget#utilityRail QToolButton[toggleButton="true"], QWidget#utilityRail QToolButton[toggleButton="true"]:checked { background: transparent; border-color: transparent; }
   QFrame#utilityRailDivider { background: @Border@; border: none; }
   QScrollBar::handle:hover { background: @ScrollHover@; }
-)")));
+)"))));
 }
 }  // namespace bts::theme

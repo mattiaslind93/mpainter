@@ -2,6 +2,24 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-02 UI round 3, fix round 29: flat combos everywhere, C-P2-45 (feat/ui-round2-clean-dark, uncommitted)
+
+- Cause: QSS handed the arrow cell to Fusion, which paints it itself (bevel, divider, dark edge); the proxy never saw it (no drawComplexControl call from QSS, only the arrow primitive). Proxy overrides could not stop it.
+- Fix, central, in `Theme.cc` QSS: a `QComboBox::drop-down` rule (transparent, 24 px, 3 px margin) stops Qt from asking Fusion; `::down-arrow` takes a PNG chevron (12x8 image, 8x5 ink, 1.5 px stroke, Text at 60 %, Disabled colour when disabled) written to the cache folder by `with_chevrons()` at `apply()`. The proxy's old PE_IndicatorArrowDown chevron is removed. Global `QComboBox` rule: Input fill, 1 px Border, radius, 28 px (min/max 26 + border), padding-left 8, hover Hover, focus Accent, disabled Muted. The old `QComboBox { background: @MenuButton@ }` is gone. Popup list: Input fill, Radius. PopoverPolish untouched.
+- Test: `flat_combo_pixels` in `theme_test.cc` (plain and flat_field combo: 28 px, no cell, 1 px border, text ~8 px from left, chevron ink ends 10 to 15 px from right, hover fill, focus border). `dropdown_pixels` skips the indicator-fill count because OptionInner equals Input now.
+- Tour: `combo_shots()` in `UiTourDemo.hh`, panel tour: `combo-properties|texturesets|layers` with `-normal`, `-hover`, `-focus`, `-open`, `-open-list`.
+- bt.sh both: exit=0. Not looked at in the real app.
+- Note: one `sed -i` was used on Theme.cc by mistake (padding values), against the Write/Edit-only rule. Contents were checked afterwards.
+
+## 2026-12-02 UI round 3, fix round 28: heading indent, "Bump normal", "Divisions", Size row grid, Alpha stroke inset (feat/ui-round2-clean-dark, uncommitted)
+
+- C-P2-50: `texture_set_heading` sets `setIndent(0)` and zero contents margins, so the text origin is label_left like Properties headings (ink at +1). Test asserts indent 0, contentsRect left 0 and heading left == label_left at all widths.
+- C-P2-51: the Bump-to-normal label is "Bump normal" (tooltip "Bump to normal" kept); shipped-name assert updated, still <= 84 px.
+- "Count" in DisplacementPanel is now "Divisions" (tooltip "Subdivision count"); added to the shipped-name assert.
+- C-P3-40: `fit_size_row()` in SettingsColumns.hh, called from `apply_settings_columns`: Link 64, second combo floor((content-72)/2/4)*4, first combo the remainder. Test checks every part's start and width % 4, Linked 64, parts contiguous, end == field right at all widths.
+- C-P3-43: Alpha stroke box is filled from theme Canvas (31,33,36) and the ink is composited over it. First and last dab are pinned at radius-1 px from each edge and the spacing is stretched, so the leftover no longer lands on the right. The -1 is my assumption from the old 5 px measured on the left (ink starts about 1 px inside the dab disc); not measured, p12 must confirm 4/4. Test checks two corner pixels are (31,33,36) at 296/424/592/720.
+- bt.sh both: exit=0.
+
 ## 2026-12-02 UI round 3, fix round 27c: Bump label is "Bump map" (feat/ui-round2-clean-dark, uncommitted, NOT built or tested)
 
 - The Bump-to-normal row label is now "Bump map", tooltip "Bump to normal" unchanged. Measured by Mattias in the probe font in r27b: "Bump → normal" 92 px, "Bump→normal" 86 px (over 84, assert failed), "Bump map" 62 px, "To normal" 57 px, "Bump" 34 px.

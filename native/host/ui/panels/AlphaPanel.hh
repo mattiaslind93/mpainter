@@ -7,6 +7,9 @@
 #include "BrushSettings.hh"
 #include "Performance.hh"
 #include <QCheckBox>
+#include <QColor>
+#include <algorithm>
+#include <cmath>
 #include <QComboBox>
 #include <QSpinBox>
 #include <QSlider>
@@ -302,12 +305,22 @@ class AlphaPanel final : public QWidget {
       const double step = std::max(1., 2 * radius * brush.spacing / 100);
       DynamicStrokeSampler dynamic(0x4254537072657669ULL);
       std::vector<std::pair<double, BrushAlpha>> dabs;
-      for (double center = radius; center < pw - radius + 1e-9; center += step) {
+      // The first and the last dab are pinned so the ink sits the same distance from both
+      // edges (C-P3-43); the dab shape's own soft edge is about one pixel, so the centres
+      // sit a radius minus one pixel inside the box. The spacing is stretched to fit.
+      const double first = radius - ratio;
+      const double last = pw - radius + ratio;
+      const double span = std::max(0., last - first);
+      const int count = std::max(1, int(std::floor(span / step + 1e-9)) + 1);
+      const double pinned_step = count > 1 ? span / (count - 1) : 0.;
+      for (int i = 0; i < count; ++i) {
         auto resolved = alpha;
         if (alpha.kind == AlphaKind::DynamicOutline)
           resolved.dynamic.phase = dynamic.phase(alpha.dynamic);
-        dabs.emplace_back(center, std::move(resolved));
+        dabs.emplace_back(count > 1 ? first + i * pinned_step : (first + last) / 2,
+                          std::move(resolved));
       }
+      const QColor canvas{QString::fromLatin1(bts::theme::Canvas)};
       for (int y = 0; y < ph; ++y)
         for (int x = 0; x < pw; ++x) {
           float coverage = 0;
@@ -318,8 +331,12 @@ class AlphaPanel final : public QWidget {
                                 brush.flow / 100;
             coverage = stamp + coverage * (1 - stamp);
           }
-          const int value = qRound(255 * (.12 + .88 * coverage * brush.stroke_opacity / 100));
-          stroke.setPixel(x, y, qRgb(value, value, value));
+          // Ink over the canvas colour, not over a neutral grey.
+          const double t = std::clamp(double(coverage) * brush.stroke_opacity / 100, 0., 1.);
+          stroke.setPixel(x, y,
+                          qRgb(qRound(canvas.red() + (255 - canvas.red()) * t),
+                               qRound(canvas.green() + (255 - canvas.green()) * t),
+                               qRound(canvas.blue() + (255 - canvas.blue()) * t)));
         }
       stroke_->setPixmap(QPixmap::fromImage(stroke));
       stroke_key_ = stroke_key;

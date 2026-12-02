@@ -92,7 +92,7 @@ DisplacementPanel::DisplacementPanel(QWidget *parent) : QWidget(parent)
   subdivision_->setKeyboardTracking(false);
   subdivision_->setToolTip(
       "Preview and optional displaced mesh export. Allocation is checked against available RAM and VRAM.");
-  add_row("Count", subdivision_, "Subdivision count");
+  add_row("Divisions", subdivision_, "Subdivision count");
   connect(subdivision_, &QSpinBox::valueChanged, this, [this] { publish(); });
   max_length_ = spin("displacementMaxLength", .000001, 1e6, 6, .001);
   max_length_->setEnabled(false);

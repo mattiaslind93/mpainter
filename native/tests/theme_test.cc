@@ -105,7 +105,10 @@ static void dropdown_pixels(QApplication &app)
               text,
               inner);
         assert(text > 10);
-        assert(inner < 20);
+        // The list now has the Input fill of a flat field (C-P2-45), the colour the indicator
+        // fill used to be told apart by, so the count only means something if they differ.
+        if (QColor(bts::theme::OptionInner) != QColor(bts::theme::Input))
+          assert(inner < 20);
       }
       combo.hidePopup();
     }
@@ -774,6 +777,80 @@ static void popover_fade(QApplication &app)
   assert(std::llabs(opens.first_ramp - opens.second_ramp) <= 40);
 }
 
+// Every QComboBox is the flat field of the clean design: Input fill, a hairline, 28 px, no
+// separate arrow cell (the C-P2-45 "Windows 98" button), text 8 px from the left and a thin
+// chevron whose right end is 12 px from the right edge. Checked on a combo without
+// flat_field() too, because hosted panels never set it.
+static void flat_combo_pixels(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  QWidget page;
+  auto *column = new QVBoxLayout(&page);
+  auto *plain = new QComboBox(&page);
+  auto *flat = new QComboBox(&page);
+  for (auto *combo : {plain, flat}) {
+    combo->addItems({"Normal", "Overlay"});
+    column->addWidget(combo);
+  }
+  g::flat_field(flat);
+  page.resize(240, 200);
+  page.show();
+  page.activateWindow();
+  app.processEvents();
+  const QColor input(bts::theme::Input);
+  const auto differs = [&](const QColor &c, const QColor &base) {
+    return std::abs(c.red() - base.red()) + std::abs(c.green() - base.green()) +
+               std::abs(c.blue() - base.blue()) > 60;
+  };
+  for (auto *combo : {plain, flat}) {
+    assert(combo->height() == 28 && "a combo is 28 px high");
+    const int w = combo->width();
+    const int mid = combo->height() / 2;
+    plain->clearFocus();
+    flat->clearFocus();
+    app.processEvents();
+    for (bool enabled : {true, false}) {
+      combo->setEnabled(enabled);
+      app.processEvents();
+      const QImage image = combo->grab().toImage();
+      for (int x = 8; x < w - 8; ++x) {
+        if (image.pixelColor(x, 4) != input) {
+          qInfo("combo fill mismatch enabled=%d flat=%d x=%d/%d got %s want %s", enabled,
+                combo == flat, x, w, qPrintable(image.pixelColor(x, 4).name()),
+                qPrintable(input.name()));
+        }
+        assert(image.pixelColor(x, 4) == input && "no arrow cell: fill, divider or edge");
+      }
+      assert(image.pixelColor(w - 1, mid) == QColor(bts::theme::Border) && "1 px border");
+      int text_left = -1, chevron_right = -1;
+      for (int x = 2; x < w - 2; ++x)
+        for (int y = 7; y < combo->height() - 7; ++y)
+          if (differs(image.pixelColor(x, y), input)) {
+            if (x < w / 2 && text_left < 0)
+              text_left = x;
+            if (x > w / 2)
+              chevron_right = x;
+          }
+      assert(text_left >= 8 && text_left <= 12 && "text starts about 8 px from the left");
+      assert(chevron_right >= w - 15 && chevron_right <= w - 10 &&
+             "chevron ink ends about 12 px from the right");
+    }
+    combo->setEnabled(true);
+    combo->setAttribute(Qt::WA_UnderMouse, true);
+    combo->update();
+    app.processEvents();
+    assert(combo->grab().toImage().pixelColor(w - 9, 4) == QColor(bts::theme::Hover) &&
+           "hover lightens the whole field, arrow area included");
+    combo->setAttribute(Qt::WA_UnderMouse, false);
+    combo->setFocus(Qt::TabFocusReason);
+    app.processEvents();
+    if (combo->hasFocus())
+      assert(combo->grab().toImage().pixelColor(w / 2, 0) == QColor(bts::theme::Accent) &&
+             "focus draws the accent border");
+    combo->clearFocus();
+  }
+}
+
 // flat_field() with the real theme: every kind of control in a Layers-top-like row and a
 // Texture-Sets-like row is 28 px high. The theme's min-height rules used to replace
 // the minimum of setFixedHeight() when the widget was polished, which left combos and
@@ -1180,6 +1257,8 @@ static void settings_columns(QApplication &app)
   auto *layout = new QVBoxLayout(settings);
   layout->setContentsMargins(10, 10, 10, 10);
   layout->setSpacing(8);
+  auto *heading = bts::texture_set_heading("Size", settings);
+  layout->addWidget(heading);
   auto *size_row = new QWidget(settings);
   size_row->setObjectName("textureSetSizeRow");
   auto *size_layout = new QHBoxLayout(size_row);
@@ -1243,7 +1322,8 @@ static void settings_columns(QApplication &app)
     }
     std::fflush(stdout);
     // The short names the shell ships in its settings rows (WorkspaceShellChannels.inc).
-    for (const char *shipped : {"Normal mix", "AO mixing", "Bump map", "UV padding"}) {
+    for (const char *shipped :
+         {"Normal mix", "AO mixing", "Bump normal", "UV padding", "Divisions"}) {
       const QString text = QString::fromUtf8(shipped);
       assert(!text.contains(QChar(0x2026)) && "a shell settings label is not elided");
       assert(probe->fontMetrics().horizontalAdvance(text) <= g::kLabelWidth &&
@@ -1268,7 +1348,28 @@ static void settings_columns(QApplication &app)
       assert(x + w->width() == right && "ends on the field's right edge");
       assert(w->width() <= (field ? g::kFieldMax : g::kFieldMax + m.label_width + g::kButtonGap));
     };
+    assert(heading->indent() == 0 && heading->contentsRect().left() == 0 &&
+           left_of(heading) == m.label_left &&
+           "a Texture Sets heading's text starts on label_left, not 4 px in");
     edge(size_row, "size row", false);
+    {
+      const int row_left = left_of(size_row);
+      int edge_x = row_left;
+      for (QWidget *w : {static_cast<QWidget *>(width_combo), static_cast<QWidget *>(link),
+                         static_cast<QWidget *>(height_combo)}) {
+        const int x = left_of(w);
+        std::printf("settings %d: size row part x %d w %d\n", width, x, w->width());
+        assert(x % g::kGrid == 0 && w->width() % g::kGrid == 0 &&
+               "size row parts start and end on the 4 px grid");
+        assert(x == edge_x && "size row parts follow each other");
+        edge_x = x + w->width();
+        if (w == static_cast<QWidget *>(link))
+          assert(w->width() == 64 && "Linked is 64 px");
+        edge_x += g::kButtonGap;
+      }
+      assert(left_of(height_combo) + height_combo->width() == right &&
+             "the size row ends on the field's right edge");
+    }
     edge(configure, "add or remove channels", false);
     edge(displacement->findChild<QPushButton *>("displacementRestoreDefaults"),
          "restore defaults", false);
@@ -1319,7 +1420,7 @@ static void alpha_stroke_width(QApplication &app)
   bts::PropertyGrid grid(&scroll, body);
   panel->synchronize(bts::BrushSettings{});
   app.processEvents();
-  for (int width : {296, 720}) {
+  for (int width : {296, 424, 592, 720}) {
     scroll.resize(width, 800);
     app.processEvents();
     grid.apply_width(scroll.viewport()->width());
@@ -1337,6 +1438,10 @@ static void alpha_stroke_width(QApplication &app)
     const QPixmap pixmap = stroke->pixmap();
     assert(!pixmap.isNull() && pixmap.deviceIndependentSize().toSize() == stroke->size() &&
            "the stroke is rendered at the box's size, not stretched from 200x40");
+    const QImage image = pixmap.toImage();
+    assert(image.pixelColor(0, 0) == QColor(31, 33, 36) &&
+           image.pixelColor(image.width() - 1, image.height() - 1) == QColor(31, 33, 36) &&
+           "the stroke box is the canvas colour where no dab reaches");
   }
 }
 
@@ -1420,6 +1525,7 @@ int main(int argc, char **argv)
   side_padding_rows(app);
   layer_row_columns();
   flat_field_heights(app);
+  flat_combo_pixels(app);
   popover_fade(app);
   assert(!app.styleSheet().contains('@'));
   assert(app.palette().color(QPalette::Accent) == QColor(bts::theme::Accent));
