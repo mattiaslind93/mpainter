@@ -14,12 +14,14 @@
 #include <QFrame>
 #include <QMouseEvent>
 #include <QScreen>
+#include <QWindow>
 #include <QStyle>
 #include <QImage>
 #include <QPropertyAnimation>
 #include <QTextStream>
 #include <QTimer>
 #include <cstdio>
+#include <chrono>
 #include <cstdlib>
 #include <memory>
 #include <utility>
@@ -466,7 +468,8 @@ static void wait_ms(int ms)
   loop.exec();
 }
 // BTS_POPOVER_TRACE=1 prints every Move, Resize, Show, ShowToParent and Polish
-// the popup gets, with its geometry and the ms since showPopup(), plus the
+// the popup gets, with its geometry and a monotonic time in microseconds (the
+// same clock as the "polish" lines from PopoverPolish), plus the
 // geometry of the combo's popup container once showPopup() returns.
 class PopupTrace final : public QObject {
  public:
@@ -488,8 +491,23 @@ class PopupTrace final : public QObject {
     }
     if (name && object == popup_) {
       const QRect g = popup_->geometry();
-      std::fprintf(stderr, "trace %s +%lldms %s geometry x=%d y=%d w=%d h=%d\n", tag_,
-                   (long long)clock_.elapsed(), name, g.x(), g.y(), g.width(), g.height());
+      const long long us = std::chrono::duration_cast<std::chrono::microseconds>(
+                               std::chrono::steady_clock::now().time_since_epoch())
+                               .count();
+      std::fprintf(stderr, "trace %s %lldus %s geometry x=%d y=%d w=%d h=%d\n", tag_, us, name,
+                   g.x(), g.y(), g.width(), g.height());
+      if (event->type() == QEvent::Move) {
+        const QRect f = popup_->frameGeometry();
+        const QWindow *w = popup_->windowHandle();
+        const QRect wg = w ? w->geometry() : QRect();
+        const QMargins m = w ? w->frameMargins() : QMargins();
+        std::fprintf(stderr,
+                     "trace %s   Move pos=%d,%d frame=%d,%d %dx%d window=%d,%d %dx%d "
+                     "margins l=%d t=%d r=%d b=%d\n",
+                     tag_, popup_->pos().x(), popup_->pos().y(), f.x(), f.y(), f.width(),
+                     f.height(), wg.x(), wg.y(), wg.width(), wg.height(), m.left(), m.top(),
+                     m.right(), m.bottom());
+      }
     }
     return false;
   }
@@ -674,20 +692,12 @@ static void popover_fade(QApplication &app)
     combo.hidePopup();
     return;
   }
-  // The 40-item list is as tall as the screen. Qt's showPopup (popup branch)
-  // clamps it to the screen and puts it at the screen top (y 0), and
-  // PopoverPolish clamps again to the same rectangle, so product code asks for
-  // y 0 on every open. On the first open the offscreen platform has been seen to
-  // leave the freshly created native window 2 px lower (y 2, same size) after
-  // PopoverPolish's last set; that happens only when the popup is exactly as tall
-  // as the screen and is not something product code can see. So the tall list
-  // must keep size and x, and may differ in y by at most that 2 px; the short
-  // list, which fits on the screen, must be identical (BTS_POPOVER_TRACE=1
-  // prints the events behind this).
+  // The 40-item list is as tall as the screen. Every open must end on the same
+  // rectangle: PopoverPolish settles it and keeps it through the fade even when
+  // the platform moves the freshly created native window afterwards (C-P3-30).
+  // BTS_POPOVER_TRACE=1 prints the events behind it.
   const PopoverOpens tall = sample_two_opens(app, combo, dir, "first", "second", csv);
-  assert(tall.first_geometry.size() == tall.second_geometry.size());
-  assert(tall.first_geometry.x() == tall.second_geometry.x());
-  assert(std::abs(tall.first_geometry.y() - tall.second_geometry.y()) <= 2);
+  assert(tall.first_geometry == tall.second_geometry);
   const PopoverOpens opens = sample_two_opens(app, short_combo, dir, "short_first", "short_second",
                                               csv);
   assert(opens.first_geometry == opens.second_geometry);

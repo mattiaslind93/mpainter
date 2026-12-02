@@ -26,6 +26,10 @@
 #include <QStyleOption>
 #include <QPainter>
 #include <QPainterPath>
+#include <QWindow>
+#include <QDateTime>
+#include <chrono>
+#include <cstdio>
 #include <limits>
 
 namespace bts::theme {
@@ -305,6 +309,11 @@ class PopoverPolish final : public QObject {
   bool eventFilter(QObject *object, QEvent *event) override
   {
     const auto type = event->type();
+    if (type == QEvent::Move) {
+      if (object->isWidgetType())
+        keep_settled(static_cast<QWidget *>(object));
+      return false;
+    }
     if (type != QEvent::Polish && type != QEvent::Show && type != QEvent::Hide)
       return false;
     auto *widget = qobject_cast<QWidget *>(object);
@@ -335,6 +344,73 @@ class PopoverPolish final : public QObject {
   }
 
  private:
+  // BTS_POPOVER_TRACE=1: one line per step, with a monotonic time in microseconds
+  // (the same clock as the trace in theme_test) so the order of Qt's moves and
+  // the settle turns can be read off.
+  static bool tracing()
+  {
+    static const bool on = qEnvironmentVariableIntValue("BTS_POPOVER_TRACE") != 0;
+    return on;
+  }
+  static long long now_us()
+  {
+    return std::chrono::duration_cast<std::chrono::microseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+  }
+  static void trace(const char *what, const QWidget *widget, int turn = -1)
+  {
+    if (!tracing())
+      return;
+    const QRect g = widget->geometry();
+    std::fprintf(stderr, "polish %lldus %s turn=%d geometry x=%d y=%d w=%d h=%d popoverShown=%d,%d\n",
+                 now_us(), what, turn, g.x(), g.y(), g.width(), g.height(),
+                 widget->property("popoverShown").toRect().x(),
+                 widget->property("popoverShown").toRect().y());
+  }
+  // The rectangle settle_combo ended on is final while the popup fades in: a later
+  // Move that only changes the position (the platform window applying its frame
+  // margin once the native window exists, scroller arrows) is put back, so every
+  // open of one list ends on the same rectangle (C-P3-30). A resize, or a popup
+  // that is not in its first 250 ms, is left alone. Setting the guard property
+  // keeps the put-back from re-entering.
+  static void keep_settled(QWidget *widget)
+  {
+    if (!widget->isWindow() || !widget->isVisible())
+      return;
+    const QVariant settled = widget->property("popoverSettled");
+    if (!settled.isValid() || widget->property("popoverRestoring").toBool())
+      return;
+    const qint64 age = QDateTime::currentMSecsSinceEpoch() -
+                       widget->property("popoverSettledAt").toLongLong();
+    if (age > 250)
+      return;
+    const QRect want = settled.toRect();
+    const QRect now = widget->geometry();
+    if (now == want)
+      return;
+    if (tracing()) {
+      std::fprintf(stderr,
+                   "polish %lldus late Move x=%d y=%d size %dx%d (settled %d,%d %dx%d) pos=%d,%d "
+                   "frame=%d,%d %dx%d window=%d,%d margins=%d,%d,%d,%d\n",
+                   now_us(), now.x(), now.y(), now.width(), now.height(), want.x(), want.y(),
+                   want.width(), want.height(), widget->pos().x(), widget->pos().y(),
+                   widget->frameGeometry().x(), widget->frameGeometry().y(),
+                   widget->frameGeometry().width(), widget->frameGeometry().height(),
+                   widget->windowHandle() ? widget->windowHandle()->geometry().x() : -1,
+                   widget->windowHandle() ? widget->windowHandle()->geometry().y() : -1,
+                   widget->windowHandle() ? widget->windowHandle()->frameMargins().left() : -1,
+                   widget->windowHandle() ? widget->windowHandle()->frameMargins().top() : -1,
+                   widget->windowHandle() ? widget->windowHandle()->frameMargins().right() : -1,
+                   widget->windowHandle() ? widget->windowHandle()->frameMargins().bottom() : -1);
+    }
+    if (now.size() != want.size())
+      return;
+    widget->setProperty("popoverRestoring", true);
+    widget->setGeometry(want);
+    widget->setProperty("popoverRestoring", false);
+    trace("restored", widget);
+  }
   static QPropertyAnimation *fade_of(QWidget *widget)
   {
     auto *fade = widget->findChild<QPropertyAnimation *>("popoverFade",
@@ -356,6 +432,7 @@ class PopoverPolish final : public QObject {
                                                              Qt::FindDirectChildrenOnly))
       fade->stop();
     widget->setProperty("popoverArmed", false);
+    widget->setProperty("popoverSettled", QVariant());
     widget->setWindowOpacity(reduce_motion() ? 1.0 : 0.0);
   }
   static void arm(QWidget *widget)
@@ -374,6 +451,8 @@ class PopoverPolish final : public QObject {
     // after show (scroller arrows and the frame margin land once the popup is
     // polished), the later ones were not (C-P3-30).
     widget->setProperty("popoverShown", widget->geometry());
+    widget->setProperty("popoverSettled", QVariant());
+    trace("arm", widget);
     defer_start(widget, fade, 3);
   }
   // A combo popup that Qt only nudged after show() (same size, other position) goes
@@ -416,7 +495,9 @@ class PopoverPolish final : public QObject {
           widget->ensurePolished();
           if (auto *layout = widget->layout())
             layout->activate();
+          trace("settle before", widget, 3 - turns_left);
           settle_combo(widget);
+          trace("settle after", widget, 3 - turns_left);
           const QRect seen = widget->property("popoverGeometry").toRect();
           if (widget->geometry() != seen && turns_left > 0) {
             widget->setProperty("popoverGeometry", widget->geometry());
@@ -424,6 +505,11 @@ class PopoverPolish final : public QObject {
             return;
           }
           widget->setProperty("popoverArmed", false);
+          if (widget->inherits("QComboBoxPrivateContainer")) {
+            widget->setProperty("popoverSettled", widget->geometry());
+            widget->setProperty("popoverSettledAt", QDateTime::currentMSecsSinceEpoch());
+          }
+          trace("fade start", widget);
           fade->start();
         },
         Qt::QueuedConnection);
