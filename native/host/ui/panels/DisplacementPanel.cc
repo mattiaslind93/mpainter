@@ -40,8 +40,8 @@ DisplacementPanel::DisplacementPanel(QWidget *parent) : QWidget(parent)
   const auto add_row = [&](const QString &text, QWidget *field) {
     auto *label = new QLabel(text, fields_);
     label->setProperty("settingsLabel", true);
-    if (qobject_cast<QAbstractSpinBox *>(field))
-      field->setFixedHeight(theme::grid::kControlH);
+    if (qobject_cast<QAbstractSpinBox *>(field) || qobject_cast<QComboBox *>(field))
+      theme::grid::flat_field(field);
     form->addRow(label, field);
   };
   auto *source = new QComboBox(fields_);

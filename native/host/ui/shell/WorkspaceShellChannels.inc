@@ -370,7 +370,7 @@ for (auto *button : scope_root->findChildren<QToolButton *>()) {
 for (auto *button : scope_root->findChildren<QPushButton *>())
   bts::theme::grid::flat_field(button);
 for (auto *edit : user_names_)
-  edit->setFixedHeight(bts::theme::grid::kControlH);
+  bts::theme::grid::flat_field(edit);
 const auto apply_settings_columns = [settings_scroll, settings, tile_layout, settings_layout] {
   namespace g = bts::theme::grid;
   const int pane = settings_scroll->width();

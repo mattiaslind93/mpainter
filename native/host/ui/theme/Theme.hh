@@ -308,9 +308,12 @@ inline int cap_lift(const QFont &font, int height)
   return (height - digits) % 2 != 0 ? 1 : 0;
 }
 // A 28 px field in the flat look of the Properties and toolbar controls: Input
-// fill, 1 px Border hairline, kControlRadius. The theme's QSS rule for
-// [flatField="true"] (Theme.cc) drops the native min-height that made combos and
-// buttons 22 px tall; the height is stated here. Call before the widget is shown.
+// fill, 1 px Border hairline, kControlRadius. Works for combos, line edits, spin
+// boxes and buttons. The theme's QSS rule for [flatField="true"] (Theme.cc) states
+// min-height and max-height too: any QSS min-/max-height makes QStyleSheetStyle
+// overwrite the widget's own minimum/maximum height at polish, so setFixedHeight
+// alone left the minimum at the theme's 20 px and the widget at its 22 px size
+// hint. Call before the widget is shown.
 inline void flat_field(QWidget *widget)
 {
   widget->setProperty("flatField", true);

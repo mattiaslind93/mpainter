@@ -14,6 +14,7 @@ auto *set_header = header(texture_panel, "Texture sets");
 auto *set_settings = new QToolButton(set_header);
 set_settings->setObjectName("textureSetListSettings");
 set_settings->setText("Settings");
+bts::theme::grid::flat_field(set_settings);
 set_settings->setToolTip("Texture Sets settings");
 set_header->layout()->addWidget(set_settings);
 texture_layout->addWidget(set_header);

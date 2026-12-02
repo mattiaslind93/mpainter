@@ -465,7 +465,7 @@ void ShaderController::rows()
       auto *shader = new QPushButton(row);
       shader->setObjectName("textureSetShader");
       shader->setFlat(true);
-      shader->setFixedHeight(theme::grid::kControlH);
+      theme::grid::flat_field(shader);
       line->addWidget(label, 1);
       line->addWidget(shader);
       list->setItemWidget(item, row);

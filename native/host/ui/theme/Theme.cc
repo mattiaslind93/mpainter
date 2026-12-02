@@ -749,21 +749,26 @@ void apply(QApplication &app)
   QWidget#contextToolbar QPushButton#openReferenceImageButton:hover { background: @Hover@; }
   QWidget#contextToolbar QPushButton#openReferenceImageButton:pressed { background: @Input@; }
   QWidget#contextToolbar QComboBox:focus { border-color: @Accent@; }
-  /* The same flat 28 px field for a combo or button outside the toolbar and the
-     Properties grid (Layers, Texture Sets): theme::grid::flat_field() sets the
-     property and the height, this drops the native min-height. */
-  QComboBox[flatField="true"] {
-    min-height: 0; background: @Input@; border: 1px solid @Border@;
-    border-radius: @Radius@; padding: 0 8px;
-  }
-  QComboBox[flatField="true"]:focus { border-color: @Accent@; }
-  /* "Main shader" in a Texture Sets row: 28 px, not the QPushButton rule's 20 px of
-     content plus padding and frame (C-P2-35). */
-  QPushButton#textureSetShader { min-height: 0; padding: 0 12px; }
+  /* The same flat 28 px field for a control outside the toolbar and the Properties
+     grid (Layers, Texture Sets): theme::grid::flat_field() sets the property.
+     The height is stated here, not only with setFixedHeight(): a stylesheet's
+     min-height or max-height makes QStyleSheetStyle::setGeometry() call
+     setMinimumHeight/setMaximumHeight on the widget at polish, which overwrote
+     the fixed height's minimum (the theme's min-height: 20px made every combo
+     22 px, C-P2-33/34). min and max 26 px plus the 1 px border on each side is
+     28 px == theme::grid::kControlH, and no vertical padding adds to it. */
+  QComboBox[flatField="true"], QLineEdit[flatField="true"], QAbstractSpinBox[flatField="true"],
   QToolButton[flatField="true"], QPushButton[flatField="true"] {
-    min-height: 0; background: @Input@; color: @Text@; border: 1px solid @Border@;
+    min-height: 26px; max-height: 26px; background: @Input@; border: 1px solid @Border@;
     border-radius: @Radius@; padding: 0 8px;
   }
+  QAbstractSpinBox[flatField="true"], QLineEdit[flatField="true"] { padding: 0 4px; }
+  QAbstractSpinBox[flatField="true"] QLineEdit { padding: 0; min-height: 0; }
+  QComboBox[flatField="true"]:focus, QLineEdit[flatField="true"]:focus,
+  QAbstractSpinBox[flatField="true"]:focus { border-color: @Accent@; }
+  /* "Main shader" in a Texture Sets row is a flat field too (C-P2-35). */
+  QPushButton#textureSetShader { min-height: 26px; max-height: 26px; padding: 0 12px; }
+  QToolButton[flatField="true"], QPushButton[flatField="true"] { color: @Text@; }
   QToolButton[flatField="true"]:hover, QPushButton[flatField="true"]:hover { background: @Hover@; }
   QToolButton[flatField="true"]:pressed, QPushButton[flatField="true"]:pressed { background: @Input@; }
   QToolButton[flatField="true"]:checked { background: @Selection@; border-color: @Selection@; }
