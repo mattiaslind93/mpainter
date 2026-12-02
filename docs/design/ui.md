@@ -556,6 +556,15 @@ forces it on and `0` forces it off. A paint application is judged on whether
 the brush keeps up with the hand; interface animation must not compete for the
 same frame budget.
 
+Popups (menus, combo lists, the toolbar overflow) share one fade in
+`PopoverPolish` (`Theme.cc`). The window is at opacity 0 from Polish and from
+every Hide, the fade is armed on Show and starts one event-loop turn later, so
+the first mapped frame is invisible and the geometry is final; a Hide stops it
+and resets to 0, so open, close, open starts clean. Qt's own combo, menu and
+tooltip effects are off in `theme::apply()`, because they ran a second
+animation on top. A popup outside the three kinds opts in with
+`setProperty("popover", true)`.
+
 ---
 
 ## 9. Writing

@@ -274,17 +274,31 @@ class SliderHitFilter final : public QObject {
     return true;
   }
 };
-// Menus, combo box lists and tooltips are paper on a translucent window, so
-// their corners can be rounded (10 px). Menus and combo lists fade in over
-// 110 ms and vanish at once (clean-design popoverIn / popoverOut). Only the
-// popup's own window opacity moves: nothing under it repaints.
+// Menus, combo box lists, the toolbar's overflow popup (property "popover") and
+// tooltips. Menus and tooltips are paper on a translucent window, so their
+// corners can be rounded (10 px). Menus, combo lists and marked popups fade in
+// over 110 ms and vanish at once (clean-design popoverIn / popoverOut). One
+// animation per popup, on the window's opacity only, so nothing under it
+// repaints.
+//
+// Order matters, because a popup that is mapped at full opacity for one frame
+// flashes before the fade starts:
+//  - Polish (before the native window exists) and Hide leave the popup at
+//    opacity 0, so the window is created and every later mapping happens
+//    invisible;
+//  - Show only arms the fade, and the fade starts one event-loop turn later,
+//    after the popup has its final geometry and its first frame is queued;
+//  - Hide stops the fade, so open, close, open starts from 0 again and never
+//    from wherever the last fade stopped.
+// Qt's own scroll and fade effects are switched off in apply(); they ran a
+// second animation (a pixmap copy of the popup) on top of this one.
 class PopoverPolish final : public QObject {
  public:
   explicit PopoverPolish(QObject *parent) : QObject(parent) {}
   bool eventFilter(QObject *object, QEvent *event) override
   {
     const auto type = event->type();
-    if (type != QEvent::Polish && type != QEvent::Show)
+    if (type != QEvent::Polish && type != QEvent::Show && type != QEvent::Hide)
       return false;
     auto *widget = qobject_cast<QWidget *>(object);
     if (!widget || !widget->isWindow())
@@ -292,24 +306,32 @@ class PopoverPolish final : public QObject {
     const bool menu = qobject_cast<QMenu *>(widget) != nullptr;
     const bool combo = widget->inherits("QComboBoxPrivateContainer");
     const bool tip = widget->inherits("QTipLabel");
-    if (!menu && !combo && !tip)
+    const bool marked = widget->property("popover").toBool();
+    if (!menu && !combo && !tip && !marked)
       return false;
     if (type == QEvent::Polish) {
       if ((menu || tip) && !widget->testAttribute(Qt::WA_TranslucentBackground) &&
           !widget->testAttribute(Qt::WA_WState_Created))
         widget->setAttribute(Qt::WA_TranslucentBackground);
+      if (!tip)
+        rest(widget);
       return false;
     }
     if (tip)
       return false;
-    auto *fade = widget->findChild<QPropertyAnimation *>("popoverFade",
-                                                         Qt::FindDirectChildrenOnly);
-    if (reduce_motion()) {
-      if (fade)
-        fade->stop();
-      widget->setWindowOpacity(1.0);
+    if (type == QEvent::Hide) {
+      rest(widget);
       return false;
     }
+    arm(widget);
+    return false;
+  }
+
+ private:
+  static QPropertyAnimation *fade_of(QWidget *widget)
+  {
+    auto *fade = widget->findChild<QPropertyAnimation *>("popoverFade",
+                                                         Qt::FindDirectChildrenOnly);
     if (!fade) {
       fade = new QPropertyAnimation(widget, "windowOpacity", widget);
       fade->setObjectName("popoverFade");
@@ -318,10 +340,38 @@ class PopoverPolish final : public QObject {
       fade->setStartValue(0.0);
       fade->setEndValue(1.0);
     }
+    return fade;
+  }
+  // Hidden or about to be: no fade running, and the next mapping starts clear.
+  static void rest(QWidget *widget)
+  {
+    if (auto *fade = widget->findChild<QPropertyAnimation *>("popoverFade",
+                                                             Qt::FindDirectChildrenOnly))
+      fade->stop();
+    widget->setProperty("popoverArmed", false);
+    widget->setWindowOpacity(reduce_motion() ? 1.0 : 0.0);
+  }
+  static void arm(QWidget *widget)
+  {
+    auto *fade = fade_of(widget);
     fade->stop();
+    if (reduce_motion()) {
+      widget->setWindowOpacity(1.0);
+      return;
+    }
     widget->setWindowOpacity(0.0);
-    fade->start();
-    return false;
+    widget->setProperty("popoverArmed", true);
+    QMetaObject::invokeMethod(
+        fade,
+        [widget = QPointer<QWidget>(widget), fade = QPointer<QPropertyAnimation>(fade)] {
+          // Closed again before this turn, or an earlier call already started it.
+          if (!widget || !fade || !widget->isVisible() ||
+              !widget->property("popoverArmed").toBool())
+            return;
+          widget->setProperty("popoverArmed", false);
+          fade->start();
+        },
+        Qt::QueuedConnection);
   }
 };
 }  // namespace
@@ -371,6 +421,11 @@ void apply(QApplication &app)
 #endif
   app.installEventFilter(new SliderHitFilter(&app));
   app.installEventFilter(new PopoverPolish(&app));
+  // PopoverPolish is the only popup animation. Qt's own combo scroll, menu
+  // scroll and fade, and tooltip effects each run a second one on top of it.
+  for (auto effect : {Qt::UI_AnimateCombo, Qt::UI_AnimateMenu, Qt::UI_FadeMenu,
+                      Qt::UI_AnimateTooltip, Qt::UI_FadeTooltip})
+    QApplication::setEffectEnabled(effect, false);
   app.setStyle(new OptionStyle);
   app.setPalette(palette());
   auto menu_palette = palette();

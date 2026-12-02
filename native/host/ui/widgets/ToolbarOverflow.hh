@@ -35,19 +35,17 @@ class ToolbarOverflow : public QObject {
         toolbar_(toolbar),
         layout_(layout),
         more_(more),
-        popup_(new QFrame(toolbar, Qt::Popup | Qt::FramelessWindowHint)),
-        fade_(new QPropertyAnimation(popup_, "windowOpacity", this))
+        popup_(new QFrame(toolbar, Qt::Popup | Qt::FramelessWindowHint))
   {
     popup_->setObjectName("contextToolbarOverflow");
     // A popover, not a window: a rounded panel painted in eventFilter on a
-    // transparent window, 8 px inside, and a 110 ms fade in (clean-design).
-    // Style sheet backgrounds are not drawn on a translucent top-level on macOS.
+    // transparent window, 8 px inside. Style sheet backgrounds are not drawn on a
+    // translucent top-level on macOS. The fade is the theme's: the "popover"
+    // property hands the popup to PopoverPolish (Theme.cc), the same code as
+    // menus and combo lists, so all popups open the same way.
     popup_->setAttribute(Qt::WA_TranslucentBackground);
+    popup_->setProperty("popover", true);
     popup_->installEventFilter(this);
-    fade_->setDuration(110);
-    fade_->setEasingCurve(QEasingCurve::OutCubic);
-    fade_->setStartValue(0.0);
-    fade_->setEndValue(1.0);
     popup_layout_ = new QVBoxLayout(popup_);
     popup_layout_->setContentsMargins(8, 8, 8, 8);
     popup_layout_->setSpacing(theme::Space);
@@ -232,19 +230,13 @@ class ToolbarOverflow : public QObject {
           at.x(), area.left(), std::max(area.left(), area.right() + 1 - popup_->width())));
     }
     popup_->move(at);
-    fade_->stop();
-    const bool still = theme::reduce_motion();
-    popup_->setWindowOpacity(still ? 1.0 : 0.0);
     popup_->show();
-    if (!still)
-      fade_->start();
   }
 
   QWidget *toolbar_;
   QHBoxLayout *layout_;
   QToolButton *more_;
   QFrame *popup_;
-  QPropertyAnimation *fade_;
   QVBoxLayout *popup_layout_ = nullptr;
   std::vector<Entry> entries_;
   bool pending_ = false;

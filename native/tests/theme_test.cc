@@ -6,6 +6,15 @@
 #include "LevelsRampEditor.hh"
 #include "CompareRampEditor.hh"
 #include <QApplication>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QFile>
+#include <QImage>
+#include <QPropertyAnimation>
+#include <QTextStream>
+#include <QTimer>
+#include <vector>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QAbstractItemView>
@@ -319,6 +328,137 @@ static void responsive_rows(QApplication &app)
   assert(place(labels[1]) == 12 && place(fields[1]) == 100 && fields[1]->width() == 148);
 }
 
+// Popups open through one fade (PopoverPolish): opacity 0 on the first sample,
+// rising without a step back to 1 inside ~110 ms, the popup's geometry the same
+// in every sample, Qt's own effects off, one animation object, and the same
+// ramp again after a rapid open-close-open. BTS_POPOVER_FRAMES_DIR=<dir> writes
+// each sample as a PNG (the popup over the surface colour at its opacity) and
+// popover.csv with (t_ms, opacity, x, y, w, h).
+struct PopoverSample {
+  qint64 t_ms;
+  double opacity;
+  QRect geometry;
+};
+static void wait_ms(int ms)
+{
+  QEventLoop loop;
+  QTimer::singleShot(ms, &loop, &QEventLoop::quit);
+  loop.exec();
+}
+static std::vector<PopoverSample> sample_popup(QComboBox &combo, int span_ms, const QString &dir,
+                                               const QString &tag, QTextStream *csv)
+{
+  std::vector<PopoverSample> samples;
+  QElapsedTimer clock;
+  clock.start();
+  combo.showPopup();
+  QWidget *popup = combo.view()->window();
+  const auto take = [&] {
+    samples.push_back({clock.elapsed(), popup->windowOpacity(), popup->geometry()});
+    if (dir.isEmpty())
+      return;
+    const auto &sample = samples.back();
+    QImage frame(popup->size(), QImage::Format_ARGB32_Premultiplied);
+    frame.fill(QColor(bts::theme::Surface));
+    QPainter painter(&frame);
+    painter.setOpacity(sample.opacity);
+    painter.drawPixmap(0, 0, popup->grab());
+    painter.end();
+    frame.save(QDir(dir).filePath(QString("%1_%2.png").arg(tag).arg(samples.size() - 1, 3, 10,
+                                                                       QChar('0'))));
+    if (csv)
+      *csv << tag << ',' << sample.t_ms << ',' << sample.opacity << ',' << sample.geometry.x()
+           << ',' << sample.geometry.y() << ',' << sample.geometry.width() << ','
+           << sample.geometry.height() << '\n';
+  };
+  take();
+  QTimer timer;
+  QEventLoop loop;
+  QObject::connect(&timer, &QTimer::timeout, [&] {
+    take();
+    if (clock.elapsed() >= span_ms)
+      loop.quit();
+  });
+  timer.start(8);
+  loop.exec();
+  return samples;
+}
+static void check_ramp(const std::vector<PopoverSample> &samples)
+{
+  assert(samples.size() > 10);
+  assert(samples.front().opacity == 0.0);
+  qint64 reached = -1;
+  for (size_t i = 0; i < samples.size(); ++i) {
+    if (i > 0)
+      assert(samples[i].opacity >= samples[i - 1].opacity);
+    assert(samples[i].geometry == samples.front().geometry);
+    if (reached < 0 && samples[i].opacity >= 1.0)
+      reached = samples[i].t_ms;
+  }
+  assert(samples.back().opacity == 1.0);
+  assert(reached >= 0 && reached <= 150);
+}
+static void popover_fade(QApplication &app)
+{
+  assert(!QApplication::isEffectEnabled(Qt::UI_AnimateCombo));
+  assert(!QApplication::isEffectEnabled(Qt::UI_AnimateMenu));
+  assert(!QApplication::isEffectEnabled(Qt::UI_FadeMenu));
+  assert(!QApplication::isEffectEnabled(Qt::UI_FadeTooltip));
+  QDialog dialog;
+  QGridLayout layout(&dialog);
+  QComboBox combo;
+  for (int i = 0; i < 40; ++i)  // long enough to scroll
+    combo.addItem(QString("Item %1").arg(i));
+  combo.setCurrentIndex(12);
+  layout.addWidget(&combo);
+  dialog.resize(320, 100);
+  dialog.show();
+  app.processEvents();
+  const QString dir = qEnvironmentVariable("BTS_POPOVER_FRAMES_DIR");
+  QFile csv_file;
+  QTextStream csv;
+  if (!dir.isEmpty()) {
+    QDir().mkpath(dir);
+    csv_file.setFileName(QDir(dir).filePath("popover.csv"));
+    const bool opened = csv_file.open(QIODevice::WriteOnly | QIODevice::Text);
+    assert(opened);
+    csv.setDevice(&csv_file);
+    csv << "open,t_ms,opacity,x,y,w,h\n";
+  }
+  if (bts::theme::reduce_motion()) {
+    combo.showPopup();
+    assert(combo.view()->window()->windowOpacity() == 1.0);
+    combo.hidePopup();
+    return;
+  }
+  QWidget *popup = nullptr;
+  const auto first = sample_popup(combo, 260, dir, "first", dir.isEmpty() ? nullptr : &csv);
+  popup = combo.view()->window();
+  check_ramp(first);
+  assert(popup->findChildren<QPropertyAnimation *>(QString(), Qt::FindDirectChildrenOnly).size() ==
+         1);
+  assert(popup->findChild<QPropertyAnimation *>("popoverFade", Qt::FindDirectChildrenOnly));
+  // Open, close, open at 20 ms: each open starts from 0, never from where the
+  // last one stopped, and the close leaves the window at 0 for the next mapping.
+  combo.hidePopup();
+  app.processEvents();
+  assert(popup->windowOpacity() == 0.0);
+  for (int cycle = 0; cycle < 3; ++cycle) {
+    combo.showPopup();
+    assert(popup->windowOpacity() == 0.0);
+    wait_ms(20);
+    combo.hidePopup();
+    assert(popup->windowOpacity() == 0.0);
+    wait_ms(20);
+  }
+  const auto second = sample_popup(combo, 260, dir, "second", dir.isEmpty() ? nullptr : &csv);
+  check_ramp(second);
+  assert(second.front().geometry == first.front().geometry);
+  assert(popup->findChildren<QPropertyAnimation *>(QString(), Qt::FindDirectChildrenOnly).size() ==
+         1);
+  combo.hidePopup();
+}
+
 int main(int argc, char **argv)
 {
   QApplication app(argc, argv);
@@ -328,6 +468,7 @@ int main(int argc, char **argv)
   indicator_gallery(app);
   responsive_metrics();
   responsive_rows(app);
+  popover_fade(app);
   assert(!app.styleSheet().contains('@'));
   assert(app.palette().color(QPalette::Accent) == QColor(bts::theme::Accent));
   assert(app.palette().color(QPalette::Disabled, QPalette::Text) == QColor(bts::theme::Disabled));
