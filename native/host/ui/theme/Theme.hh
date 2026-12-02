@@ -325,6 +325,21 @@ inline void flat_field(QWidget *widget)
   widget->setProperty("flatField", true);
   widget->setFixedHeight(kControlH);
 }
+// Caps every growing combo, spin box and line edit that is a direct child of `row`
+// at `width`, so a QFormLayout of label+field rows ends on the field's right edge
+// and not on line_right (C-P3-34). Fixed-width columns (min == max) keep their width.
+inline void cap_fields(QWidget *row, int width)
+{
+  for (QObject *child : row->children()) {
+    auto *field = qobject_cast<QWidget *>(child);
+    if (!field || !(field->inherits("QComboBox") || field->inherits("QAbstractSpinBox") ||
+                    field->inherits("QLineEdit")))
+      continue;
+    if (field->minimumWidth() == field->maximumWidth())
+      continue;
+    field->setMaximumWidth(width);
+  }
+}
 }  // namespace grid
 inline constexpr int RemoveColumnPx = 28;
 // A colour swatch states its own size: a small filled rectangle, which is how

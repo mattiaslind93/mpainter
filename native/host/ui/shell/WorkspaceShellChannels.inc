@@ -408,9 +408,15 @@ const auto apply_settings_columns = [settings_scroll, scope_root, settings, tile
     // The choice beside a label starts on field_left and ends on the field's right
     // edge, at most kFieldMax wide, like the Properties fields (C-P3-34). The 28 px
     // button column and the right margin stay empty past it.
-    if (auto *row_widget = label->parentWidget())
+    if (auto *row_widget = label->parentWidget()) {
       if (auto *choice = row_widget->findChild<QComboBox *>(QString(), Qt::FindDirectChildrenOnly))
         choice->setMaximumWidth(wide.field_width);
+      // A form of several label+field rows (Displacement) has no row widget per
+      // field: every growing combo and spin box in it takes the same cap. Fixed-width
+      // columns (min == max) keep their width.
+      if (qobject_cast<QFormLayout *>(row_widget->layout()))
+        g::cap_fields(row_widget, wide.field_width);
+    }
   }
 };
 new bts::ResizeHook(settings_scroll->viewport(), apply_settings_columns);

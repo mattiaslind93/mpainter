@@ -389,6 +389,83 @@ class UiTourDemo final : public QObject {
     }
     settle(50);
   }
+  // The panel in place in the Properties column (C-P2-41): the Properties tab, the panel
+  // and its ancestors shown, every sibling at each level hidden (the paint-mode brush
+  // stack, the other effect panels, the other sections; labels stay), then the whole
+  // propertiesScroll content grabbed. Everything is put back afterwards.
+  void hosted_shot(QWidget *panel, const QString &name)
+  {
+    tab("Properties");
+    apply_inspector_width();
+    settle(100);
+    auto *scroll = w->findChild<QScrollArea *>("propertiesScroll");
+    if (!scroll || !scroll->widget()) {
+      panel_missing(name, "propertiesScroll not found");
+      return;
+    }
+    if (!scroll->widget()->isAncestorOf(panel)) {
+      panel_missing(name, "panel is not inside propertiesScroll");
+      return;
+    }
+    struct Saved {
+      QWidget *widget;
+      bool hidden;
+      int max_height;
+    };
+    std::vector<Saved> saved;
+    const auto remember = [&](QWidget *widget) {
+      saved.push_back({widget, widget->isHidden(), widget->maximumHeight()});
+    };
+    for (QWidget *up = panel; up && up != scroll->viewport(); up = up->parentWidget()) {
+      remember(up);
+      QWidget *parent = up->parentWidget();
+      if (!parent || up == scroll->widget())
+        continue;
+      for (QObject *child : parent->children()) {
+        auto *sibling = qobject_cast<QWidget *>(child);
+        if (!sibling || sibling == up || qobject_cast<QLabel *>(sibling) ||
+            sibling->isWindow() || sibling->isHidden())
+          continue;
+        remember(sibling);
+      }
+    }
+    // Siblings were remembered visible, ancestors as they were: show the chain, hide the rest.
+    for (const auto &item : saved) {
+      QWidget *widget = item.widget;
+      const bool on_chain = widget == panel || widget->isAncestorOf(panel);
+      if (on_chain) {
+        if (item.hidden)
+          widget->setVisible(true);
+        if (item.max_height == 0)
+          widget->setMaximumHeight(QWIDGETSIZE_MAX);
+      }
+      else
+        widget->setVisible(false);
+    }
+    for (auto it = saved.rbegin(); it != saved.rend(); ++it) {
+      it->widget->ensurePolished();
+      if (it->widget->layout())
+        it->widget->layout()->activate();
+    }
+    settle(150);
+    if (panel->width() < 20 || panel->height() < 8)
+      panel_missing(name, "panel has no size in the column");
+    else
+      save_quiet(name, [scroll] { return grab_inner(scroll); });
+    for (auto it = saved.rbegin(); it != saved.rend(); ++it) {
+      if (it->max_height == 0)
+        it->widget->setMaximumHeight(it->max_height);
+      it->widget->setVisible(!it->hidden);
+    }
+    settle(50);
+  }
+  template<class T> void hosted_panel_shot(const QString &name)
+  {
+    if (auto *panel = find_panel<T>())
+      hosted_shot(panel, "props-hosted-" + name);
+    else
+      panel_missing("props-hosted-" + name, "not found in the workspace");
+  }
   // BTS_UI_TOUR_WARP_CHAIN=1: one stderr line per widget from the Warp panel up to the
   // window, to see which ancestor drops heightForWidth. Diagnostic only.
   static void dump_warp_chain(QWidget *panel)
@@ -546,6 +623,13 @@ class UiTourDemo final : public QObject {
       panel_shot<StencilPanel>("stencil");
       panel_shot<AlphaPanel>("alpha");
       panel_shot<WarpPanel>("warp");
+    });
+    steps.push_back([this] {
+      hosted_panel_shot<LevelsPanel>("levels");
+      hosted_panel_shot<FilterPanel>("filter");
+      hosted_panel_shot<CompareMaskPanel>("comparemask");
+      hosted_panel_shot<WarpPanel>("warp");
+      hosted_panel_shot<MaskGeneratorPanel>("maskgenerator");
     });
     steps.push_back([this] {
       tab("Properties");

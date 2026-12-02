@@ -2,7 +2,12 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
-## 2026-12-02 UI round 3, fix round 22: Texture Sets list, Tiling, chips, culling, Alpha, Mesh maps (feat/ui-round2-clean-dark, uncommitted)
+## 2026-12-02 UI round 3, fix round 24: Displacement field cap, hosted panel shots (feat/ui-round2-clean-dark, uncommitted)
+
+- C-P3-34: the Displacement form (QFormLayout, no row widget per field) now gets the AO-mixing cap. `theme::grid::cap_fields()` limits growing combos, spin boxes and line edits to `field_width` (at most 480); fixed-width columns (min == max, the 74 px precision columns) are skipped. `apply_settings_columns` calls it for any settingsLabel whose parent holds a QFormLayout. `form_fields_capped` in the theme test checks 296, 444, 720 and 1200 on a mimic form, not the real panel or shell. Not verified in the app.
+- C-P2-41 (harness only): new tour step `props-hosted-{levels,filter,comparemask,warp,maskgenerator}`. It shows the panel's ancestor chain on the Properties tab, hides every non-label sibling at each level (brush stack, other effect panels, other sections), and grabs the propertiesScroll content. The loose `panel-*` shots stay. Not run.
+
+## 2026-12-02 UI round 3, fix round 22/23b: Texture Sets list, Tiling, chips, culling, Alpha, Mesh maps (9b340f8 and earlier)
 
 - C-P2-35 (round 23b): the fit now runs synchronously from real row hints (`TextureSetListFit.hh`), before the splitter applies its first size, and the Texture Sets pane starts at the fitted height instead of 120. Cause: the 0-timer fit ran after `setSizes({120, 600})`, so the stretch-1 list shrank to about 67 px. The theme test asserts two rows are at least 72 px plus frame and the second button (y 74, 28 px) fits. Not verified in the app.
 - C-P2-35 (round 22, superseded): the Texture Sets panel is fixed to header + whole list rows (`setFixedHeight`, was only capped), so the splitter under it cannot hand the list 66 px for two 36 px rows. I could not measure why the list ended at y 100; the splitter is the only thing in the code that can shrink a fixed-height list. Not verified in the app, and no test (the shell is not in the theme test).

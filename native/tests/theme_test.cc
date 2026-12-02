@@ -1082,10 +1082,69 @@ static void texture_set_list_fit()
   assert(fit::panel_height(header, list, 4, 2, 2, 100) == 2 + header + 4 + list + 2 + 4 + 100);
 }
 
+// C-P3-34: a form of label+field rows (the Displacement panel) hangs on the same field
+// column as AO mixing. After cap_fields() every growing field is at most kFieldMax wide
+// and ends on the field's right edge, not on line_right; a fixed 74 px column is left alone.
+static void form_fields_capped(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  QWidget holder;
+  auto *outer = new QVBoxLayout(&holder);
+  outer->setContentsMargins(0, 0, 0, 0);
+  auto *rows = new QWidget(&holder);
+  auto *form = new QFormLayout(rows);
+  form->setContentsMargins(0, 0, 0, 0);
+  form->setHorizontalSpacing(g::kButtonGap);
+  form->setRowWrapPolicy(QFormLayout::DontWrapRows);
+  form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+  std::vector<QLabel *> labels;
+  const auto add = [&](const QString &text, QWidget *field) {
+    auto *label = new QLabel(text, rows);
+    labels.push_back(label);
+    g::flat_field(field);
+    form->addRow(label, field);
+  };
+  auto *combo = new QComboBox(rows);
+  combo->addItem("Displacement");
+  add("Source channel", combo);
+  auto *spin = new QDoubleSpinBox(rows);
+  add("Scale (scene units)", spin);
+  auto *count = new QSpinBox(rows);
+  add("Subdivision count", count);
+  auto *fixed = new QComboBox(rows);
+  fixed->setFixedWidth(74);
+  add("Precision", fixed);
+  outer->addWidget(rows);
+  holder.resize(g::kMinPanelWidth, 400);
+  holder.show();
+  app.processEvents();
+  for (int width : {296, 444, 720, 1200}) {
+    const auto wide = g::responsive(width, 132);
+    holder.resize(width, 400);
+    outer->setContentsMargins(wide.label_left, 0, width - wide.line_right, 0);
+    for (auto *label : labels)
+      label->setFixedWidth(wide.label_width);
+    g::cap_fields(rows, wide.field_width);
+    app.processEvents();
+    for (QWidget *field : {static_cast<QWidget *>(combo), static_cast<QWidget *>(spin),
+                           static_cast<QWidget *>(count)}) {
+      const int left = field->mapTo(&holder, QPoint(0, 0)).x();
+      std::printf("form field %d: x %d..%d (field %d..%d line_right %d)\n", width, left,
+                  left + field->width(), wide.field_left, wide.field_left + wide.field_width,
+                  wide.line_right);
+      assert(field->width() <= g::kFieldMax && "a form field is at most kFieldMax wide");
+      assert(left + field->width() <= wide.field_left + wide.field_width &&
+             "a form field ends on the field's right edge, not on line_right");
+    }
+    assert(fixed->width() == 74 && "a fixed column keeps its width");
+  }
+}
+
 int main(int argc, char **argv)
 {
   QApplication app(argc, argv);
   bts::theme::apply(app);
+  form_fields_capped(app);
   texture_set_list_fit();
   hosted_rows_on_grid(app);
   mesh_maps_columns(app);
