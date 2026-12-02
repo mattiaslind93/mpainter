@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "NumericLocale.hh"
 #include "DisplacementPanel.hh"
+#include "Theme.hh"
+#include <QAbstractSpinBox>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -27,12 +29,27 @@ DisplacementPanel::DisplacementPanel(QWidget *parent) : QWidget(parent)
   fields_ = new QWidget(this);
   auto *form = new QFormLayout(fields_);
   form->setContentsMargins(0, 0, 0, 0);
+  // Labels on the panel's label line, every field on one column from the same x
+  // to the right line: the owner fixes the label width (property settingsLabel,
+  // WorkspaceShellChannels.inc), the form keeps the 4 px gap (C-P2-34).
+  form->setHorizontalSpacing(theme::grid::kButtonGap);
+  form->setVerticalSpacing(theme::grid::kRowGap);
+  form->setRowWrapPolicy(QFormLayout::DontWrapRows);
+  form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+  form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+  const auto add_row = [&](const QString &text, QWidget *field) {
+    auto *label = new QLabel(text, fields_);
+    label->setProperty("settingsLabel", true);
+    if (qobject_cast<QAbstractSpinBox *>(field))
+      field->setFixedHeight(theme::grid::kControlH);
+    form->addRow(label, field);
+  };
   auto *source = new QComboBox(fields_);
   source->setObjectName("displacementSource");
   source->addItem("Displacement");
   source->setToolTip(
       "Bump changes shading only; geometry uses the independent Displacement channel.");
-  form->addRow("Source channel", source);
+  add_row("Source channel", source);
   const auto spin = [&](const char *name, double low, double high, int decimals, double step) {
     auto *control = new bts::NumericSpinBox(fields_);
     control->setObjectName(name);
@@ -49,11 +66,11 @@ DisplacementPanel::DisplacementPanel(QWidget *parent) : QWidget(parent)
     strength->set_trim_zeros(true);  // 1.0, not 1.00000 (C-P3-6)
     strength_ = strength;
   }
-  form->addRow("Scale (scene units)", strength_);
+  add_row("Scale (scene units)", strength_);
   midlevel_ = spin("displacementMidlevel", 0, 1, 4, .5);
   midlevel_->setToolTip(
       "Neutral height: 0 for signed/black-neutral maps (default), 0.5 for middle-gray maps. Explicit legacy project values are preserved.");
-  form->addRow("Neutral / Midlevel", midlevel_);
+  add_row("Neutral / Midlevel", midlevel_);
   mode_ = new QComboBox(fields_);
   mode_->setObjectName("displacementSubdivisionMode");
   mode_->addItem("Uniform", 0);
@@ -62,7 +79,7 @@ DisplacementPanel::DisplacementPanel(QWidget *parent) : QWidget(parent)
   auto *item = static_cast<QStandardItemModel *>(mode_->model())->item(2);
   item->setToolTip(
       "Object-space approximation: choose a uniform linear subdivision level from the longest original edge / Max Length. EEVEE has no adaptive tessellation. Allocation is checked against available RAM and VRAM.");
-  form->addRow("Subdivision mode", mode_);
+  add_row("Subdivision mode", mode_);
   connect(mode_, &QComboBox::currentIndexChanged, this, [this] { publish(); });
   subdivision_ = new QSpinBox(fields_);
   subdivision_->setObjectName("displacementSubdivisionCount");
@@ -70,13 +87,13 @@ DisplacementPanel::DisplacementPanel(QWidget *parent) : QWidget(parent)
   subdivision_->setKeyboardTracking(false);
   subdivision_->setToolTip(
       "Preview and optional displaced mesh export. Allocation is checked against available RAM and VRAM.");
-  form->addRow("Subdivision count", subdivision_);
+  add_row("Subdivision count", subdivision_);
   connect(subdivision_, &QSpinBox::valueChanged, this, [this] { publish(); });
   max_length_ = spin("displacementMaxLength", .000001, 1e6, 6, .001);
   max_length_->setEnabled(false);
   max_length_->setToolTip(
       "Target edge length in object-space scene units. The longest original edge determines a uniform level; the native modifier level range and available RAM/VRAM determine feasibility.");
-  form->addRow("Max length", max_length_);
+  add_row("Max length", max_length_);
   auto *hint = new QLabel(
       "Displacement needs a dense mesh. Preview and optional displaced mesh export use this subdivision; UVs interpolate linearly without smoothing. Original geometry, picking, baking and base mesh export are retained.",
       fields_);

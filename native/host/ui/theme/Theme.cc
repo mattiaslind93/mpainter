@@ -736,6 +736,7 @@ void apply(QApplication &app)
   }
   QToolButton[flatField="true"]:hover, QPushButton[flatField="true"]:hover { background: @Hover@; }
   QToolButton[flatField="true"]:pressed, QPushButton[flatField="true"]:pressed { background: @Input@; }
+  QToolButton[flatField="true"]:checked { background: @Selection@; border-color: @Selection@; }
   QToolButton[flatField="true"]:disabled, QPushButton[flatField="true"]:disabled {
     color: @Muted@; background: transparent; }
   QComboBox { background: @MenuButton@; }

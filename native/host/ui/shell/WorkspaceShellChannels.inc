@@ -50,6 +50,7 @@ connect(resolution, &QComboBox::currentIndexChanged, this, [this](int index) {
     callbacks_.texture_resolution_changed(resolution_->itemData(index).toInt());
 });
 auto *dimensions = new QHBoxLayout;
+dimensions->setSpacing(bts::theme::grid::kButtonGap);
 resolution_lock_ = new QToolButton(settings);
 resolution_lock_->setObjectName("textureSetSizeLock");
 resolution_lock_->setCheckable(true);
@@ -78,7 +79,7 @@ connect(resolution_height_, &QComboBox::currentIndexChanged, this, [this](int in
     callbacks_.texture_height_changed(resolution_height_->itemData(index).toInt());
 });
 auto *channels_header = new QWidget(settings);
-auto *channels_header_layout = row(channels_header);
+auto *channels_header_layout = row(channels_header, 0);
 channels_header_layout->addWidget(new QLabel("Channels", channels_header));
 channels_header_layout->addStretch();
 auto *configure_channels = new QAction("Add or remove channels…", channels_header);
@@ -114,7 +115,7 @@ for (int index = 0; index < 5; ++index) {
   auto *channel_row = new QWidget(channel_container);
   channel_rows_[index] = channel_row;
   channel_row->setFixedHeight(30);
-  auto *line = row(channel_row);
+  auto *line = row(channel_row, 0);
   line->addWidget(new QLabel(channel_names[index], channel_row), 1);
   auto *format = new QComboBox(channel_row);
   channel_formats_[index] = format;
@@ -150,7 +151,7 @@ connect(ao_add_action_, &QAction::triggered, this, [this] {
 });
 ao_channel_row_ = new QWidget(channel_container);
 ao_channel_row_->setFixedHeight(30);
-auto *ao_line = row(ao_channel_row_);
+auto *ao_line = row(ao_channel_row_, 0);
 ao_line->addWidget(new QLabel("Ambient occlusion", ao_channel_row_), 1);
 auto *ao_format = new QComboBox(ao_channel_row_);
 channel_formats_[5] = ao_format;
@@ -199,7 +200,7 @@ for (int slot = 0; slot < custom_channel_count; ++slot) {
   auto *line = new QWidget(channel_container);
   user_rows_[slot] = line;
   line->setFixedHeight(30);
-  auto *layout = row(line);
+  auto *layout = row(line, 0);
   user_names_[slot] = new QLineEdit(line);
   user_names_[slot]->setObjectName(QString("userChannelName%1").arg(slot));
   user_names_[slot]->setMaxLength(std::numeric_limits<int>::max());
@@ -246,15 +247,17 @@ displacement_panel_->changed = [this](const auto &state) {
 };
 auto *normal_row = new QWidget(settings);
 normal_row->setObjectName("normalMixingRow");
-auto *normal_layout = row(normal_row);
-normal_layout->addWidget(new QLabel("Normal mixing", normal_row));
+auto *normal_layout = row(normal_row, 0);
+auto *normal_label = new QLabel("Normal mixing", normal_row);
+normal_label->setProperty("settingsLabel", true);
+normal_layout->addWidget(normal_label);
 normal_mixing_ = new QComboBox(normal_row);
 normal_mixing_->setObjectName("normalMixing");
 normal_mixing_->setToolTip(
     "How the tangent Normal map combines with the normal derived from grayscale Bump.");
 normal_mixing_->addItem("Replace", 1);
 normal_mixing_->addItem("Combine", 0);
-normal_layout->addWidget(normal_mixing_);
+normal_layout->addWidget(normal_mixing_, 1);
 settings_layout->addWidget(normal_row);
 normal_row->hide();
 connect(normal_mixing_, &QComboBox::currentIndexChanged, this, [this](int) {
@@ -262,7 +265,7 @@ connect(normal_mixing_, &QComboBox::currentIndexChanged, this, [this](int) {
     callbacks_.normal_mixing_changed(normal_mixing_->currentData().toInt());
 });
 auto *ao_mixing_row = new QWidget(settings);
-auto *ao_mixing_layout = row(ao_mixing_row);
+auto *ao_mixing_layout = row(ao_mixing_row, 0);
 // Short labels and combos that never shrink below their longest choice: at
 // 1440 x 932 the long labels squeezed "Smooth (Sobel)" to "Smooth (Sobe"
 // (C-P3-13). The full wording is in each row's tooltip.
@@ -271,7 +274,9 @@ const auto settings_choice = [](QWidget *row_widget, QComboBox *combo, const QSt
   combo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
   combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 };
-ao_mixing_layout->addWidget(new QLabel("AO mixing", ao_mixing_row));
+auto *ao_mixing_label = new QLabel("AO mixing", ao_mixing_row);
+ao_mixing_label->setProperty("settingsLabel", true);
+ao_mixing_layout->addWidget(ao_mixing_label);
 ao_mixing_ = new QComboBox(ao_mixing_row);
 ao_mixing_->setObjectName("ambientOcclusionMixing");
 ao_mixing_->addItem("Replace", 1);
@@ -284,8 +289,10 @@ connect(ao_mixing_, &QComboBox::currentIndexChanged, this, [this](int) {
     callbacks_.ao_mixing_changed(ao_mixing_->currentData().toInt());
 });
 auto *bump_method_row = new QWidget(settings);
-auto *bump_method_layout = row(bump_method_row);
-bump_method_layout->addWidget(new QLabel("Bump to normal", bump_method_row));
+auto *bump_method_layout = row(bump_method_row, 0);
+auto *bump_method_label = new QLabel("Bump to normal", bump_method_row);
+bump_method_label->setProperty("settingsLabel", true);
+bump_method_layout->addWidget(bump_method_label);
 bump_method_ = new QComboBox(bump_method_row);
 bump_method_->setObjectName("heightNormalMethod");
 bump_method_->setToolTip(
@@ -300,8 +307,10 @@ connect(bump_method_, &QComboBox::currentIndexChanged, this, [this](int) {
     callbacks_.bump_method_changed(bump_method_->currentData().toInt());
 });
 auto *padding_row = new QWidget(settings);
-auto *padding_layout = row(padding_row);
-padding_layout->addWidget(new QLabel("UV padding", padding_row));
+auto *padding_layout = row(padding_row, 0);
+auto *padding_label = new QLabel("UV padding", padding_row);
+padding_label->setProperty("settingsLabel", true);
+padding_layout->addWidget(padding_label);
 padding_control_ = new QComboBox(padding_row);
 padding_control_->setObjectName("uvPaddingMode");
 padding_control_->addItems({"2D Space Neighbor", "3D Space Neighbor"});
@@ -344,11 +353,50 @@ for (auto *choice : scope_root->findChildren<QComboBox *>()) {
   choice->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   choice->setMinimumContentsLength(6);
 }
-// Wider tab, more side padding on the settings; the channel rows sit inside the
-// padded column, so their right-aligned format combos follow its edge.
-auto *settings_padding = new bts::SidePadding(settings_scroll->viewport());
-settings_padding->add(tile_layout);
-settings_padding->add(settings_layout);
+// One left line (label_left) and one right line (line_right) for every row of the
+// settings: Size, Channels, the channel rows, Displacement, AO mixing, Bump to
+// normal, UV padding, Mesh maps (C-P2-34). The rows have no margins of their own;
+// the two layouts' side margins put the column where theme::grid::responsive() has
+// it for the pane's width, whatever the viewport loses to a scrollbar. Every combo
+// and button is the flat 28 px field; label+combo rows share one field column, as
+// far in as the widest label needs (settingsLabel).
+for (auto *combo : scope_root->findChildren<QComboBox *>())
+  bts::theme::grid::flat_field(combo);
+for (auto *button : scope_root->findChildren<QToolButton *>()) {
+  bts::theme::grid::flat_field(button);
+  if (button->objectName().startsWith("remove") || button->objectName() == "addChannel")
+    button->setFixedWidth(bts::theme::grid::kButtonSize);
+}
+for (auto *button : scope_root->findChildren<QPushButton *>())
+  bts::theme::grid::flat_field(button);
+for (auto *edit : user_names_)
+  edit->setFixedHeight(bts::theme::grid::kControlH);
+const auto apply_settings_columns = [settings_scroll, settings, tile_layout, settings_layout] {
+  namespace g = bts::theme::grid;
+  const int pane = settings_scroll->width();
+  auto *viewport = settings_scroll->viewport();
+  if (pane <= 0 || viewport->width() <= 0)
+    return;
+  int widest = g::kLabelWidth;
+  const auto labels = settings->findChildren<QLabel *>();
+  for (auto *label : labels)
+    if (label->property("settingsLabel").toBool())
+      widest = std::max(widest, label->sizeHint().width());
+  const auto m = g::responsive(pane);
+  const auto wide = g::responsive(pane, widest);
+  const int x0 = viewport->mapTo(settings_scroll, QPoint(0, 0)).x();
+  const int left = std::max(0, m.label_left - x0);
+  const int right = std::max(0, x0 + viewport->width() - m.line_right);
+  for (auto *layout : {tile_layout, settings_layout}) {
+    const QMargins now = layout->contentsMargins();
+    if (now.left() != left || now.right() != right)
+      layout->setContentsMargins(left, now.top(), right, now.bottom());
+  }
+  for (auto *label : labels)
+    if (label->property("settingsLabel").toBool() && label->width() != wide.label_width)
+      label->setFixedWidth(wide.label_width);
+};
+new bts::ResizeHook(settings_scroll->viewport(), apply_settings_columns);
 texture_page->addWidget(settings_scroll);
 texture_page->setStretchFactor(0, 0);
 texture_page->setStretchFactor(1, 1);
