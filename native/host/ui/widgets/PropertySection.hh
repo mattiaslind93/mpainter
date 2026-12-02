@@ -46,6 +46,17 @@ class PropertySectionClip final : public QWidget {
   {
     return {rows_->minimumSizeHint().width(), 0};
   }
+  // The rows can wrap (a QFormLayout puts fields under a label that leaves them no room), so
+  // their height depends on the width. With a fixed vertical policy the sizeHint alone is the
+  // unwrapped height and the wrapped rows overlapped (Warp at 296 px).
+  bool hasHeightForWidth() const override
+  {
+    return true;
+  }
+  int heightForWidth(int width) const override
+  {
+    return std::min(natural_height(width), maximumHeight());
+  }
 
  protected:
   void resizeEvent(QResizeEvent *event) override
@@ -65,9 +76,11 @@ class PropertySectionClip final : public QWidget {
  private:
   void place_rows()
   {
-    const int natural = rows_->hasHeightForWidth() ? rows_->heightForWidth(width()) :
-                                                     rows_->sizeHint().height();
-    rows_->setGeometry(0, 0, width(), std::max(natural, height()));
+    rows_->setGeometry(0, 0, width(), std::max(natural_height(width()), height()));
+  }
+  int natural_height(int width) const
+  {
+    return rows_->hasHeightForWidth() ? rows_->heightForWidth(width) : rows_->sizeHint().height();
   }
   QWidget *rows_;
 };
