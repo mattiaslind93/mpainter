@@ -64,6 +64,10 @@ class MaskGeneratorPanel final : public QWidget {
     controls_ = new QWidget(this);
     auto *form = new QFormLayout(controls_);
     form->setContentsMargins(0, 0, 0, 0);
+    // The Light direction row (label plus three number fields) is wider than the
+    // narrowest Properties column; it then takes a line for the label and one for
+    // the fields instead of being cut off at the right ("Light direction (worl").
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     channel_ = new QComboBox(controls_);
     channel_->setObjectName("generatorChannel");
     form->addRow("Channel", channel_);
