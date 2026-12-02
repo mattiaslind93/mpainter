@@ -737,6 +737,9 @@ void apply(QApplication &app)
   QListWidget::item:hover { background: @Paper@; }
   QListWidget::item:selected:hover { background: @SelectionMuted@; }
   QListWidget#layerStack::item { padding: 0; border-radius: 0; }
+  /* The row widget carries its own insets (apply_texture_set_columns), so the item itself
+     adds none: a 1 px border and 4 px padding would push the content 5 px off the column lines. */
+  QListWidget#textureSets::item { padding: 0; border: none; }
   QListWidget#shelfCategories { border: none; border-right: 1px solid @Separator@; font-size: 10px; }
   QListWidget#shelfCategories::item { min-height: 18px; }
   QPlainTextEdit { background: @Input@; color: @Text@; border: 1px solid @Border@; }
