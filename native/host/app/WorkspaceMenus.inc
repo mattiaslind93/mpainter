@@ -147,6 +147,10 @@ if (workspace) {
     menu->addAction(channel_library_action);
     button->setMenu(menu);
     button->setPopupMode(QToolButton::MenuButtonPopup);
+    // The compact control is the folder icon and the combo chevron. Clear the "Import" label set
+    // for the 90 px size, or its clipped remainder shows as a dot left of the chevron.
+    button->setText(QString());
+    button->setToolButtonStyle(Qt::ToolButtonIconOnly);
     button->setFixedSize(38, 24);
   }
   auto *edit_menu = new QMenu("&Edit", workspace);

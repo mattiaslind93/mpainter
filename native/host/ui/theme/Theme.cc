@@ -46,14 +46,21 @@ class OptionStyle final : public QProxyStyle {
                    const QWidget *widget = nullptr) const override
   {
     const auto *menu = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
-    if (element == CE_MenuItem && menu && qobject_cast<const QComboBox *>(widget) &&
-        (menu->state & State_Selected))
-    {
+    if (element == CE_MenuItem && menu && qobject_cast<const QComboBox *>(widget)) {
       // The combo popup's delegate paints rows with the base style's highlight, which is the
-      // palette's Accent. A panel selection is the muted tint (C-P3-45).
+      // palette's Accent. A panel selection is the muted tint (C-P3-45). The fill covers the
+      // whole row; the text is drawn in a row moved right so its first ink lands where the
+      // closed field's 8 px padding puts it (C-P3-45b).
       auto row = *menu;
-      row.palette.setColor(QPalette::Highlight, QColor(SelectionMuted));
-      row.palette.setColor(QPalette::HighlightedText, QColor(Heading));
+      constexpr int TextShift = 1;
+      if (menu->state & State_Selected) {
+        painter->fillRect(menu->rect, QColor(SelectionMuted));
+        row.state &= ~State_Selected;
+        row.palette.setColor(QPalette::Text, QColor(Heading));
+        row.palette.setColor(QPalette::WindowText, QColor(Heading));
+        row.palette.setColor(QPalette::ButtonText, QColor(Heading));
+      }
+      row.rect.translate(TextShift, 0);
       QProxyStyle::drawControl(element, &row, painter, widget);
       return;
     }

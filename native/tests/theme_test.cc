@@ -975,7 +975,43 @@ static void combo_popup_selection(QApplication &app)
   qInfo("popup selected row %s", qPrintable(got.name()));
   assert(got != QColor(bts::theme::Accent) && "the selected row is not the accent");
   assert(got == QColor(bts::theme::SelectionMuted) && "the selected row is the muted tint");
+  int first_ink = -1;
+  for (int x = row.left() + 3; x < row.right() && first_ink < 0; ++x)
+    for (int y = row.top() + 2; y < row.bottom() - 2; ++y)
+      if (image.pixelColor(x, y) != QColor(bts::theme::SelectionMuted)) {
+        first_ink = x - row.left();
+        break;
+      }
+  qInfo("popup selected row first ink at %d", first_ink);
+  assert(first_ink >= 8 && first_ink <= 10 && "popup row text starts at the field's 8 px inset");
   combo.hidePopup();
+}
+
+// The compact Import control (WorkspaceShellShelf.inc + WorkspaceMenus.inc) is icon plus chevron:
+// after the 90 px label is cleared nothing but the icon and the chevron is painted.
+static void menu_button_without_label(QApplication &app)
+{
+  QToolButton button;
+  button.setText("Import");
+  button.setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+  button.setFixedSize(90, 24);
+  auto *menu = new QMenu(&button);
+  menu->addAction("One");
+  button.setMenu(menu);
+  button.setPopupMode(QToolButton::MenuButtonPopup);
+  button.setText(QString());
+  button.setToolButtonStyle(Qt::ToolButtonIconOnly);
+  button.setFixedSize(38, 24);
+  button.show();
+  app.processEvents();
+  const QImage image = button.grab().toImage();
+  const QColor base = image.pixelColor(6, 12);
+  int ink = 0;
+  for (int x = 6; x < 38 - 20; ++x)
+    for (int y = 4; y < 20; ++y)
+      ink += image.pixelColor(x, y) != base;
+  qInfo("compact menu button ink %d", ink);
+  assert(ink == 0 && "no label remnant between the left edge and the chevron");
 }
 
 // A disabled combo reads as the Disabled colour of every other disabled field, not Muted.
@@ -1675,6 +1711,7 @@ int main(int argc, char **argv)
   flat_spin_pixels(app);
   menu_button_pixels(app);
   combo_popup_selection(app);
+  menu_button_without_label(app);
   disabled_combo_text(app);
   popover_fade(app);
   assert(!app.styleSheet().contains('@'));
