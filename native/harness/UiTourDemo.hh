@@ -30,6 +30,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFileDialog>
+#include <QFormLayout>
 #include <QHelpEvent>
 #include <QToolTip>
 #include <QFile>
@@ -371,6 +372,10 @@ class UiTourDemo final : public QObject {
         it->widget->layout()->activate();
     }
     settle(100);
+    if (name == "panel-warp" && qEnvironmentVariableIsSet("BTS_UI_TOUR_WARP_CHAIN")) {
+      settle(50);
+      dump_warp_chain(panel);
+    }
     if (panel->width() < 20 || panel->height() < 8)
       panel_missing(name, reason_if_empty + " (size " + QString::number(panel->width()) + "x" +
                               QString::number(panel->height()) + ")");
@@ -383,6 +388,92 @@ class UiTourDemo final : public QObject {
         it->widget->setVisible(false);
     }
     settle(50);
+  }
+  // BTS_UI_TOUR_WARP_CHAIN=1: one stderr line per widget from the Warp panel up to the
+  // window, to see which ancestor drops heightForWidth. Diagnostic only.
+  static void dump_warp_chain(QWidget *panel)
+  {
+    const auto policy = [](QSizePolicy::Policy p) {
+      switch (p) {
+        case QSizePolicy::Fixed: return "Fixed";
+        case QSizePolicy::Minimum: return "Minimum";
+        case QSizePolicy::Maximum: return "Maximum";
+        case QSizePolicy::Preferred: return "Preferred";
+        case QSizePolicy::MinimumExpanding: return "MinimumExpanding";
+        case QSizePolicy::Expanding: return "Expanding";
+        default: return "Ignored";
+      }
+    };
+    for (QWidget *up = panel; up; up = up->parentWidget()) {
+      QLayout *layout = up->layout();
+      const bool hfw = layout && layout->hasHeightForWidth();
+      const QRect g = up->geometry();
+      std::fprintf(stderr,
+                   "WARP_CHAIN %s '%s' geo=%d,%d %dx%d vpol=%s widgetHfw=%d widgetHfwAtW=%d "
+                   "layoutHfw=%d layoutHfwAtW=%d layoutHint=%d min=%d max=%d visible=%d\n",
+                   up->metaObject()->className(),
+                   qPrintable(up->objectName()),
+                   g.x(),
+                   g.y(),
+                   g.width(),
+                   g.height(),
+                   policy(up->sizePolicy().verticalPolicy()),
+                   int(up->hasHeightForWidth()),
+                   up->hasHeightForWidth() ? up->heightForWidth(up->width()) : -1,
+                   int(hfw),
+                   hfw ? layout->heightForWidth(up->width()) : -1,
+                   layout ? layout->sizeHint().height() : -1,
+                   up->minimumSize().height(),
+                   up->maximumSize().height(),
+                   int(up->isVisible()));
+    }
+    QFormLayout *form = nullptr;
+    if (QLayout *outer = panel->layout())
+      for (int i = 0; i < outer->count() && !form; ++i)
+        if (auto *inner = outer->itemAt(i)->layout())
+          form = qobject_cast<QFormLayout *>(inner);
+    if (!form) {
+      std::fprintf(stderr, "WARP_CHAIN no QFormLayout in the panel\n");
+      return;
+    }
+    const int width = panel->width();
+    std::fprintf(stderr,
+                 "WARP_CHAIN panel width=%d height=%d panelHfw=%d panelHeightForWidth=%d "
+                 "formHfw=%d formHeightForWidth=%d formMinimumHeightForWidth=%d formSizeHint=%d "
+                 "formGeometry=%d,%d %dx%d\n",
+                 width,
+                 panel->height(),
+                 int(panel->hasHeightForWidth()),
+                 panel->hasHeightForWidth() ? panel->heightForWidth(width) : -1,
+                 int(form->hasHeightForWidth()),
+                 form->heightForWidth(width),
+                 form->minimumHeightForWidth(width),
+                 form->sizeHint().height(),
+                 form->geometry().x(),
+                 form->geometry().y(),
+                 form->geometry().width(),
+                 form->geometry().height());
+    for (int row = 0; row < form->rowCount(); ++row) {
+      for (const auto role : {QFormLayout::LabelRole, QFormLayout::FieldRole, QFormLayout::SpanningRole}) {
+        QLayoutItem *item = form->itemAt(row, role);
+        if (!item)
+          continue;
+        const QRect g = item->geometry();
+        QWidget *child = item->widget();
+        std::fprintf(stderr,
+                     "WARP_CHAIN row=%d role=%d %s '%s' geo=%d,%d %dx%d hint=%d\n",
+                     row,
+                     int(role),
+                     child ? child->metaObject()->className() : "layout",
+                     child ? qPrintable(child->objectName()) : "",
+                     g.x(),
+                     g.y(),
+                     g.width(),
+                     g.height(),
+                     item->sizeHint().height());
+      }
+    }
+    std::fflush(stderr);
   }
   // The panels have no Q_OBJECT, so findChild<T *>() would match any QWidget.
   template<class T> T *find_panel()
