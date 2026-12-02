@@ -370,6 +370,11 @@ static std::vector<PopoverSample> sample_popup(QComboBox &combo, int span_ms, co
       *csv << tag << ',' << sample.t_ms << ',' << sample.opacity << ',' << sample.geometry.x()
            << ',' << sample.geometry.y() << ',' << sample.geometry.width() << ','
            << sample.geometry.height() << '\n';
+    if (csv) {
+      csv->flush();
+      if (auto *file = qobject_cast<QFile *>(csv->device()))
+        file->flush();
+    }
   };
   take();
   QTimer timer;
@@ -388,10 +393,26 @@ static void check_ramp(const std::vector<PopoverSample> &samples)
   assert(samples.size() > 10);
   assert(samples.front().opacity == 0.0);
   qint64 reached = -1;
+  // Qt may still settle the popup (scrollTo, scroller arrows, screen clamping)
+  // while it is invisible at opacity 0, so geometry must be stable only from
+  // the first sample the user can see.
+  const QRect *visible = nullptr;
   for (size_t i = 0; i < samples.size(); ++i) {
+    if (i > 0 && samples[i].opacity < samples[i - 1].opacity)
+      fprintf(stderr, "check_ramp: opacity fell at %zu: t=%lld %g -> t=%lld %g\n", i,
+              (long long)samples[i - 1].t_ms, samples[i - 1].opacity,
+              (long long)samples[i].t_ms, samples[i].opacity);
     if (i > 0)
       assert(samples[i].opacity >= samples[i - 1].opacity);
-    assert(samples[i].geometry == samples.front().geometry);
+    if (!visible && samples[i].opacity > 0.0)
+      visible = &samples[i].geometry;
+    if (visible && samples[i].geometry != *visible) {
+      fprintf(stderr, "check_ramp: geometry changed at %zu t=%lld ms: first visible %d,%d %dx%d, now %d,%d %dx%d\n",
+              i, (long long)samples[i].t_ms, visible->x(), visible->y(), visible->width(),
+              visible->height(), samples[i].geometry.x(), samples[i].geometry.y(),
+              samples[i].geometry.width(), samples[i].geometry.height());
+    }
+    assert(!visible || samples[i].geometry == *visible);
     if (reached < 0 && samples[i].opacity >= 1.0)
       reached = samples[i].t_ms;
   }
@@ -453,7 +474,7 @@ static void popover_fade(QApplication &app)
   }
   const auto second = sample_popup(combo, 260, dir, "second", dir.isEmpty() ? nullptr : &csv);
   check_ramp(second);
-  assert(second.front().geometry == first.front().geometry);
+  assert(second.back().geometry == first.back().geometry);
   assert(popup->findChildren<QPropertyAnimation *>(QString(), Qt::FindDirectChildrenOnly).size() ==
          1);
   combo.hidePopup();

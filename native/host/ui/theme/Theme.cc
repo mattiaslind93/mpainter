@@ -361,13 +361,32 @@ class PopoverPolish final : public QObject {
     }
     widget->setWindowOpacity(0.0);
     widget->setProperty("popoverArmed", true);
+    widget->setProperty("popoverGeometry", widget->geometry());
+    defer_start(widget, fade, 3);
+  }
+  // Starts the fade on a later event-loop turn. Qt may still move or resize a
+  // popup after show() (scroller arrows, scrollTo, screen clamping), so each
+  // turn first lets pending layout run and only starts once the geometry is the
+  // same as on the turn before; the window stays at opacity 0 until then.
+  static void defer_start(QWidget *widget, QPropertyAnimation *fade, int turns_left)
+  {
     QMetaObject::invokeMethod(
         fade,
-        [widget = QPointer<QWidget>(widget), fade = QPointer<QPropertyAnimation>(fade)] {
+        [widget = QPointer<QWidget>(widget), fade = QPointer<QPropertyAnimation>(fade),
+         turns_left] {
           // Closed again before this turn, or an earlier call already started it.
           if (!widget || !fade || !widget->isVisible() ||
               !widget->property("popoverArmed").toBool())
             return;
+          widget->ensurePolished();
+          if (auto *layout = widget->layout())
+            layout->activate();
+          const QRect seen = widget->property("popoverGeometry").toRect();
+          if (widget->geometry() != seen && turns_left > 0) {
+            widget->setProperty("popoverGeometry", widget->geometry());
+            defer_start(widget, fade, turns_left - 1);
+            return;
+          }
           widget->setProperty("popoverArmed", false);
           fade->start();
         },
