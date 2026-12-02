@@ -5,9 +5,24 @@
 // baking mode. Each view is saved as a PNG named after it, so a before and an
 // after build can be compared side by side. A fold is also timed, to show that
 // the system's Reduce motion setting turns animation off. BTS_UI_TOUR_DEMO=1.
+#include "AlphaPanel.hh"
+#include "AnchorPanel.hh"
+#include "ColorSelectionPanel.hh"
+#include "CompareMaskPanel.hh"
+#include "FillPanel.hh"
+#include "FilterPanel.hh"
+#include "FolderPropertiesPanel.hh"
+#include "ImportedEffectPanel.hh"
+#include "LevelsPanel.hh"
+#include "MaskFillPanel.hh"
+#include "MaskGeneratorPanel.hh"
+#include "ProjectionPanel.hh"
+#include "StencilPanel.hh"
 #include "Theme.hh"
+#include "WarpPanel.hh"
 #include "ViewportDemoCapture.hh"
 #include <QAction>
+#include <algorithm>
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -51,6 +66,7 @@ class UiTourDemo final : public QObject {
   size_t next = 0;
   int ticks = 0, frame = 0, waited = 0;
   bool in_step = false;
+  bool panel_printed = false;
   std::function<bool()> gate;  // when set, steps wait until it holds
   std::optional<Expect> expect;
   QJsonArray captures, motion;
@@ -259,6 +275,253 @@ class UiTourDemo final : public QObject {
       });
     }
   }
+  // ---- BTS_UI_TOUR_PANELS: a plain grab of every panel, many widths, no window hold ----
+  static void settle(int milliseconds)
+  {
+    QElapsedTimer clock;
+    clock.start();
+    while (clock.elapsed() < milliseconds)
+      QApplication::processEvents(QEventLoop::AllEvents, 10);
+  }
+  void panel_missing(const QString &name, const QString &reason)
+  {
+    std::printf("BTS_UI_TOUR_PANEL_MISSING %s %s\n", qPrintable(name), qPrintable(reason));
+    std::fflush(stdout);
+  }
+  // Like save() for a pixmap that the caller prepares: sets the inspector width, lets
+  // the layout run for ~100 ms, never holds the window.
+  void save_quiet(const QString &name, const std::function<QPixmap()> &grab)
+  {
+    apply_inspector_width();
+    settle(100);
+    if (!panel_printed) {
+      panel_printed = true;
+      auto *inspector = w->findChild<QWidget *>("inspectorSplitter");
+      auto *scroll = w->findChild<QScrollArea *>("propertiesScroll");
+      if (inspector && scroll)
+        std::printf("BTS_UI_TOUR_PANEL default inspector=%d viewport=%d\n",
+                    inspector->width(),
+                    scroll->viewport()->width());
+    }
+    const QPixmap picture = grab();
+    if (picture.isNull() || !picture.save(output + "/" + name + ".png")) {
+      panel_missing(name, "grab or save failed");
+      return;
+    }
+    std::printf("BTS_UI_TOUR_PANEL_SHOT %s %dx%d\n", qPrintable(name), picture.width(), picture.height());
+    std::fflush(stdout);
+    captures.append(QJsonObject{{"name", name},
+                                {"width", picture.width()},
+                                {"height", picture.height()},
+                                {"dpr", picture.devicePixelRatioF()}});
+  }
+  void save_quiet(QWidget *widget, const QString &name)
+  {
+    save_quiet(name, [widget] { return widget->grab(); });
+  }
+  // The whole content of a scroll area: its inner widget at the viewport's width and its
+  // own height, grabbed and put back. No event runs in between.
+  static QPixmap grab_inner(QScrollArea *area)
+  {
+    QWidget *inner = area->widget();
+    if (!inner)
+      return {};
+    const QSize old = inner->size();
+    const int width = area->viewport()->width();
+    int height = old.height();
+    if (QLayout *layout = inner->layout()) {
+      layout->activate();
+      height = std::max({height,
+                         layout->hasHeightForWidth() ? layout->totalHeightForWidth(width) :
+                                                       layout->sizeHint().height(),
+                         layout->minimumSize().height()});
+    }
+    else
+      height = std::max(height, inner->sizeHint().height());
+    inner->resize(width, height);
+    if (QLayout *layout = inner->layout())
+      layout->activate();
+    const QPixmap picture = inner->grab();
+    inner->resize(old);
+    return picture;
+  }
+  // Shows a panel inside its column even when the shell hides it for the current
+  // document, grabs it at the column's width and hides it again.
+  void show_shot(QWidget *panel, const QString &name, const QString &reason_if_empty)
+  {
+    apply_inspector_width();
+    settle(100);
+    struct Saved {
+      QWidget *widget;
+      bool hidden;
+      int max_height;
+    };
+    std::vector<Saved> saved;
+    for (QWidget *up = panel; up && up != w; up = up->parentWidget())
+      saved.push_back({up, up->isHidden(), up->maximumHeight()});
+    for (const auto &item : saved) {
+      if (item.hidden)
+        item.widget->setVisible(true);
+      if (item.max_height == 0)
+        item.widget->setMaximumHeight(QWIDGETSIZE_MAX);
+    }
+    for (auto it = saved.rbegin(); it != saved.rend(); ++it) {
+      it->widget->ensurePolished();
+      if (it->widget->layout())
+        it->widget->layout()->activate();
+    }
+    settle(100);
+    if (panel->width() < 20 || panel->height() < 8)
+      panel_missing(name, reason_if_empty + " (size " + QString::number(panel->width()) + "x" +
+                              QString::number(panel->height()) + ")");
+    else
+      save_quiet(name, [panel] { return panel->grab(); });
+    for (auto it = saved.rbegin(); it != saved.rend(); ++it) {
+      if (it->max_height == 0)
+        it->widget->setMaximumHeight(it->max_height);
+      if (it->hidden)
+        it->widget->setVisible(false);
+    }
+    settle(50);
+  }
+  // The panels have no Q_OBJECT, so findChild<T *>() would match any QWidget.
+  template<class T> T *find_panel()
+  {
+    for (auto *child : w->findChildren<QWidget *>())
+      if (auto *match = dynamic_cast<T *>(child))
+        return match;
+    return nullptr;
+  }
+  template<class T> void panel_shot(const QString &name)
+  {
+    if (auto *panel = find_panel<T>())
+      show_shot(panel, "panel-" + name, "empty without a matching document state");
+    else
+      panel_missing("panel-" + name, "not found in the workspace");
+  }
+  QWidget *tab_page(const QString &name)
+  {
+    auto *tabs = get<QTabWidget>("layerSettingsTabs");
+    for (int i = 0; i < tabs->count(); ++i)
+      if (tabs->tabText(i) == name)
+        return tabs->widget(i);
+    return nullptr;
+  }
+  void panel_tour()
+  {
+    steps.push_back([this] {
+      tab("Properties");
+      settle(150);
+      // 1. Every section of the paint-mode Properties column unfolded, then folded back.
+      std::vector<QToolButton *> opened;
+      for (const char *title :
+           {"Brush", "Jitter", "Stencil", "Channels", "Alignment", "Alpha", "Material"}) {
+        auto *section = w->findChild<QWidget *>(QString("propertySection") + title);
+        if (!section) {
+          panel_missing(QString("props-all-open:") + title, "section not found");
+          continue;
+        }
+        if (section->isHidden())
+          panel_missing(QString("props-all-open:") + title, "section hidden in this mode");
+        if (auto *heading = section->findChild<QToolButton *>("propertySectionTitle");
+            heading && heading->isChecked()) {
+          heading->setChecked(false);
+          opened.push_back(heading);
+        }
+      }
+      settle(450);  // the fold animation is 220 ms
+      auto *scroll = get<QScrollArea>("propertiesScroll");
+      save_quiet("props-all-open", [scroll] { return grab_inner(scroll); });
+      for (auto *heading : opened)
+        heading->setChecked(true);
+      settle(450);
+    });
+    steps.push_back([this] {
+      tab("Properties");
+      panel_shot<LevelsPanel>("levels");
+      panel_shot<MaskFillPanel>("maskfill");
+      panel_shot<ImportedEffectPanel>("importedeffect");
+      panel_shot<MaskGeneratorPanel>("maskgenerator");
+      panel_shot<CompareMaskPanel>("comparemask");
+      panel_shot<ColorSelectionPanel>("colorselection");
+      panel_shot<FilterPanel>("filter");
+      panel_shot<AnchorPanel>("anchor");
+      panel_shot<FolderPropertiesPanel>("folderproperties");
+      panel_shot<ProjectionPanel>("projection");
+      panel_shot<StencilPanel>("stencil");
+      panel_shot<AlphaPanel>("alpha");
+      panel_shot<WarpPanel>("warp");
+    });
+    steps.push_back([this] {
+      tab("Properties");
+      if (auto *fill = find_panel<FillPanel>())
+        show_shot(fill, "props-fill", "the fill page is empty without a fill layer");
+      else
+        panel_missing("props-fill", "FillPanel not found");
+      // Layer settings is the layerSettingsTabs widget as the user sees it.
+      save_quiet(get<QWidget>("layerSettingsTabs"), "layer-settings");
+    });
+    steps.push_back([this] {
+      tab("Texture Sets");
+      settle(200);
+      if (auto *channels = w->findChild<QScrollArea *>("textureChannelsScroll"))
+        save_quiet("channels-rows", [channels] { return grab_inner(channels); });
+      else
+        panel_missing("channels-rows", "textureChannelsScroll not found");
+      // The tab's page grown by what its settings scroll cannot show, so all rows are in it.
+      QWidget *page = tab_page("Texture Sets");
+      auto *settings = w->findChild<QScrollArea *>("textureSetSettingsScroll");
+      if (page && settings && settings->widget()) {
+        const QSize old = page->size();
+        int extra = 0;
+        if (QLayout *layout = settings->widget()->layout()) {
+          layout->activate();
+          const int need = std::max(layout->hasHeightForWidth() ?
+                                        layout->totalHeightForWidth(settings->viewport()->width()) :
+                                        layout->sizeHint().height(),
+                                    layout->minimumSize().height());
+          extra = std::max(0, need - settings->viewport()->height());
+        }
+        save_quiet("texture-sets-full", [page, extra, old] {
+          page->resize(old.width(), old.height() + extra);
+          if (page->layout())
+            page->layout()->activate();
+          const QPixmap picture = page->grab();
+          page->resize(old);
+          return picture;
+        });
+        settle(50);
+      }
+      else
+        panel_missing("texture-sets-full", "Texture Sets page not found");
+    });
+    steps.push_back([this] {
+      tab("Layers");
+      settle(200);
+      if (QWidget *page = tab_page("Layers"))
+        save_quiet(page, "layers-full");
+      else
+        panel_missing("layers-full", "Layers page not found");
+      tab("Properties");
+      if (auto *shelf = w->findChild<QWidget *>("assetShelf")) {
+        // A hidden or collapsed shelf gets a pane height for the picture only.
+        auto *splitter = qobject_cast<QSplitter *>(shelf->parentWidget());
+        QList<int> before;
+        if (splitter && splitter->indexOf(shelf) >= 0 && shelf->height() < 120) {
+          before = splitter->sizes();
+          QList<int> sizes = before;
+          const int index = splitter->indexOf(shelf);
+          sizes[index] = 220;
+          splitter->setSizes(sizes);
+        }
+        show_shot(shelf, "assets-shelf", "the shelf has no size");
+        if (!before.isEmpty())
+          splitter->setSizes(before);
+      }
+      else
+        panel_missing("assets-shelf", "assetShelf not found");
+    });
+  }
   void dialog_tour()
   {
     // Let a project that was just created finish opening; Preferences shows
@@ -275,7 +538,8 @@ class UiTourDemo final : public QObject {
   }
   void plan()
   {
-    if (qEnvironmentVariableIsSet("BTS_UI_TOUR_DIALOGS")) {
+    if (qEnvironmentVariableIsSet("BTS_UI_TOUR_DIALOGS") ||
+        qEnvironmentVariableIsSet("BTS_UI_TOUR_PANELS")) {
       // Only the three dialogs, so an older build can be photographed too.
       open(
           "nytt-projekt-dialogtur",
@@ -316,7 +580,11 @@ class UiTourDemo final : public QObject {
         save(w, "arbetsyta-material-dialogtur");
         get<QScrollArea>("propertiesScroll")->verticalScrollBar()->setValue(0);
       });
-      dialog_tour();
+      // BTS_UI_TOUR_PANELS=1 photographs the panels instead of touring the dialogs.
+      if (qEnvironmentVariableIsSet("BTS_UI_TOUR_PANELS"))
+        panel_tour();
+      else
+        dialog_tour();
       steps.push_back([this] { finish(); });
       return;
     }
