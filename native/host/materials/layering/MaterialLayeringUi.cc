@@ -2,6 +2,7 @@
 #include "MaterialLayeringUi.hh"
 #include "MaterialLayerUdim.hh"
 #include "FileDialogs.hh"
+#include "Theme.hh"
 #include <QBoxLayout>
 #include <QComboBox>
 #include <QFileDialog>
@@ -20,9 +21,13 @@ MaterialLayeringUi::MaterialLayeringUi(QWidget &owner,
   bar_ = new QWidget(layers.parentWidget());
   bar_->setObjectName("materialLayeringControls");
   auto *layout = new QVBoxLayout(bar_);
-  layout->setContentsMargins(4, 2, 4, 2);
+  // The Layers page has an 8 px margin: 4 here puts the left edge on label_left (12)
+  // and 8 on the right ends the bar on line_right (280) like the rows above it
+  // (C-P2-33). SidePadding adds the width's padding on both sides.
+  layout->setContentsMargins(4, 2, 8, 2);
   auto *line = new QHBoxLayout;
   stack_ = new QComboBox(bar_);
+  theme::grid::flat_field(stack_);
   stack_->setObjectName("materialOpacitySubstack");
   stack_->addItem("Main", -1);
   for (int i = 0; i < 3; ++i)
@@ -31,6 +36,7 @@ MaterialLayeringUi::MaterialLayeringUi(QWidget &owner,
   settings_ = new QToolButton(bar_);
   settings_->setObjectName("editUniformMaterialLayering");
   settings_->setText("Blend materials…");
+  theme::grid::flat_field(settings_);
   line->addWidget(settings_);
   layout->addLayout(line);
   export_button_ = new QToolButton(bar_);
@@ -43,20 +49,19 @@ MaterialLayeringUi::MaterialLayeringUi(QWidget &owner,
   import_button_->setText("Import…");
   import_button_->setToolTip(
       "Import parameter packages into the selected canonical material: version 1 or version 2 with linear ACEScg/Rec.709 Color UDIMs. Existing four-material stacks must be unallocated.");
-  // Two equal buttons on one row: before, Export read as grey text beside an
-  // Import button (C-P2-10).
-  // "Parameters" names both, so the buttons fit the 1000 px window too.
+  // "Parameters" starts on the label line and Import… ends on the button line
+  // (C-P3-27); Export and Import keep their own width, 28 px high like the rest.
   auto *transfer = new QHBoxLayout;
   transfer->setSpacing(4);
   auto *transfer_label = new QLabel("Parameters", bar_);
   transfer_label->setProperty("help", true);
   transfer->addWidget(transfer_label);
+  transfer->addStretch(1);
   for (auto *button : {export_button_, import_button_}) {
     button->setToolButtonStyle(Qt::ToolButtonTextOnly);
     button->setProperty("plain", true);
-    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    button->setMinimumHeight(24);
-    transfer->addWidget(button, 1);
+    button->setFixedHeight(theme::grid::kControlH);
+    transfer->addWidget(button);
   }
   layout->addLayout(transfer);
   note_ = new QLabel(bar_);

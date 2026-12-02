@@ -719,6 +719,22 @@ void apply(QApplication &app)
   QWidget#contextToolbar QPushButton#openReferenceImageButton:hover { background: @Hover@; }
   QWidget#contextToolbar QPushButton#openReferenceImageButton:pressed { background: @Input@; }
   QWidget#contextToolbar QComboBox:focus { border-color: @Accent@; }
+  /* The same flat 28 px field for a combo or button outside the toolbar and the
+     Properties grid (Layers, Texture Sets): theme::grid::flat_field() sets the
+     property and the height, this drops the native min-height. */
+  QComboBox[flatField="true"] {
+    min-height: 0; background: @Input@; border: 1px solid @Border@;
+    border-radius: @Radius@; padding: 0 8px;
+  }
+  QComboBox[flatField="true"]:focus { border-color: @Accent@; }
+  QToolButton[flatField="true"], QPushButton[flatField="true"] {
+    min-height: 0; background: @Input@; color: @Text@; border: 1px solid @Border@;
+    border-radius: @Radius@; padding: 0 8px;
+  }
+  QToolButton[flatField="true"]:hover, QPushButton[flatField="true"]:hover { background: @Hover@; }
+  QToolButton[flatField="true"]:pressed, QPushButton[flatField="true"]:pressed { background: @Input@; }
+  QToolButton[flatField="true"]:disabled, QPushButton[flatField="true"]:disabled {
+    color: @Muted@; background: transparent; }
   QComboBox { background: @MenuButton@; }
   QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: transparent; }
   QWidget#toolRail QToolButton:hover, QWidget#utilityRail QToolButton:hover { background: @Raised@; border-color: @Raised@; }

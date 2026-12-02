@@ -6,6 +6,7 @@
 #include <QFontMetricsF>
 #include <QPalette>
 #include <QString>
+#include <QWidget>
 #include <cmath>
 class QApplication;
 namespace bts::theme {
@@ -303,6 +304,15 @@ inline int cap_lift(const QFont &font, int height)
 {
   const int digits = QFontMetrics(font).tightBoundingRect(QStringLiteral("0123456789")).height();
   return (height - digits) % 2 != 0 ? 1 : 0;
+}
+// A 28 px field in the flat look of the Properties and toolbar controls: Input
+// fill, 1 px Border hairline, kControlRadius. The theme's QSS rule for
+// [flatField="true"] (Theme.cc) drops the native min-height that made combos and
+// buttons 22 px tall; the height is stated here. Call before the widget is shown.
+inline void flat_field(QWidget *widget)
+{
+  widget->setProperty("flatField", true);
+  widget->setFixedHeight(kControlH);
 }
 }  // namespace grid
 inline constexpr int RemoveColumnPx = 28;

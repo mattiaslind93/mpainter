@@ -20,6 +20,9 @@ layer_actions_column->setContentsMargins(0, bts::theme::Space, 0, bts::theme::Sp
 layer_actions_column->setSpacing(bts::theme::Space);
 auto *layer_context_row = new QWidget(layer_actions);
 auto *layer_context_layout = row(layer_context_row, bts::theme::SpaceLoose);
+// Left edge on label_left (8 + 4 = 12) like the button rows; the right edge stays
+// on line_right (C-P2-33).
+layer_context_layout->setContentsMargins(bts::theme::Space, 0, bts::theme::SpaceLoose, 0);
 layer_actions_column->addWidget(layer_context_row);
 // Nine 28 x 28 actions do not fit one row of the column: the layer actions
 // (paint, fill, mask, folder, delete) sit on the first row, the content
@@ -35,6 +38,7 @@ layer_actions_column->addWidget(content_buttons_row);
 auto *channel = new QComboBox(layer_actions);
 layer_context_ = channel;
 channel->setObjectName("layerChannelContext");
+bts::theme::grid::flat_field(channel);
 channel->setAccessibleName("Layer channel context");
 channel->setToolTip("Channel used by layer thumbnails, opacity and blending");
 connect(channel, &QComboBox::currentIndexChanged, this, [this](int index) {
