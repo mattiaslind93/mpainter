@@ -77,8 +77,10 @@ class PropertyGrid final : public QObject {
       if (auto *value = layout->itemAt(1)->widget())
         value->setFixedWidth(m.field_width);
     }
-    for (auto *section : panel_->findChildren<PropertySection *>())
-      section->set_content_width(m.content_width);
+    for (auto *child : panel_->findChildren<QWidget *>()) {
+      if (auto *section = dynamic_cast<PropertySection *>(child))
+        section->set_content_width(m.content_width);
+    }
     panel_->setUpdatesEnabled(true);
   }
   const theme::grid::Responsive &metrics() const
