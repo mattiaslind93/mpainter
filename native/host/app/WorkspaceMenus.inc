@@ -151,7 +151,11 @@ if (workspace) {
     // for the 90 px size, or its clipped remainder shows as a dot left of the chevron.
     button->setText(QString());
     button->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    button->setFixedSize(38, 24);
+    // 40 px is on the 4 px grid: 4 px left padding, the 18 px folder, then the 16 px menu-button
+    // cell whose 12 px chevron leaves a 2 to 4 px clear gap after the icon. Padding is explicit
+    // so the icon sits left of the chevron instead of centring into it.
+    button->setStyleSheet("QToolButton { padding-left: 4px; padding-right: 16px; }");
+    button->setFixedSize(40, 24);
   }
   auto *edit_menu = new QMenu("&Edit", workspace);
   edit_menu->setObjectName("projectEditMenu");

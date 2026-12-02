@@ -1055,17 +1055,56 @@ static void menu_button_without_label(QApplication &app)
   button.setPopupMode(QToolButton::MenuButtonPopup);
   button.setText(QString());
   button.setToolButtonStyle(Qt::ToolButtonIconOnly);
-  button.setFixedSize(38, 24);
+  button.setStyleSheet("QToolButton { padding-left: 4px; padding-right: 16px; }");
+  button.setFixedSize(40, 24);
   button.show();
   app.processEvents();
   const QImage image = button.grab().toImage();
   const QColor base = image.pixelColor(6, 12);
   int ink = 0;
-  for (int x = 6; x < 38 - 20; ++x)
+  for (int x = 6; x < 40 - 20; ++x)
     for (int y = 4; y < 20; ++y)
       ink += image.pixelColor(x, y) != base;
   qInfo("compact menu button ink %d", ink);
   assert(ink == 0 && "no label remnant between the left edge and the chevron");
+
+  // Same setup with an 18 px solid icon: icon and chevron are two ink runs with a 2 to 4 px
+  // clear gap (no overlap). The solid square stands in for the folder glyph.
+  QToolButton with_icon;
+  QPixmap square(18, 18);
+  square.fill(Qt::white);
+  with_icon.setIcon(QIcon(square));
+  with_icon.setIconSize(QSize(18, 18));
+  with_icon.setToolButtonStyle(Qt::ToolButtonIconOnly);
+  auto *icon_menu = new QMenu(&with_icon);
+  icon_menu->addAction("One");
+  with_icon.setMenu(icon_menu);
+  with_icon.setPopupMode(QToolButton::MenuButtonPopup);
+  with_icon.setStyleSheet("QToolButton { padding-left: 4px; padding-right: 16px; }");
+  with_icon.setFixedSize(40, 24);
+  with_icon.show();
+  app.processEvents();
+  const QImage shot = with_icon.grab().toImage();
+  const QColor edge = shot.pixelColor(2, 12);
+  auto column_has_ink = [&](int x) {
+    for (int y = 5; y < 19; ++y)
+      if (shot.pixelColor(x, y) != edge)
+        return true;
+    return false;
+  };
+  int icon_end = -1, chevron_start = -1;
+  for (int x = 3; x < 37; ++x) {
+    if (column_has_ink(x)) {
+      if (chevron_start < 0 && icon_end >= 0 && x > icon_end + 1)
+        chevron_start = x;
+      else if (chevron_start < 0)
+        icon_end = x;
+    }
+  }
+  const int gap = chevron_start - icon_end - 1;
+  qInfo("compact menu button icon ends %d chevron starts %d gap %d", icon_end, chevron_start, gap);
+  assert(chevron_start > 0 && gap >= 2 && gap <= 4 &&
+         "folder icon and chevron are separate with a 2 to 4 px gap");
 }
 
 // A disabled combo reads as the Disabled colour of every other disabled field, not Muted.
