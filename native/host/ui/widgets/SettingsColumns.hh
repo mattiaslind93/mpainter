@@ -23,6 +23,15 @@
 
 namespace bts {
 
+// The Size, Channels and Mesh maps headings: the style of a Properties section heading
+// (sentence case, accent colour, semibold, hairline), without the fold chevron (C-P3-42).
+inline QLabel *texture_set_heading(const QString &text, QWidget *parent)
+{
+  auto *heading = new QLabel(text, parent);
+  heading->setObjectName("propertySectionTitle");
+  return heading;
+}
+
 // A label wider than the label column keeps the column: it is elided, and its tooltip has
 // the whole text. It never moves the field line.
 inline void fit_settings_label(QLabel *label, int width)

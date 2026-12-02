@@ -1342,6 +1342,7 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
         resolution_lock_->setEnabled(set && !set->disabled);
         resolution_lock_->setChecked(!set || set->size_linked);
         resolution_lock_->setText(!set || set->size_linked ? "Linked" : "Unlinked");
+        theme::grid::snap_button_width(resolution_lock_);
         resolution_height_->setEnabled(set && !set->disabled && !set->size_linked);
         refresh_texture_extent_choices(
             *resolution_height_, 128, set ? set->rows() : int(settings->resolution));

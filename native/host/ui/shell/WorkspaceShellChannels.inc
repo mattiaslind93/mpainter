@@ -16,7 +16,7 @@ scope_layout->setContentsMargins(0, 0, 0, 0);
 settings_tile_ = new QWidget(scope_root);
 auto *tile_layout = column(settings_tile_);
 tile_layout->setContentsMargins(10, 10, 10, 10);
-tile_layout->addWidget(new QLabel("Size", settings_tile_));
+tile_layout->addWidget(bts::texture_set_heading("Size", settings_tile_));
 tile_resolution_ = new TextureExtentComboBox(128, settings_tile_);
 tile_resolution_->setObjectName("uvTileResolution");
 tile_resolution_->insertItem(0, "1024 (Default)", 0);
@@ -36,7 +36,7 @@ connect(tile_resolution_, &QComboBox::currentIndexChanged, this, [this](int inde
 auto *settings_layout = column(settings);
 settings_layout->setContentsMargins(10, 10, 10, 10);
 settings_layout->setSpacing(8);
-auto *resolution_label = new QLabel("Size", settings);
+auto *resolution_label = bts::texture_set_heading("Size", settings);
 resolution_label->setEnabled(true);
 settings_layout->addWidget(resolution_label);
 auto *resolution = new TextureExtentComboBox(128, settings);
@@ -85,8 +85,7 @@ connect(resolution_height_, &QComboBox::currentIndexChanged, this, [this](int in
 });
 auto *channels_header = new QWidget(settings);
 auto *channels_header_layout = row(channels_header, 0);
-channels_header_layout->addWidget(new QLabel("Channels", channels_header));
-channels_header_layout->addStretch();
+channels_header_layout->addWidget(bts::texture_set_heading("Channels", channels_header), 1);
 auto *configure_channels = new QAction("Add or remove channels…", channels_header);
 configure_channels->setObjectName("configureChannels");
 // On its own row: beside the heading it pushed the panel wider than the column.
@@ -129,7 +128,7 @@ for (int index = 0; index < 5; ++index) {
   format->setObjectName(QString("channelPrecision%1").arg(index));
   for (auto name : channel_precision_names)
     format->addItem(name);
-  format->setFixedWidth(74);
+  format->setFixedWidth(72);
   format->setEnabled(true);
   format->setToolTip(
       "Channel evaluation precision; original authoring values are retained. L formats evaluate luminance.");
@@ -169,7 +168,7 @@ connect(ao_format, &QComboBox::currentIndexChanged, this, [this](int format) {
   if (callbacks_.channel_precision_changed)
     callbacks_.channel_precision_changed(5, format);
 });
-ao_format->setFixedWidth(74);
+ao_format->setFixedWidth(72);
 ao_line->addWidget(ao_format);
 auto *remove_ao = new QToolButton(ao_channel_row_);
 remove_ao->setText("−");
@@ -220,7 +219,7 @@ for (int slot = 0; slot < custom_channel_count; ++slot) {
   user_formats_[slot]->setObjectName(QString("userChannelPrecision%1").arg(slot));
   for (auto name : channel_precision_names)
     user_formats_[slot]->addItem(name);
-  user_formats_[slot]->setFixedWidth(74);
+  user_formats_[slot]->setFixedWidth(72);
   layout->addWidget(user_formats_[slot]);
   connect(user_formats_[slot], &QComboBox::currentIndexChanged, this, [this, slot](int value) {
     if (callbacks_.user_precision_changed)
@@ -255,7 +254,8 @@ displacement_panel_->changed = [this](const auto &state) {
 auto *normal_row = new QWidget(settings);
 normal_row->setObjectName("normalMixingRow");
 auto *normal_layout = row(normal_row, 0);
-auto *normal_label = new QLabel("Normal mixing", normal_row);
+auto *normal_label = new QLabel("Normal mix", normal_row);
+normal_label->setToolTip("Normal mixing");
 normal_label->setProperty("settingsLabel", true);
 normal_layout->addWidget(normal_label);
 normal_mixing_ = new QComboBox(normal_row);
@@ -282,6 +282,7 @@ const auto settings_choice = [](QWidget *row_widget, QComboBox *combo, const QSt
   combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 };
 auto *ao_mixing_label = new QLabel("AO mixing", ao_mixing_row);
+ao_mixing_label->setToolTip("Ambient occlusion mixing");
 ao_mixing_label->setProperty("settingsLabel", true);
 ao_mixing_layout->addWidget(ao_mixing_label);
 ao_mixing_ = new QComboBox(ao_mixing_row);
@@ -297,7 +298,9 @@ connect(ao_mixing_, &QComboBox::currentIndexChanged, this, [this](int) {
 });
 auto *bump_method_row = new QWidget(settings);
 auto *bump_method_layout = row(bump_method_row, 0);
-auto *bump_method_label = new QLabel("Bump to normal", bump_method_row);
+// Short enough for the 84 px label column; the full wording is the tooltip (C-P2-47).
+auto *bump_method_label = new QLabel("Bump → normal", bump_method_row);
+bump_method_label->setToolTip("Bump to normal");
 bump_method_label->setProperty("settingsLabel", true);
 bump_method_layout->addWidget(bump_method_label);
 bump_method_ = new QComboBox(bump_method_row);

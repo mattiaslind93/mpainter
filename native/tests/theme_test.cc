@@ -1262,7 +1262,57 @@ static void settings_columns(QApplication &app)
       if (label->property("settingsLabel").toBool()) {
         assert(left_of(label) == m.label_left && "form labels start on label_left");
         assert(label->width() == m.label_width && "a long label is elided, not widened");
+        assert(!label->text().contains(QChar(0x2026)) && "a label is not elided");
+        assert(label->fontMetrics().horizontalAdvance(label->text()) <= g::kLabelWidth &&
+               "a label fits the 84 px label column");
       }
+    app.processEvents();
+    auto *hint = displacement->findChild<QLabel *>("displacementHint");
+    assert(hint && hint->height() >= hint->heightForWidth(hint->width()) &&
+           "the displacement hint box is as tall as its wrapped lines");
+    std::printf("settings %d: hint %d px tall, %d needed\n", width, hint->height(),
+                hint->heightForWidth(hint->width()));
+  }
+  assert(displacement->findChild<QLabel *>("displacementHint"));
+}
+
+// C-P2-49: the Alpha stroke runs from label_left to the field's right edge and is rendered at
+// that size, not as a stretched 200x40 image.
+static void alpha_stroke_width(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  QScrollArea scroll;
+  scroll.setWidgetResizable(true);
+  auto *body = new QWidget;
+  auto *body_layout = new QVBoxLayout(body);
+  body_layout->setContentsMargins(0, 0, 0, 0);
+  auto *panel = new bts::AlphaPanel(body);
+  body_layout->addWidget(panel);
+  body_layout->addStretch(1);
+  scroll.setWidget(body);
+  scroll.resize(g::kMinPanelWidth, 800);
+  scroll.show();
+  bts::PropertyGrid grid(&scroll, body);
+  panel->synchronize(bts::BrushSettings{});
+  app.processEvents();
+  for (int width : {296, 720}) {
+    scroll.resize(width, 800);
+    app.processEvents();
+    grid.apply_width(scroll.viewport()->width());
+    app.processEvents();
+    auto *stroke = panel->findChild<QLabel *>("alphaStrokePreview");
+    assert(stroke);
+    const auto m = g::responsive(scroll.viewport()->width());
+    std::printf("alpha stroke %d: widget %dx%d, content_width %d\n", width, stroke->width(),
+                stroke->height(), m.content_width);
+    assert(stroke->width() == m.content_width && "the stroke runs label_left to field right");
+    assert(stroke->height() % g::kGrid == 0);
+    panel->grab();
+    app.processEvents();
+    panel->grab();
+    const QPixmap pixmap = stroke->pixmap();
+    assert(!pixmap.isNull() && pixmap.deviceIndependentSize().toSize() == stroke->size() &&
+           "the stroke is rendered at the box's size, not stretched from 200x40");
   }
 }
 
@@ -1332,6 +1382,7 @@ int main(int argc, char **argv)
   texture_set_list_fit();
   texture_set_list_viewport(app);
   settings_columns(app);
+  alpha_stroke_width(app);
   hosted_rows_on_grid(app);
   mesh_maps_columns(app);
   layers_bar_edges(app);

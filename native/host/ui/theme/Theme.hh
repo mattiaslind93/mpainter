@@ -325,6 +325,15 @@ inline void flat_field(QWidget *widget)
   widget->setProperty("flatField", true);
   widget->setFixedHeight(kControlH);
 }
+// A text button is as wide as its text asks, rounded to the 4 px grid (73 -> 72, 65 -> 64).
+inline int snapped_width(int width)
+{
+  return (width + kGrid / 2) / kGrid * kGrid;
+}
+inline void snap_button_width(QWidget *button)
+{
+  button->setFixedWidth(snapped_width(button->sizeHint().width()));
+}
 // Caps every growing combo, spin box and line edit that is a direct child of `row`
 // at `width`, so a QFormLayout of label+field rows ends on the field's right edge
 // and not on line_right (C-P3-34). Fixed-width columns (min == max) keep their width.

@@ -491,7 +491,11 @@ void ShaderController::rows()
         action->trigger();
       }
     };
-    row->findChild<QPushButton *>("textureSetShader")->setText(instance.name);
+    {
+      auto *shader_button = row->findChild<QPushButton *>("textureSetShader");
+      shader_button->setText(instance.name);
+      theme::grid::snap_button_width(shader_button);
+    }
     // QListWidget does not derive item height from its persistent row widget: a
     // whole row is the 28 px button plus 4 px above and below.
     item->setSizeHint(QSize(0, theme::grid::kListRowH));

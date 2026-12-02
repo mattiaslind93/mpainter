@@ -2,6 +2,7 @@
 #include "MeshMapsPanel.hh"
 #include "Glyph.hh"
 #include "OverlayScroll.hh"
+#include "SettingsColumns.hh"
 #include "Theme.hh"
 #include <QEvent>
 #include <QFontMetrics>
@@ -25,7 +26,7 @@ MeshMapsPanel::MeshMapsPanel(QWidget *parent) : QWidget(parent)
   setObjectName("meshMapsPanel");
   auto *layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 4, 0, 0);
-  layout->addWidget(new QLabel("MESH MAPS", this));
+  layout->addWidget(bts::texture_set_heading("Mesh maps", this));
   bake_ = new QPushButton("Bake mesh maps…", this);
   bake_->setObjectName("bakeMeshMaps");
   layout->addWidget(bake_);
@@ -49,6 +50,8 @@ MeshMapsPanel::MeshMapsPanel(QWidget *parent) : QWidget(parent)
   maps_->header()->setSectionResizeMode(QHeaderView::Fixed);
   maps_->setColumnWidth(2, bts::theme::grid::kButtonSize);
   maps_->viewport()->installEventFilter(this);
+  // The columns always add up to the viewport; a sideways scrollbar only ate rows (C-P3-41).
+  maps_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   // The tree's own scrollbar took 8 px of the viewport and moved the × off the button
   // column's centre (C-P3-38); the overlay bar floats over the rows instead.
   bts::overlay_scrollbar(maps_);
@@ -99,7 +102,7 @@ void MeshMapsPanel::synchronize(const TextureSet *set)
     const auto *map = set && set->mesh_maps[role] ? &*set->mesh_maps[role] : nullptr;
     auto *item = new QTreeWidgetItem(maps_,
                                      {QString::fromLatin1(mesh_map_names[role]),
-                                      map ? QString::fromStdString(map->name) : "Not assigned"});
+                                      map ? QString::fromStdString(map->name) : "None"});
     item->setData(0, Qt::UserRole, role);
     item->setData(0, Qt::UserRole + 1, bool(map));
     item->setToolTip(1,
@@ -107,7 +110,7 @@ void MeshMapsPanel::synchronize(const TextureSet *set)
                                .arg(item->text(1))
                                .arg(map->tiles.size())
                                .arg(set->tiles.size()) :
-                           item->text(1));
+                           QString("Not assigned"));
     item->setSizeHint(0, {0, 42});
     if (map && !map->tiles.empty() && map->tiles.begin()->second.pixels) {
       const auto &data = *map->tiles.begin()->second.pixels;
