@@ -46,7 +46,9 @@ env.update(GIT_CONFIG_GLOBAL=str(work/'toolchains/gitconfig'),GIT_CONFIG_NOSYSTE
  BTS_HOST_THREADS='6',OMP_NUM_THREADS='6',OPENBLAS_NUM_THREADS='6',PYTHONDONTWRITEBYTECODE='1',
  BLENDER_SYSTEM_RESOURCES=str(runtime),BLENDER_SYSTEM_SCRIPTS=str(runtime/'scripts'),
  BLENDER_SYSTEM_DATAFILES=str(runtime/'datafiles'),BLENDER_SYSTEM_PYTHON=str(runtime/'python'),
- BTS_ENVIRONMENT=str(runtime/'datafiles/studiolights/world/studio.exr'))
+ # mPainter's own studio HDRI, as a normal launch uses; Blender's studio.exr
+ # gave test screenshots a flat top-down light.
+ BTS_ENVIRONMENT=str(Path(__file__).resolve().parents[2]/'assets/environments/default-studio.hdr'))
 if a.bundled:
  # Prove the app discovers its resources exactly as a normal launch would.
  for key in ['BLENDER_SYSTEM_RESOURCES','BLENDER_SYSTEM_SCRIPTS','BLENDER_SYSTEM_DATAFILES','BLENDER_SYSTEM_PYTHON','BTS_ENVIRONMENT']:

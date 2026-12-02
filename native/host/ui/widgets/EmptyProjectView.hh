@@ -16,7 +16,7 @@ class EmptyProjectView final : public QFrame {
     setStyleSheet(
         bts::theme::qss("#emptyProjectView{background:@Surface@;border:1px solid @Border@}"));
     auto *layout = new QVBoxLayout(this);
-    auto *label = new QLabel("No project – File → New (Ctrl+N) / File → Open", this);
+    auto *label = new QLabel(QStringLiteral("No project open"), this);
     label->setObjectName("emptyProjectMessage");
     label->setWordWrap(true);
     label->setAlignment(Qt::AlignCenter);

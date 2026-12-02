@@ -11,7 +11,9 @@
 #include "ProjectTemplate.hh"
 #include "SmudgeStroke.hh"
 #include "SurfacePathIO.hh"
+#include "HostSettings.hh"
 #include <QCoreApplication>
+#include <QStandardPaths>
 #include <QCryptographicHash>
 #include <QFile>
 #include <QDir>
@@ -69,6 +71,7 @@ template<class F> void invalid(F f)
 #if defined(BTS_NATIVE_TEXT_ONLY)
 int main(int argc, char **argv)
 {
+  QStandardPaths::setTestModeEnabled(true);
   QCoreApplication app(argc, argv);
   TextureRamQueryScope memory(generous);
   using namespace blender;
@@ -110,6 +113,7 @@ int main(int argc, char **argv)
 #elif defined(BTS_NATIVE_UTILITY_ONLY)
 int main(int argc, char **argv)
 {
+  QStandardPaths::setTestModeEnabled(true);
   QCoreApplication app(argc, argv);
   TextureRamQueryScope memory(generous);
   std::vector<std::string> paths(129, "unsupported.bin");
@@ -165,6 +169,7 @@ int main(int argc, char **argv)
 #else
 int main(int argc, char **argv)
 {
+  QStandardPaths::setTestModeEnabled(true);
   QCoreApplication app(argc, argv);
   TextureRamQueryScope memory(generous);
   QTemporaryDir temp;

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "DialogFade.hh"
+#include "Disclosure.hh"
 #include "Theme.hh"
 #include "TextureExtent.hh"
 #include "UsdTextureBindings.hh"
@@ -14,6 +16,7 @@
 #include "ExportConfiguration.hh"
 #include "ExportNaming.hh"
 #include <QTableWidget>
+#include <QToolButton>
 #include <QGroupBox>
 #include <QSpinBox>
 #include <QHeaderView>
@@ -30,6 +33,7 @@
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QTabWidget>
 #include <QTimer>
 #include <QPointer>
@@ -49,6 +53,12 @@ class ExportDialog : public QDialog {
   {
     if (!may_close || may_close())
       QDialog::reject();
+  }
+  void done(int result) override
+  {
+    if (auto *fade = DialogFade::of(this); fade && fade->intercept(result))
+      return;
+    QDialog::done(result);
   }
 };
 }  // namespace
@@ -148,7 +158,7 @@ bool choose_texture_export(QWidget *parent,
     preset->addItem(entry.name, entry.id);
   preset->setCurrentIndex(std::max(0, preset->findData(initial.preset)));
   right->addRow("Output template", preset);
-  auto *mesh_displacement = new QCheckBox("Export Mesh With Displacement/Tessellation", settings);
+  auto *mesh_displacement = new QCheckBox("Export mesh with displacement/tessellation", settings);
   mesh_displacement->setObjectName("exportUsdDisplacement");
   mesh_displacement->setChecked(initial.mesh_displacement && displacement_available);
   mesh_displacement->setToolTip(
@@ -178,11 +188,8 @@ bool choose_texture_export(QWidget *parent,
   materialx->setObjectName("exportOpenPbrMaterialX");
   materialx->setChecked(initial.openpbr_materialx);
   right->addRow(materialx);
-  auto *materialx_note = new QLabel(
-      "MaterialX embeds the ASWF 1.1.1 reference and license; a USD material library is included, plus USDC/USDZ scene geometry when available. Bump/Displacement stay signed float32. AO is exported separately; the reference BSDF has no baked-AO input. The viewport remains a Principled approximation.",
-      settings);
-  materialx_note->setWordWrap(true);
-  right->addRow(materialx_note);
+  const QString materialx_detail =
+      "MaterialX embeds the ASWF 1.1.1 reference and license; a USD material library is included, plus USDC/USDZ scene geometry when available. Bump/Displacement stay signed float32. AO is exported separately; the reference BSDF has no baked-AO input. The viewport remains a Principled approximation.";
   const auto update_precision = [&] {
     const int previous = precision->currentData().toInt();
     precision->clear();
@@ -245,10 +252,10 @@ bool choose_texture_export(QWidget *parent,
     valid = false;
 #endif
     materialx->setEnabled(valid);
-    materialx->setToolTip(
-        valid ?
-            "Self-contained MaterialX reference material plus EXR32 maps and OpenPBR-LICENSE.txt" :
-            "Choose Document channels and select only editable OpenPBR-compatibility Texture Sets.");
+    materialx->setToolTip(QString(valid ?
+                                      "Self-contained MaterialX reference material plus EXR32 maps and OpenPBR-LICENSE.txt" :
+                                      "Choose Document channels and select only editable OpenPBR-compatibility Texture Sets.") +
+                          "\n\n" + materialx_detail);
     if (!valid && materialx->isChecked()) {
       const QSignalBlocker block(materialx);
       materialx->setChecked(false);
@@ -323,7 +330,16 @@ bool choose_texture_export(QWidget *parent,
       "PNG Base Color: sRGB. EXR Base Color: scene-linear working space.\nOther channels: raw data. PNG clamps values to 0–1; EXR retains signed Bump and Displacement.\nHeight maps: grayscale Bump and grayscale Displacement, one channel each. Bump does not move the surface.\nNormal maps are not exported.\nMixed_AO: complete baked/authored result. Transparent padding adds alpha.",
       settings);
   color->setWordWrap(true);
-  right->addRow("Encoding", color);
+  color->setProperty("help", true);
+  auto *encoding_details = new QToolButton(settings);
+  encoding_details->setObjectName("exportEncodingDetails");
+  encoding_details->setText("Details");
+  encoding_details->setToolTip("Show how each channel is encoded.");
+  encoding_details->setChecked(false);
+  // Folds like the other disclosures (220 ms, Reduce motion honoured).
+  auto *encoding_clip = make_disclosure(encoding_details, color, settings);
+  right->addRow("Encoding", encoding_details);
+  right->addRow(encoding_clip);
   auto *templates = new QWidget(tabs);
   auto *template_layout = new QVBoxLayout(templates);
   auto *template_body = new QHBoxLayout;
@@ -331,9 +347,15 @@ bool choose_texture_export(QWidget *parent,
   auto *preset_list = new QListWidget(templates);
   preset_list->setObjectName("exportPresets");
   preset_list->setMaximumWidth(260);
+  // Long template names end in "…" with the whole name in the tooltip; the list
+  // never scrolls sideways.
+  preset_list->setTextElideMode(Qt::ElideRight);
+  preset_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   preset_list->addItem("Document channels");
   for (const auto &entry : custom)
     preset_list->addItem(entry.name);
+  for (int row = 0; row < preset_list->count(); ++row)
+    preset_list->item(row)->setToolTip(preset_list->item(row)->text());
   template_body->addWidget(preset_list);
   auto *editor = new QVBoxLayout;
   template_body->addLayout(editor, 1);
@@ -352,6 +374,9 @@ bool choose_texture_export(QWidget *parent,
       {"Output name (without extension)", "Source", "File type / depth"});
   table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
   table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+  table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+  // Row order is visible already; the half-cut row numbers only took room.
+  table->verticalHeader()->setVisible(false);
   editor->addWidget(table, 1);
   const std::array<const char *, 9> channels{"Base_Color",
                                              "Metallic",
@@ -368,12 +393,13 @@ bool choose_texture_export(QWidget *parent,
     source_item->setFlags(source_item->flags() & ~Qt::ItemIsEditable);
     table->setItem(row, 1, source_item);
   }
-  auto *tokens = new QLabel(
-      "Tokens: $mesh, $textureSet, $channel, $udim. / creates a subfolder.\nMulti-tile outputs append a tile number if $udim is absent.\nEditing a duplicate does not select it in Settings.",
-      templates);
+  auto *tokens = new QLabel("Tokens: $mesh, $textureSet, $channel, $udim. / creates a subfolder.",
+                            templates);
   tokens->setWordWrap(true);
+  tokens->setToolTip(
+      "Multi-tile outputs append a tile number if $udim is absent.\nEditing a duplicate does not select it in Settings.");
   editor->addWidget(tokens);
-  tabs->addTab(templates, "Output Templates");
+  tabs->addTab(templates, "Output templates");
   auto *packing = new QGroupBox("Independent output components", templates);
   auto *pack_layout = new QFormLayout(packing);
   auto *packed_name = new QLineEdit(packing);
@@ -400,6 +426,8 @@ bool choose_texture_export(QWidget *parent,
   derived_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
   derived_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
   derived_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+  derived_table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+  derived_table->verticalHeader()->setVisible(false);
   derived_left->addWidget(derived_table);
   auto *remove_derived = new QPushButton("Remove output", derived_box);
   remove_derived->setObjectName("removeDerivedExportOutput");
@@ -407,6 +435,8 @@ bool choose_texture_export(QWidget *parent,
   auto *sources = new QListWidget(derived_box);
   sources->setObjectName("convertedExportSources");
   sources->setMaximumWidth(190);
+  sources->setTextElideMode(Qt::ElideRight);
+  sources->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   for (int source = 0; source < int(export_map_labels.size()); ++source) {
     auto *item = new QListWidgetItem(QString::fromUtf8(export_map_labels[source]), sources);
     item->setData(Qt::UserRole, source);
@@ -415,8 +445,8 @@ bool choose_texture_export(QWidget *parent,
       item->setToolTip(
           "Normal map export can be added later. Bump and Displacement stay one-channel grayscale.");
     }
-    else
-      item->setForeground(QColor(bts::theme::Warning));
+    // Available sources use plain text: the yellow they had carried no meaning
+    // the list explained, and disabled rows already look different.
   }
   for (auto *name : {"Unity4 Diffuse", "Unity4 Gloss", "2D View"}) {
     auto *item = new QListWidgetItem(name, sources);
@@ -593,14 +623,23 @@ bool choose_texture_export(QWidget *parent,
 
   auto *results = new QWidget(tabs);
   auto *results_layout = new QHBoxLayout(results);
-  auto *files = new QListWidget(results);
+  auto *files_stack = new QStackedWidget(results);
+  auto *files = new QListWidget(files_stack);
   files->setObjectName("exportFileList");
-  results_layout->addWidget(files, 1);
+  auto *files_empty = new QLabel("No files to export yet. Select a Texture Set and a template.",
+                                 files_stack);
+  files_empty->setWordWrap(true);
+  files_empty->setAlignment(Qt::AlignCenter);
+  files_stack->addWidget(files_empty);
+  files_stack->addWidget(files);
+  files_stack->setCurrentWidget(files_empty);
+  results_layout->addWidget(files_stack, 1);
   auto *console = new QPlainTextEdit(results);
   console->setObjectName("exportConsole");
   console->setReadOnly(true);
+  console->setPlaceholderText("Export progress appears here.");
   results_layout->addWidget(console, 1);
-  tabs->addTab(results, "List of Exports");
+  tabs->addTab(results, "List of exports");
   auto *progress = new QProgressBar(&dialog);
   progress->setObjectName("exportProgress");
   progress->hide();
@@ -616,6 +655,7 @@ bool choose_texture_export(QWidget *parent,
   save->setObjectName("saveExportSettings");
   auto *run = new QPushButton("Export", &dialog);
   run->setObjectName("runTextureExport");
+  run->setProperty("primary", true);
   for (auto *button : {cancel, save, run})
     footer->addWidget(button);
   const auto choice = [&] {
@@ -685,12 +725,31 @@ bool choose_texture_export(QWidget *parent,
         files->addItem(stem + ".usdc  USD scene");
         files->addItem(stem + ".usdz  USD package");
       }
-      count->setText(
-          QString("%1 textures selected%2").arg(textures).arg(usd ? " (+ USDC and USDZ)" : ""));
+      if (files->count() == 0) {
+        QString reason;
+        if (selected.empty())
+          reason = "Select a Texture Set to export.";
+        else if (entry && entry->kind == ExportPresetKind::Studio)
+          reason = "Studio exports only channels you have painted or filled. Paint a layer, or "
+                   "choose the Document channels template.";
+        else
+          reason = "The selected template has no outputs for these Texture Sets.";
+        count->setText(reason);
+        run->setToolTip(reason);
+      }
+      else {
+        count->setText(
+            QString("%1 textures selected%2").arg(textures).arg(usd ? " (+ USDC and USDZ)" : ""));
+        run->setToolTip({});
+      }
       run->setEnabled(files->count() > 0);
+      files_stack->setCurrentWidget(files->count() > 0 ? static_cast<QWidget *>(files)
+                                                       : static_cast<QWidget *>(files_empty));
     }
     catch (const std::exception &error) {
       files->clear();
+      files_stack->setCurrentWidget(files_empty);
+      run->setToolTip({});
       count->setText(QString::fromUtf8(error.what()));
       run->setEnabled(false);
     }
@@ -1057,6 +1116,7 @@ bool choose_texture_export(QWidget *parent,
       dialog.setProperty("exportFinished", true);
     }
   });
+  DialogFade::attach(&dialog, true);
   dialog.exec();
   return document.export_configuration() != original;
 }

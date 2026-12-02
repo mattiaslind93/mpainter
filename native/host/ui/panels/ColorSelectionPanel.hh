@@ -31,7 +31,8 @@ class ColorSelectionPanel final : public QWidget {
     resource->addWidget(card_);
     auto *clear = new QPushButton("×", this);
     clear->setObjectName("selectionClearIdMap");
-    clear->setFixedWidth(22);
+    // 28: the button's 8 px side padding left a 22 px button 6 px for the "×", which clipped it.
+    clear->setFixedWidth(28);
     resource->addWidget(clear);
     layout->addLayout(resource);
     connect(card_, &QPushButton::clicked, this, [this] {

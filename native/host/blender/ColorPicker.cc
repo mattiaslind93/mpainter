@@ -17,6 +17,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPushButton>
+#include <QScreen>
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QTabletEvent>
@@ -373,15 +374,15 @@ ColorPicker::ColorPicker(QWidget *parent) : QWidget(parent)
   row->addWidget(swatch_, 1);
   popup_ = new QDialog(this, Qt::Tool);
   popup_->setObjectName("colorPickerDialog");
-  popup_->setWindowTitle("Color — sRGB / scene-linear ACEScg");
+  popup_->setWindowTitle("Color");
   auto *layout = new QVBoxLayout(popup_);
   wheel_ = new ColorWheel(popup_);
   layout->addWidget(wheel_, 0, Qt::AlignHCenter);
   auto *swatches = new QHBoxLayout;
   old_swatch_ = new QPushButton("Previous", popup_);
   new_swatch_ = new QPushButton("New", popup_);
-  old_swatch_->setMinimumHeight(35);
-  new_swatch_->setMinimumHeight(35);
+  old_swatch_->setMinimumHeight(48);
+  new_swatch_->setMinimumHeight(48);
   swatches->addWidget(old_swatch_);
   swatches->addWidget(new_swatch_);
   layout->addLayout(swatches);
@@ -491,12 +492,7 @@ ColorPicker::ColorPicker(QWidget *parent) : QWidget(parent)
     publish();
   };
   wheel_->finished = [this] { end(); };
-  connect(swatch_, &QPushButton::clicked, this, [this] {
-    old_ = color_;
-    synchronize();
-    popup_->show();
-    popup_->raise();
-  });
+  connect(swatch_, &QPushButton::clicked, this, [this] { open_popup(); });
   connect(old_swatch_, &QPushButton::clicked, this, [this] { edit(old_); });
   connect(new_swatch_, &QPushButton::clicked, popup_, &QDialog::hide);
   connect(hex_, &QLineEdit::editingFinished, this, [this] {
@@ -534,6 +530,7 @@ void ColorPicker::retire_callbacks() noexcept
   started = {};
   finished = {};
   pick_requested = {};
+  shown = {};
   changed = {};
   wheel_->started = {};
   wheel_->changed = {};
@@ -543,6 +540,32 @@ ColorPicker::~ColorPicker()
 {
   retire_callbacks();
 }
+void ColorPicker::open_popup(QWidget *anchor)
+{
+  old_ = color_;
+  synchronize();
+  // Open beside the swatch it belongs to (right of it, or left when the screen
+  // ends), bottom-aligned with it, instead of wherever the window manager puts it.
+  popup_->adjustSize();
+  const QSize size = popup_->size();
+  const QWidget *by = anchor ? anchor : swatch_;
+  const QPoint swatch = by->mapToGlobal(QPoint(0, 0));
+  QPoint at(swatch.x() + by->width() + 8, swatch.y() + by->height() - size.height());
+  if (const QScreen *display = screen()) {
+    const QRect room = display->availableGeometry();
+    if (at.x() + size.width() > room.right())
+      at.setX(swatch.x() - 8 - size.width());
+    at.setX(std::clamp(at.x(), room.left(), std::max(room.left(), room.right() - size.width())));
+    at.setY(std::clamp(at.y(), room.top(), std::max(room.top(), room.bottom() - size.height())));
+  }
+  popup_->move(at);
+  popup_->show();
+  popup_->raise();
+}
+void ColorPicker::set_title(const QString &title)
+{
+  popup_->setWindowTitle(title);
+}
 void ColorPicker::set_working_space_label(const QString &space)
 {
   if (space.isEmpty())
@@ -550,7 +573,9 @@ void ColorPicker::set_working_space_label(const QString &space)
   if (property("workingSpaceLabel").toString() == space)
     return;
   setProperty("workingSpaceLabel", space);
-  popup_->setWindowTitle(QString("Color — sRGB / scene-linear %1").arg(space));
+  const auto tip = QString("sRGB display, scene-linear %1 working space").arg(space);
+  wheel_->setToolTip(tip);
+  popup_->findChild<QCheckBox *>("colorAdvanced")->setToolTip(tip);
   auto *form = qobject_cast<QFormLayout *>(linear_[0]->parentWidget()->parentWidget()->layout());
   auto *label = qobject_cast<QLabel *>(form->labelForField(linear_[0]->parentWidget()));
   label->setText(QString("Linear %1 / HDR").arg(space));
@@ -643,12 +668,21 @@ void ColorPicker::synchronize()
         QString("background:%1;color:%2;border:1px solid @Muted@;")
             .arg(color.name(), color.lightnessF() > .5 ? bts::theme::Black : bts::theme::White));
   };
+  // Previous and New read as plain colour chips with a small caption along the
+  // bottom edge. The text stays on the button so Previous remains the default
+  // action and keeps its accessible name.
+  const auto chip = [this, &style](QPushButton *button, const QColor &color) {
+    const auto caption = QFontMetrics(button->font()).height();
+    button->setStyleSheet(
+        style(color) +
+        bts::theme::qss(QString("QPushButton{padding-top:%1px;}").arg(caption + bts::theme::Space)));
+  };
   swatch_->setText(compact_ ? QString() : display.name().toUpper());
-  swatch_->setToolTip(compact_ ? display.name().toUpper() + " — click to choose a colour" :
+  swatch_->setToolTip(compact_ ? display.name().toUpper() + " — click to choose a color" :
                                  QString());
   swatch_->setStyleSheet(style(display));
-  new_swatch_->setStyleSheet(style(display));
-  old_swatch_->setStyleSheet(style(picker_to_srgb(old_)));
+  chip(new_swatch_, display);
+  chip(old_swatch_, picker_to_srgb(old_));
   wheel_->set_color(display);
   {
     QSignalBlocker block(hex_);
@@ -676,5 +710,7 @@ void ColorPicker::synchronize()
       recent_buttons_[i]->setToolTip(picker_to_srgb(recent_[i]).name());
     }
   updating_ = false;
+  if (shown)
+    shown();
 }
 }  // namespace bts

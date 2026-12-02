@@ -116,8 +116,8 @@ class Parser {
     if (auto f = field(a.source, "enabled"); f && !std::holds_alternative<bool>(node(*f).value))
       throw SpsmLevelsUnsupported{*f};
     if (auto f = field(a.source, "selection")) {
-      auto blob = std::get_if<spsm::Blob>(&node(*f).value);
-      if (!blob || blob->size)
+      auto selection = std::get_if<spsm::Opaque64>(&node(*f).value);
+      if (!selection || selection->value)
         throw SpsmLevelsUnsupported{*f};
     }
     if (auto f = field(a.source, "tags"); f && bits(*f) != 0)

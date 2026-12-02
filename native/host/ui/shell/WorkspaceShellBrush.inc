@@ -4,7 +4,7 @@
 // not a standalone file.
 brush_controls_ = new QWidget(material);
 auto *brush_layout = column(brush_controls_);
-brush_layout->setSpacing(bts::theme::SpaceSection);
+brush_layout->setSpacing(bts::theme::grid::kSectionGap);
 // The brush settings are the longest list in the panel, so they are where
 // folding earns its keep. Order is unchanged. docs/design/ui.md §7.2.
 auto *brush_section = make_section("Brush", brush_controls_);
@@ -30,10 +30,27 @@ brush_preview_->set_renderer([this](const BrushSettings &brush,
   else
     ready({});
 });
-brush_section->add(brush_preview_);
-auto *save_brush = new QPushButton("Save brush preset…", brush_controls_);
+// The preview and the preset button sit in the content column of the property
+// grid: from the labels' left edge (12) to the fields' right edge (247), so the
+// stroke no longer runs under the label column or into the button column.
+const auto content_line = [&](QWidget *widget) {
+  namespace g = bts::theme::grid;
+  auto *line = new QWidget(brush_controls_);
+  auto *layout = new QHBoxLayout(line);
+  layout->setContentsMargins(g::kRowInset, 0, 0, 0);
+  layout->setSpacing(0);
+  widget->setParent(line);
+  widget->setFixedWidth(g::kContentWidth);  // the minimum; PropertyGrid widens it
+  widget->setProperty("propertyContent", true);
+  layout->addWidget(widget);
+  layout->addStretch(1);
+  return line;
+};
+brush_section->add(content_line(brush_preview_));
+auto *save_brush = new QPushButton("Save brush preset…");
 save_brush->setObjectName("saveBrushPresetButton");
-brush_section->add(save_brush);
+save_brush->setFixedHeight(bts::theme::grid::kControlH);
+brush_section->add(content_line(save_brush));
 connect(save_brush, &QPushButton::clicked, this, [this] {
   if (callbacks_.save_brush_preset)
     callbacks_.save_brush_preset();
@@ -63,15 +80,28 @@ connect(brush_pressure_[0], &QToolButton::toggled, this, [this](bool value) {
 });
 auto *minimum_size_line = new QWidget(brush_controls_);
 auto *minimum_size_layout = row(minimum_size_line);
-minimum_size_layout->addWidget(new QLabel("Minimum size (%)", minimum_size_line));
+auto *minimum_size_label = new QLabel("Minimum size", minimum_size_line);
+minimum_size_label->setToolTip("Used when Size is controlled by pen pressure");
+minimum_size_layout->addWidget(minimum_size_label);
 brush_minimum_[0] = new bts::NumericSpinBox(minimum_size_line);
 brush_minimum_[0]->setRange(0, 100);
 brush_minimum_[0]->setDecimals(1);
+brush_minimum_[0]->setSuffix(" %");
 brush_minimum_[0]->setValue(5);
 brush_minimum_[0]->setKeyboardTracking(false);
 brush_minimum_[0]->setObjectName("brushMinimumSize");
+brush_minimum_[0]->setToolTip("Used when Size is controlled by pen pressure");
 minimum_size_layout->addWidget(brush_minimum_[0]);
 brush_section->add(minimum_size_line);
+brush_minimum_hint_[0] = new QLabel("Used when Size is controlled by pen pressure", brush_controls_);
+brush_minimum_hint_[0]->setObjectName("minimumSizeHint");
+brush_minimum_hint_[0]->setWordWrap(true);
+brush_minimum_hint_[0]->setProperty("propertyHint", true);
+brush_minimum_hint_[0]->setContentsMargins(bts::theme::grid::kRowInset, 0, 0, 0);
+brush_minimum_hint_[0]->setMaximumWidth(bts::theme::grid::kRowInset +
+                                          bts::theme::grid::kContentWidth);
+brush_minimum_hint_[0]->hide();
+brush_section->add(brush_minimum_hint_[0]);
 connect(brush_minimum_[0], &QDoubleSpinBox::valueChanged, this, [this](double value) {
   if (callbacks_.brush_minimum_changed)
     callbacks_.brush_minimum_changed(0, value);
@@ -108,22 +138,35 @@ connect(brush_pressure_[1], &QToolButton::toggled, this, [this](bool value) {
 });
 auto *minimum_flow_line = new QWidget(brush_controls_);
 auto *minimum_flow_layout = row(minimum_flow_line);
-minimum_flow_layout->addWidget(new QLabel("Minimum flow (%)", minimum_flow_line));
+auto *minimum_flow_label = new QLabel("Minimum flow", minimum_flow_line);
+minimum_flow_label->setToolTip("Used when Flow is controlled by pen pressure");
+minimum_flow_layout->addWidget(minimum_flow_label);
 brush_minimum_[1] = new bts::NumericSpinBox(minimum_flow_line);
 brush_minimum_[1]->setRange(0, 100);
 brush_minimum_[1]->setDecimals(1);
+brush_minimum_[1]->setSuffix(" %");
 brush_minimum_[1]->setValue(5);
 brush_minimum_[1]->setKeyboardTracking(false);
 brush_minimum_[1]->setObjectName("brushMinimumFlow");
+brush_minimum_[1]->setToolTip("Used when Flow is controlled by pen pressure");
 minimum_flow_layout->addWidget(brush_minimum_[1]);
 brush_section->add(minimum_flow_line);
+brush_minimum_hint_[1] = new QLabel("Used when Flow is controlled by pen pressure", brush_controls_);
+brush_minimum_hint_[1]->setObjectName("minimumFlowHint");
+brush_minimum_hint_[1]->setWordWrap(true);
+brush_minimum_hint_[1]->setProperty("propertyHint", true);
+brush_minimum_hint_[1]->setContentsMargins(bts::theme::grid::kRowInset, 0, 0, 0);
+brush_minimum_hint_[1]->setMaximumWidth(bts::theme::grid::kRowInset +
+                                          bts::theme::grid::kContentWidth);
+brush_minimum_hint_[1]->hide();
+brush_section->add(brush_minimum_hint_[1]);
 connect(brush_minimum_[1], &QDoubleSpinBox::valueChanged, this, [this](double value) {
   if (callbacks_.brush_minimum_changed)
     callbacks_.brush_minimum_changed(1, value);
 });
 auto *opacity_line = new QWidget(brush_controls_);
 auto *opacity_layout = row(opacity_line);
-opacity_layout->addWidget(new QLabel("Stroke opacity", opacity_line));
+opacity_layout->addWidget(new QLabel("Opacity", opacity_line));
 brush_opacity_ = new bts::NumericSpinBox(opacity_line);
 brush_opacity_->setRange(0, 100);
 brush_opacity_->setDecimals(1);
@@ -185,6 +228,9 @@ follow_layout->addWidget(new QLabel("Follow Path", follow_line));
 brush_follow_path_ = new QToolButton(follow_line);
 brush_follow_path_->setObjectName("brushFollowPath");
 brush_follow_path_->setCheckable(true);
+// The flat 28 px field like the rows around it; align_property_rows puts it on field_left
+// and PropertyGrid ends it on the field's right edge (C-P2-42).
+bts::theme::grid::flat_field(brush_follow_path_);
 brush_follow_path_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 follow_layout->addWidget(brush_follow_path_);
 jitter_section->add(follow_line);
@@ -223,6 +269,7 @@ for (int i = 0; i < 4; ++i) {
   });
 }
 projection_panel_ = new ProjectionPanel(brush_controls_);
+bts::PropertyGrid::mark_panel(projection_panel_);
 projection_section_brush->add(projection_panel_);
 projection_panel_->changed = [this](const ProjectionMaterial &source) {
   if (callbacks_.projection_material_changed)
@@ -233,6 +280,7 @@ projection_panel_->resource_selected = [this](bool weave) {
     callbacks_.projection_resource_selected(weave);
 };
 stencil_panel_ = new StencilPanel(brush_controls_);
+bts::PropertyGrid::mark_panel(stencil_panel_);
 stencil_section->add(stencil_panel_);
 stencil_panel_->changed = [this](const BrushStencil &settings) {
   if (callbacks_.stencil_changed)
@@ -246,7 +294,8 @@ stencil_panel_->asset_requested = [this](QUuid id) {
   return callbacks_.stencil_asset_requested && callbacks_.stencil_asset_requested(id);
 };
 auto *channel_line = new QWidget(brush_controls_);
-auto *brush_channel_layout = row(channel_line);
+// Chips from label_left, 28 px, a 4 px gap; the leftover width is not spacing (C-P2-37).
+auto *brush_channel_layout = bts::chip_row(channel_line);
 const char *labels[] = {"color", "metal", "rough", "nrm", "bump"};
 for (int i = 0; i < 5; ++i) {
   auto *button = new QToolButton(channel_line);
@@ -260,7 +309,7 @@ for (int i = 0; i < 5; ++i) {
   if (i == 3)
     button->hide();
   button->setObjectName(QString("brushChannel%1").arg(i));
-  brush_channel_layout->addWidget(button);
+  bts::add_chip(brush_channel_layout, button);
   connect(button, &QToolButton::toggled, this, [this, i](bool checked) {
     if (callbacks_.brush_channel_changed)
       callbacks_.brush_channel_changed(i, checked);
@@ -272,7 +321,7 @@ brush_ao_->setProperty("artistChannelToggle", true);
 brush_ao_->setText("ao");
 brush_ao_->setCheckable(true);
 brush_ao_->hide();
-brush_channel_layout->addWidget(brush_ao_);
+bts::add_chip(brush_channel_layout, brush_ao_);
 connect(brush_ao_, &QToolButton::toggled, this, [this](bool enabled) {
   if (callbacks_.brush_channel_changed)
     callbacks_.brush_channel_changed(5, enabled);
@@ -302,25 +351,37 @@ alignment_layout->addWidget(new QLabel("Alignment", alignment_line));
 brush_alignment_ = new QComboBox(alignment_line);
 brush_alignment_->setObjectName("brushAlignment");
 brush_alignment_->addItems({"Camera", "Tangent | Wrap", "Tangent | Planar", "UV"});
+// Follow the row, not the longest item, so the row shrinks with the panel.
+brush_alignment_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+brush_alignment_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+brush_alignment_->setMinimumContentsLength(1);
 alignment_layout->addWidget(brush_alignment_);
 alignment_section->add(alignment_line);
 auto *cull_line = new QWidget(brush_controls_);
+// The checkbox text is wider than the label column, so the checkbox has its own line and the
+// angle is a grid row: the field on field_left, ending on the field's right edge (C-P2-38).
 auto *cull_layout = row(cull_line);
+cull_layout->setContentsMargins(bts::theme::grid::kRowInset, 0, 0, 0);
 brush_cull_ = new QCheckBox("Backface culling", cull_line);
 brush_cull_->setObjectName("brushBackfaceCulling");
 cull_layout->addWidget(brush_cull_);
-brush_cull_angle_ = new bts::NumericSpinBox(cull_line);
+cull_layout->addStretch(1);
+alignment_section->add(cull_line);
+brush_cull_angle_ = new bts::NumericSpinBox(brush_controls_);
 brush_cull_angle_->setObjectName("brushCullingAngle");
 brush_cull_angle_->setRange(0, 180);
 brush_cull_angle_->setDecimals(1);
 brush_cull_angle_->setKeyboardTracking(false);
-cull_layout->addWidget(brush_cull_angle_);
-alignment_section->add(cull_line);
+alignment_section->add(bts::grid_row(brush_controls_, "Max angle", brush_cull_angle_, nullptr,
+                                     bts::theme::grid::kRowInset));
 brush_cull_slider_ = new QSlider(Qt::Horizontal, brush_controls_);
 brush_cull_slider_->setObjectName("brushCullingAngleSlider");
 brush_cull_slider_->setRange(0, 1800);
 alignment_section->add(brush_cull_slider_);
-alignment_section->add(new QLabel("Size Space: Object", brush_controls_));
+// A bare label: its text starts on label_left like the labels of the rows (C-P2-46).
+auto *size_space = new QLabel("Size Space: Object", brush_controls_);
+size_space->setContentsMargins(bts::theme::grid::kRowInset, 0, 0, 0);
+alignment_section->add(size_space);
 const auto projection_changed = [this] {
   if (callbacks_.brush_projection_changed)
     callbacks_.brush_projection_changed(
@@ -333,6 +394,7 @@ connect(brush_cull_slider_, &QSlider::valueChanged, this, [this](int value) {
   brush_cull_angle_->setValue(value / 10.);
 });
 alpha_panel_ = new AlphaPanel(brush_controls_);
+bts::PropertyGrid::mark_panel(alpha_panel_);
 alpha_section->add(alpha_panel_);
 alpha_panel_->dynamic_changed = [this](const DynamicStrokeParameters &value) {
   if (callbacks_.dynamic_stroke_changed)
@@ -361,6 +423,12 @@ const auto as_track = [](QDoubleSpinBox *field) {
   if (auto *numeric = dynamic_cast<bts::NumericSpinBox *>(field))
     numeric->set_track(true);
 };
+// Every numeric field fills as (value - min) / (max - min), so Size 10 and
+// Minimum size 5 read as nearly empty rather than as the field's own fill
+// (C-P2-26). None of these scales is logarithmic: NumericSpinBox is linear.
+as_track(brush_size_);
+as_track(brush_minimum_[0]);
+as_track(brush_minimum_[1]);
 as_track(brush_flow_);
 as_track(brush_opacity_);
 as_track(brush_spacing_);
@@ -382,5 +450,6 @@ std::vector<QWidget *> row_groups{brush_controls_};
 for (auto *section : property_sections_)
   row_groups.push_back(section->content());
 align_property_rows(row_groups, 28);
+property_grid->refresh();
 material_layout->addWidget(brush_controls_);
 brush_controls_->hide();

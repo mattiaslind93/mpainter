@@ -35,8 +35,8 @@ bool edit_auto_unwrap_options(QWidget *parent, AutoUnwrapOptions &options)
 {
   QDialog dialog(parent);
   dialog.setObjectName("autoUnwrapOptions");
-  dialog.setWindowTitle("Automatic UV Unwrapping");
-  dialog.resize(500, 328);
+  dialog.setWindowTitle("Auto-unwrap options");
+  dialog.setMinimumWidth(420);
   auto *layout = new QVBoxLayout(&dialog);
   auto *form = new QFormLayout;
   layout->addLayout(form);
@@ -82,6 +82,7 @@ bool edit_auto_unwrap_options(QWidget *parent, AutoUnwrapOptions &options)
   layout->addWidget(buttons);
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  dialog.adjustSize();  // As tall as the form; no empty space under it.
   if (dialog.exec() != QDialog::Accepted)
     return false;
   options.seams = UvDataPolicy(policies[0]->currentIndex());

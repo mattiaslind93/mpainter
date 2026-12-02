@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Preferences.hh"
 #include "BlendLibraryPreferences.hh"
+#include "HostSettings.hh"
 #include <QApplication>
+#include <QStandardPaths>
 #include <QDialog>
 #include <QDoubleSpinBox>
 #include <QPushButton>
@@ -11,15 +13,16 @@
 #include <cassert>
 int main(int argc, char **argv)
 {
+  QStandardPaths::setTestModeEnabled(true);
   QApplication app(argc, argv);
   QTemporaryDir directory;
   assert(directory.isValid());
   QSettings::setDefaultFormat(QSettings::IniFormat);
   QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, directory.path());
   {
-    QSettings settings("mPainter", "Preferences");
-    settings.setValue("Viewport/textureBudgetMB", 1);
-    settings.setValue("TextureImport/decodedBudgetMB", 1);
+    auto settings = bts::host_settings("Preferences");
+    settings->setValue("Viewport/textureBudgetMB", 1);
+    settings->setValue("TextureImport/decodedBudgetMB", 1);
   }
   QTimer::singleShot(0, &app, [&] {
     auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());

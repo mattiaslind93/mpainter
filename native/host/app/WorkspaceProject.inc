@@ -3,6 +3,11 @@
 // WorkspaceSession::run() (app/WorkspaceSession.inc), included in order inside its body; it shares
 // that function's locals and is not a standalone file.
 const auto create_project = [&](const bts::NewProjectOptions &options) {
+  if (!parser.isSet("library-dir")) {
+    const auto preferred = QDir(bts::user_assets_directory()).absolutePath();
+    if (QDir(assets.directory()).absolutePath() != preferred)
+      assets.use_directory(preferred);
+  }
   if (parameter_import)
     parameter_import->cancel();
   if (opening_project)
@@ -152,13 +157,6 @@ const auto create_project = [&](const bts::NewProjectOptions &options) {
 
   for (const auto &material : snapshot.materials) {
     const auto &set = document->set(material.session_id);
-    const QString reason =
-        set.uniform_editable ?
-            "Editable" :
-        QString::fromStdString(material.roughness_unavailable_reason).isEmpty() ?
-            "Requires a Principled BSDF connected directly to Surface with unlinked Base Color/Roughness/Metallic/Normal inputs" :
-            QString::fromStdString(material.roughness_unavailable_reason);
-    workspace->append_console("Texture Set " + QString::fromStdString(set.name) + ": " + reason);
     const int row = workspace->texture_sets()
                             ->findItems(QString::fromStdString(set.name), Qt::MatchExactly)
                             .isEmpty() ?
@@ -167,8 +165,15 @@ const auto create_project = [&](const bts::NewProjectOptions &options) {
                             workspace->texture_sets()
                                 ->findItems(QString::fromStdString(set.name), Qt::MatchExactly)
                                 .first());
-    if (row >= 0)
-      workspace->texture_sets()->item(row)->setToolTip(reason);
+    if (!set.uniform_editable) {
+      const QString reason =
+          QString::fromStdString(material.roughness_unavailable_reason).isEmpty() ?
+              "Requires a Principled BSDF connected directly to Surface with unlinked Base Color/Roughness/Metallic/Normal inputs" :
+              QString::fromStdString(material.roughness_unavailable_reason);
+      workspace->append_console("Texture Set " + QString::fromStdString(set.name) + ": " + reason);
+      if (row >= 0)
+        workspace->texture_sets()->item(row)->setToolTip(reason);
+    }
   }
   viewport->update();
   if (python_event) {
@@ -1125,11 +1130,20 @@ const auto discard_or_save = [&] {
   viewport->end_paint(false);
   if (!dirty)
     return true;
-  const auto answer = QMessageBox::warning(workspace,
-                                           "Unsaved project",
-                                           "Save changes to this project?",
-                                           QMessageBox::Save | QMessageBox::Discard |
-                                               QMessageBox::Cancel,
-                                           QMessageBox::Save);
+  QMessageBox box(workspace);
+  box.setWindowTitle("Unsaved project");
+  box.setText("Save changes to this project?");
+  box.setInformativeText("Your changes will be lost if you don't save.");
+  box.setStandardButtons(QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
+  box.setDefaultButton(QMessageBox::Save);
+  // Use the app icon rather than Qt's generic question mark (P3-5).
+  const QIcon app_icon = workspace->windowIcon();
+  if (!app_icon.isNull()) {
+    const int side = box.style()->pixelMetric(QStyle::PM_MessageBoxIconSize, nullptr, &box);
+    box.setIconPixmap(app_icon.pixmap(side, side));
+  } else {
+    box.setIcon(QMessageBox::NoIcon);
+  }
+  const auto answer = box.exec();
   return answer == QMessageBox::Discard || (answer == QMessageBox::Save && choose_save(false));
 };

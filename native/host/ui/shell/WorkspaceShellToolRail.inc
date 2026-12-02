@@ -4,7 +4,7 @@
 // not a standalone file.
 auto *left = new QWidget(root);
 left->setObjectName("toolRail");
-left->setFixedWidth(rail_width);
+left->setFixedWidth(left_rail_width);
 auto *left_layout = column(left);
 left_layout->setContentsMargins(bts::theme::Space,
                                 bts::theme::Space,
@@ -44,6 +44,7 @@ for (const auto &[glyph, name] : {std::pair{Glyph::Brush, "Paint"},
     clone_action_->setObjectName("selectCloneTool");
     clone_action_->setShortcut(QKeySequence(Qt::Key_6));
     addAction(clone_action_);
+    button->setToolTip(shortcut_tip(QString::fromLatin1(name), clone_action_));
     connect(clone_action_, &QAction::triggered, this, [this] {
       if (callbacks_.clone_selected)
         callbacks_.clone_selected();
@@ -73,6 +74,7 @@ for (const auto &[glyph, name] : {std::pair{Glyph::Brush, "Paint"},
     smudge_action_->setObjectName("selectSmudgeTool");
     smudge_action_->setShortcut(QKeySequence(Qt::Key_5));
     addAction(smudge_action_);
+    button->setToolTip(shortcut_tip(QString::fromLatin1(name), smudge_action_));
     connect(smudge_action_, &QAction::triggered, this, [this] {
       if (callbacks_.smudge_selected)
         callbacks_.smudge_selected();
@@ -87,6 +89,7 @@ for (const auto &[glyph, name] : {std::pair{Glyph::Brush, "Paint"},
     projection_action_->setObjectName("selectProjectionTool");
     projection_action_->setShortcut(QKeySequence(Qt::Key_3));
     addAction(projection_action_);
+    button->setToolTip(shortcut_tip(QString::fromLatin1(name), projection_action_));
     connect(projection_action_, &QAction::triggered, this, [this] {
       if (callbacks_.projection_selected)
         callbacks_.projection_selected();
@@ -98,7 +101,7 @@ for (const auto &[glyph, name] : {std::pair{Glyph::Brush, "Paint"},
     button->setObjectName("polygonFillTool");
     button->setCheckable(true);
     button->setToolTip(
-        "Polygon fill (4) — Auto: 3D object/element, 2D UV island; Ctrl uses secondary ink");
+        "Polygon fill (4): Auto: 3D object/element, 2D UV island; Ctrl uses secondary ink");
     polygon_action_ = new QAction("Polygon fill", this);
     polygon_action_->setObjectName("selectPolygonFill");
     polygon_action_->setShortcut(QKeySequence(Qt::Key_4));
@@ -132,6 +135,7 @@ for (const auto &[glyph, name] : {std::pair{Glyph::Brush, "Paint"},
     action->setObjectName(erase ? "selectEraserTool" : "selectPaintTool");
     action->setShortcut(QKeySequence(erase ? Qt::Key_2 : Qt::Key_1));
     addAction(action);
+    button->setToolTip(shortcut_tip(QString::fromLatin1(name), action));
     if (erase) {
       eraser_tool_ = button;
       eraser_tool_action_ = action;
@@ -148,11 +152,17 @@ for (const auto &[glyph, name] : {std::pair{Glyph::Brush, "Paint"},
   }
 }
 left_layout->addStretch();
+// The brush colours stay in view whichever panel is open. WorkspaceShellMaterial.inc connects
+// them to the Base Color and Secondary pickers, which Properties keeps hidden while painting.
+tool_rail_color_pair_ = new ColorPairWidget(left_rail_width - 2 * bts::theme::Space, left);
+tool_rail_color_pair_->setObjectName("toolRailColorPair");
+left_layout->addWidget(tool_rail_color_pair_);
 auto *workspace_button = tool(left, Glyph::Settings, "Workspace layout", true);
 workspace_button->setObjectName("workspaceMenu");
 workspace_button->setMenu(workspace_menu);
 workspace_button->setPopupMode(QToolButton::InstantPopup);
 left_layout->addWidget(workspace_button);
+new RailToolTips(left, false);
 root_layout->addWidget(left);
 
 workspace_splitter_ = splitter(Qt::Horizontal, root, "workspaceSplitter");

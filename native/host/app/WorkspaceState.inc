@@ -49,7 +49,7 @@ bts::SymmetrySettings symmetry, fill_display_symmetry;
 bts::AssetCatalog assets(
     parser.isSet("library-dir") ?
         QFileInfo(parser.value("library-dir")).absoluteFilePath() :
-        QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("shelf"));
+        bts::user_assets_directory());
 if (!parser.value("environment").isEmpty()) {
   const auto source = bts::read_image_resource(
       QFileInfo(parser.value("environment")).absoluteFilePath(), false);
@@ -222,6 +222,17 @@ const auto refresh_history_actions = [&] {
   if (redo_action) {
     redo_action->setEnabled(!stroke_before && !path_drag_before && !redo_history.empty());
     redo_action->setText(redo_history.empty() ? "Redo" : "Redo " + redo_history.back().label);
+  }
+  // The toolbar buttons show the action's tooltip, also inside the overflow popup, so the
+  // shortcut goes there.
+  for (QAction *action : {undo_action, redo_action}) {
+    if (!action)
+      continue;
+    QKeySequence shortcut = action->shortcut();
+    if (shortcut.isEmpty())
+      shortcut = QKeySequence(action == undo_action ? QKeySequence::Undo : QKeySequence::Redo);
+    action->setToolTip(
+        QString("%1 (%2)").arg(action->text(), shortcut.toString(QKeySequence::NativeText)));
   }
 };
 std::function<void(std::function<void(bts::TextureSet &)>)> edit_material;

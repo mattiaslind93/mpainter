@@ -18,8 +18,8 @@ class Fields : public spsm_levels_detail::Parser {
   void zero_selection(spsm::NodeId id) const
   {
     if (auto f = field(id, "selection")) {
-      auto v = std::get_if<spsm::Blob>(&node(*f).value);
-      if (!v || v->size)
+      auto v = std::get_if<spsm::Opaque64>(&node(*f).value);
+      if (!v || v->value)
         throw SpsmLevelsUnsupported{*f};
     }
     equal_bits(id, "tags", 0);

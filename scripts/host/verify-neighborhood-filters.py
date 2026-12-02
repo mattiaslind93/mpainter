@@ -10,8 +10,8 @@ with private_gpu_gui(out,env,source) as (prefix,private):
  command=prefix+['nice','-n','19',str(binary),'--no-splash','--headless-viewport-test',str(out),'--environment',str(hdri),'--library-dir',str(out/'library'),'--recovery-dir',str(out/'recovery')];(out/'command.json').write_text(json.dumps(command,indent=2)+'\n')
  with (out/'run.log').open('w') as log:result=subprocess.run(command,env=private,stdout=log,stderr=subprocess.STDOUT,timeout=1800)
  (out/'exit.json').write_text(json.dumps({'returncode':result.returncode},indent=2)+'\n');assert result.returncode==0,result.returncode
-proof=json.loads((out/'neighborhood-filters.json').read_text());assert proof['cases']==96 and proof['maximum_error']<=3e-5
-witnesses=[record for record in proof['records'] if record['case']=='boundary-mutation-witness'];assert len(witnesses)==8
+proof=json.loads((out/'neighborhood-filters.json').read_text());assert proof['cases']==126 and proof['maximum_error']<=3e-5
+witnesses=[record for record in proof['records'] if record['case']=='boundary-mutation-witness'];assert len(witnesses)==10
 assert all(w['source_revision_changed'] and w['stamp_x0']==255 and w['stamp_x1']==256 and w['output_x']>=256 and w['output_change']>1e-5 for w in witnesses)
 receipt={'binary_sha256':hashlib.sha256(binary.read_bytes()).hexdigest(),'cases':proof['cases'],'maximum_error':proof['maximum_error'],'boundary_mutation_witnesses':witnesses,'scope':proof['scope'],'whole_material_cpu_parity_claimed':False}
 (out/'verified.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt,indent=2))

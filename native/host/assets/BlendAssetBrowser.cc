@@ -309,8 +309,8 @@ class Browser final : public QObject {
             dialog_->setProperty(counter, dialog_->property(counter).toInt() + 1);
             status_->setText(
                 (hooks_.native_shader ?
-                     "Native shader queued — appears in Shelf when preparation finishes: " :
-                     "Imported to Shelf — ") +
+                     "Native shader queued — appears in Assets when preparation finishes: " :
+                     "Imported to Assets — ") +
                 library_.materials[row].material.name);
           }
         }
@@ -416,7 +416,7 @@ class Browser final : public QObject {
     progress_->setMaximumHeight(12);
     layout->addWidget(progress_);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
-    import_ = buttons->addButton("Import to Shelf", QDialogButtonBox::ActionRole);
+    import_ = buttons->addButton("Import to Assets", QDialogButtonBox::ActionRole);
     import_->setObjectName("blendLibraryImport");
     import_->setEnabled(false);
     if (hooks_.native_shader && hooks_.base_color_preview) {
@@ -500,7 +500,7 @@ void browse_blend_asset_library(QWidget *owner, BlendAssetBrowserHooks hooks)
     choices.append("Choose a .blend file…");
     bool accepted = false;
     const auto choice = QInputDialog::getItem(owner,
-                                              "Material Libraries",
+                                              "Material libraries",
                                               "Choose an explicitly configured library",
                                               choices,
                                               0,

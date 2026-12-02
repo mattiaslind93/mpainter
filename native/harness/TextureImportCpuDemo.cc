@@ -28,7 +28,9 @@
 #include <QJsonArray>
 #include <QEventLoop>
 #include <QTimer>
+#include <array>
 #include <future>
+#include <string_view>
 #include <tuple>
 #include "TextureImportUdimCpuTest.hh"
 namespace bts {
@@ -96,6 +98,83 @@ StudioAsset asset(const QString &path)
 int run_texture_import_cpu_demo(const QString &directory)
 {
   QDir().mkpath(directory);
+  QJsonObject color_tags;
+  {
+    // Color tags as some EXR writers store them: colorInteropID with a 4-byte
+    // length before the characters ("\x06\0\0\0acescg", size 10), which the
+    // decoder's metadata copy cuts to "\x06". Each fixture is written by OIIO
+    // with a same-size placeholder, then the placeholder bytes are replaced.
+    struct Case {
+      const char *label;
+      std::string_view tag;  // Final colorInteropID bytes; empty writes no placeholder.
+      bool ap1_primaries;
+      const char *expected;  // Expected input space, or nullptr for "any".
+    };
+    const std::array<Case, 4> cases{{
+        {"empty", std::string_view(""), false, nullptr},
+        {"length_prefixed_acescg", std::string_view("\x06\0\0\0acescg", 10), false, "ACEScg"},
+        {"cut_tag_ap1_primaries", std::string_view("\x06\0\0\0", 4), true, "ACEScg"},
+        {"cut_tag_no_primaries", std::string_view("\x06\0\0\0", 4), false, nullptr},
+    }};
+    for (const auto &c : cases) {
+      const auto path = directory + "/color_tag_" + c.label + ".exr";
+      auto writer = OIIO::ImageOutput::create(path.toStdString());
+      require(bool(writer), "color tag writer");
+      OIIO::ImageSpec spec(16, 16, 3, OIIO::TypeDesc::HALF);
+      const std::string placeholder(c.tag.size(), 'Q');
+      spec.attribute("colorInteropID", placeholder);
+      spec.attribute("compression", "zip");
+      if (c.ap1_primaries) {
+        const float ap1[8] = {.713f, .293f, .165f, .830f, .128f, .044f, .32168f, .33767f};
+        spec.attribute("chromaticities", OIIO::TypeDesc(OIIO::TypeDesc::FLOAT, 8), ap1);
+      }
+      const std::vector<float> pixels(16 * 16 * 3, .25f);
+      require(writer->open(path.toStdString(), spec) &&
+                  writer->write_image(OIIO::TypeDesc::FLOAT, pixels.data()) && writer->close(),
+              "color tag fixture " + std::string(c.label));
+      writer.reset();
+      if (!placeholder.empty()) {
+        QFile file(path);
+        require(file.open(QIODevice::ReadWrite), "color tag fixture reopen");
+        auto bytes = file.readAll();
+        const auto key = QByteArray("colorInteropID\0string\0", 22) +
+                         QByteArray(1, char(placeholder.size())) + QByteArray(3, '\0') +
+                         QByteArray::fromStdString(placeholder);
+        const auto at = bytes.indexOf(key);
+        require(at >= 0, "color tag placeholder in header");
+        bytes.replace(at + key.size() - qsizetype(placeholder.size()),
+                      qsizetype(placeholder.size()),
+                      QByteArray(c.tag.data(), qsizetype(c.tag.size())));
+        file.seek(0);
+        file.write(bytes);
+        file.close();
+      }
+      std::shared_ptr<const FillTexture> decoded;
+      try {
+        decoded = decode_fill_texture(asset(path));
+      }
+      catch (const std::exception &error) {
+        require(false, std::string("color tag blocked import (") + c.label + "): " + error.what());
+      }
+      require(decoded && decoded->floating_point && !decoded->raw && !decoded->input_space.empty(),
+              std::string("color tag decode (") + c.label + ")");
+      if (c.expected)
+        require(decoded->input_space == c.expected && decoded->sample(.5, .5)[0] == .25f,
+                std::string("color tag space (") + c.label + "): " + decoded->input_space);
+      color_tags[c.label] = QString::fromStdString(decoded->input_space);
+    }
+    if (const auto real = qEnvironmentVariable("BTS_COLORSPACE_REAL_FILE"); !real.isEmpty()) {
+      const auto decoded = decode_fill_texture(asset(real));
+      color_tags["real_file_input_space"] = QString::fromStdString(decoded->input_space);
+      color_tags["real_file_size"] = QString("%1x%2").arg(decoded->width).arg(decoded->height);
+    }
+  }
+  if (qEnvironmentVariableIsSet("BTS_COLORSPACE_TAGS_ONLY")) {
+    QFile only(directory + "/texture-colorspace-fallback.json");
+    require(only.open(QIODevice::WriteOnly), "colorspace proof output");
+    only.write(QJsonDocument(color_tags).toJson());
+    return 0;
+  }
   if (qEnvironmentVariableIsSet("BTS_HEIGHT_8K_IMPORT_TEST")) {
     const int size = 8192;
     const auto path = directory + "/height_1001.exr";
@@ -925,6 +1004,7 @@ int run_texture_import_cpu_demo(const QString &directory)
                       {"metadata_ap1_identity", true},
                       {"data_ignores_tag", true},
                       {"unknown_color_rejected", true},
+                      {"color_tag_reading", color_tags},
                       {"cancelled_rejected", true},
                       {"corrupt_rejected", true},
                       {"cpu_composite_export_samples_per_tile", 3},

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include "SpsmPaintReplay.hh"
 #include "SpsmMaterialImport.hh"
 #include "SpsmLevelsParser.hh"
 #include <QCryptographicHash>
@@ -11,6 +12,11 @@
 extern int qInitResources_builtin_grunges();
 namespace bts {
 namespace spsm_native_detail {
+// Mask strokes rasterize at this size; masks resample to the document size.
+inline constexpr int spsm_paint_resolution = 2048;
+// A selection pre-fills the whole tile. Every texel is covered, so the CPU composite
+// resamples all of it; 1024 keeps that cheap and is the size the user paints it out at.
+inline constexpr int spsm_selection_resolution = 1024;
 namespace sem = spsm::semantic;
 inline std::shared_ptr<FillTexture> spsm_grunge_texture(std::string_view hint)
 {
@@ -88,7 +94,7 @@ class Lowerer {
   std::shared_ptr<const LinearColorTransform> color_boundary;
   bool boundary_emitted = false;
   std::array<bool, 6> seen_content{};
-  std::set<NodeId> consumed_colors;
+  std::set<NodeId> consumed_colors, reported_unmapped;
   void emit_boundary(TextureLayer &out)
   {
     if (color_boundary && !boundary_emitted) {
@@ -158,9 +164,22 @@ class Lowerer {
   }
   void note(NodeId source, SpsmDiagnosticKind kind, std::string_view code, std::string_view detail)
   {
-    result.diagnostics.push_back({*result.source->primary_preset, source, kind, code, detail});
+    result.diagnostics.push_back(
+        {*result.source->primary_preset, source, kind, code, std::string(detail)});
     if (kind != SpsmDiagnosticKind::SourceMetadata)
       result.partial = true;
+  }
+  // A package with no native equivalent is skipped, never dropped silently: the
+  // report names it so the artist can see what is missing.
+  void unmapped(const sem::Procedural &proc, std::string_view role)
+  {
+    if (!reported_unmapped.insert(proc.source).second)
+      return;
+    note(proc.source,
+         SpsmDiagnosticKind::Omission,
+         "native-procedural-unmapped",
+         "No native equivalent for " + std::string(role) + " '" + package(proc) +
+             "'; skipped, original graph retained in source");
   }
   void lowered(NodeId source)
   {
@@ -379,6 +398,8 @@ class Lowerer {
         const auto raw = mask(row.source_mode);
         const auto mode = !is_mask && channel == 4 && raw == 10 ?
                               std::optional<LayerBlend>(LayerBlend::SignedAddition) :
+                          !is_mask && channel == 3 && raw == 27 ?
+                              std::optional<LayerBlend>(LayerBlend::NormalCombine) :
                               blend(raw);
         if (!mode) {
           note(row.source,
@@ -449,6 +470,140 @@ class Lowerer {
     }
     return true;
   }
+  static bool package_is(std::string_view name, std::string_view base)
+  {
+    if (name.starts_with('/'))
+      name.remove_prefix(1);
+    return name.substr(0, name.find('/')) == base;
+  }
+  // Colour controls of a multi-tone pattern, in identifier order (color_01, ...).
+  std::vector<NodeId> pattern_colors(const sem::Procedural &proc) const
+  {
+    std::vector<std::pair<std::string, NodeId>> found;
+    for (const auto id : proc.tweaks) {
+      const auto object = std::get_if<spsm::Object>(&node(id).value);
+      if (!object ||
+          (object->class_name != "DataTweakColor" && object->class_name != "DataTweakFloat3"))
+        continue;
+      const auto name = key(string(field(id, "identifier")));
+      if (name.starts_with("color"))
+        found.emplace_back(name, id);
+    }
+    std::sort(found.begin(), found.end());
+    std::vector<NodeId> result;
+    for (const auto &[name, id] : found)
+      result.push_back(id);
+    return result;
+  }
+  // Dedicated native pattern generators: Circles (10) and Digital Camo (11).
+  MeshGeneratorSettings pattern(const sem::Procedural &proc,
+                                const std::string &name,
+                                const std::map<std::string, double> &t)
+  {
+    MeshGeneratorSettings e;
+    e.map_filter = 1;
+    e.response = 0;
+    e.contrast = 1;
+    e.bias = 0;
+    e.invert = tweak(t, {"invert"}, 0, 0, 1) != 0;
+    if (package_is(name, "circles")) {
+      e.generator = 10;
+      e.grunge_scale = tweak(t, {"tile", "tiling", "scale"}, 12, 1, 256);
+      // Balance sets the dot size (1 = dots touch); contrast hardens the edge.
+      e.pattern_radius = .5f * tweak(t, {"balance"}, .5f, 0, 1);
+      e.pattern_softness = std::max(.005f, .25f * (1 - tweak(t, {"contrast"}, 0, 0, 1)));
+      e.pattern_rotation = 6.28318531f * tweak(t, {"rotate", "rotation"}, 0, -1, 1);
+      unsupported_tweaks(proc, {"invert", "tile", "tiling", "scale", "balance", "contrast",
+                                "rotate", "rotation"});
+      note(proc.source,
+           SpsmDiagnosticKind::Assumption,
+           "native-pattern-circles",
+           "circles drives the native Circles generator: tile is the dot count per UV unit, balance the dot size, contrast the edge hardness, rotate a fraction of a turn");
+      return e;
+    }
+    if (package_is(name, "mg_uv_border_distance")) {
+      e.generator = 13;
+      e.pattern_radius = tweak(t, {"distance"}, .1f, .001f, 1);
+      unsupported_tweaks(proc, {"invert", "distance"});
+      note(proc.source,
+           SpsmDiagnosticKind::Assumption,
+           "native-uv-border-distance",
+           "mg_uv_border_distance drives the native UV Border Distance generator: distance from the UV island edge (baked Position coverage) scaled by the distance control; position, contrast and intensity are reported unused");
+      return e;
+    }
+    if (package_is(name, "fabric_square_sharp")) {
+      e.generator = 12;
+      e.grunge_scale = tweak(t, {"tile", "tiling"}, 8, 1, 256);
+      // Size is the tile half-size in cell units: 0.5 closes the joints.
+      e.pattern_radius = std::clamp(tweak(t, {"size"}, .45f, 0, 1), 0.f, .5f);
+      e.pattern_softness = .01f;
+      unsupported_tweaks(proc, {"invert", "tile", "tiling", "size"});
+      note(proc.source,
+           SpsmDiagnosticKind::Assumption,
+           "native-pattern-squares",
+           "fabric_square_sharp drives the native Squares generator: tile is the tile count per UV unit and Size the tile half-size; the weave detail of the source is not reproduced");
+      return e;
+    }
+    e.generator = 11;
+    e.grunge_scale = 16 * tweak(t, {"defaultsize", "size"}, 4, .25f, 64);
+    e.grunge_seed = int(std::fmod(tweak(t, {"randomseed"}, 0, 0, 2147483647), 65536.f));
+    e.pattern_tones = int(std::clamp<std::size_t>(pattern_colors(proc).size(), 2, 8));
+    e.pattern_band = -1;
+    unsupported_tweaks(proc, {"invert", "defaultsize", "size", "randomseed"});
+    note(proc.source,
+         SpsmDiagnosticKind::Assumption,
+         "native-pattern-camo",
+         "camo_ucp drives the native Digital Camo generator: one tone per colour control, 16 cells per UV unit per default_size step; the cell layout is mPainter's own");
+    return e;
+  }
+  // Base Color from a camouflage source: black, then each tone's disjoint mask tinted
+  // with its colour and added, which gives every cell exactly one authored colour.
+  bool camo_color(const sem::Procedural &proc,
+                  const MeshGeneratorSettings &settings,
+                  float opacity,
+                  LayerBlend mode,
+                  TextureLayer &out)
+  {
+    const auto colors = pattern_colors(proc);
+    if (colors.size() < 2 || !transform)
+      return false;
+    std::vector<std::array<float, 3>> tints;
+    for (const auto id : colors) {
+      const auto value = field(id, "value");
+      const auto v = value ? std::get_if<spsm::FloatValues>(&node(*value).value) : nullptr;
+      if (!v || v->count < 3)
+        return false;
+      const auto rgb = transform({v->values[0], v->values[1], v->values[2]});
+      if (!std::all_of(rgb.begin(), rgb.end(), [](float f) { return std::isfinite(f); }))
+        return false;
+      tints.push_back(rgb);
+      consumed_colors.insert(id);
+    }
+    LevelsEffect base;
+    base.kind = ContentEffectKind::Fill;
+    base.channel = 0;
+    base.fill_value = {0, 0, 0};
+    base.opacity = opacity;
+    base.blending = mode;
+    base.initialize_content = !seen_content[0];
+    base.name = "Camo base";
+    out.effects.push_back(std::move(base));
+    for (std::size_t k = 0; k < tints.size(); ++k) {
+      LevelsEffect tone;
+      tone.kind = ContentEffectKind::Generator;
+      static_cast<MeshGeneratorSettings &>(tone) = settings;
+      tone.pattern_band = int(k);
+      tone.pattern_tones = int(tints.size());
+      tone.generator_color = tints[k];
+      tone.channel = 0;
+      tone.opacity = opacity;
+      tone.blending = LayerBlend::LinearDodge;
+      tone.name = "Camo tone " + std::to_string(k + 1);
+      out.effects.push_back(std::move(tone));
+    }
+    seen_content[0] = true;
+    return true;
+  }
   std::optional<MeshGeneratorSettings> generator(const sem::Procedural &proc)
   {
     const auto name = package(proc);
@@ -459,6 +614,9 @@ class Lowerer {
     e.surface_fallback = true;
     e.response = 4;
     e.axis = 1;
+    if (package_is(name, "circles") || package_is(name, "camo_ucp") ||
+        package_is(name, "fabric_square_sharp") || package_is(name, "mg_uv_border_distance"))
+      return pattern(proc, name, t);
     const bool dirt = name.find("mg_dirt") != name.npos || name.find("rust") != name.npos ||
                       name.find("fiberglass") != name.npos;
     const bool edge = name.find("mask_builder") != name.npos ||
@@ -470,8 +628,10 @@ class Lowerer {
       e.generator = 8;
     else if (name.find("curvature") != name.npos || name.find("edge_blur") != name.npos)
       e.generator = 2;
-    else if (name.find("ambient_occlusion") != name.npos)
+    else if (name.find("ambient_occlusion") != name.npos || name.find("hbao") != name.npos)
       e.generator = 3;
+    else if (name.find("gradient") != name.npos || name.find("mg_position") != name.npos)
+      e.generator = 1;  // Nearest native ramp: the world-height gradient.
     else if (name.find("grunge") != name.npos || name.find("noise") != name.npos ||
              name.find("spots") != name.npos || name.find("cloud") != name.npos ||
              name.find("perlin") != name.npos || name.find("cells") != name.npos ||
@@ -479,7 +639,10 @@ class Lowerer {
              name.find("matfinish_rough") != name.npos ||
              name.find("microscope_view") != name.npos || name.find("concrete") != name.npos ||
              name.find("alpha_dirt") != name.npos || name.find("leak") != name.npos ||
-             name.find("drip") != name.npos || name.find("stain") != name.npos)
+             name.find("drip") != name.npos || name.find("stain") != name.npos ||
+             name.find("marble") != name.npos || name.find("crease") != name.npos ||
+             name.find("wool") != name.npos || name.find("weave") != name.npos ||
+             name.find("fabric") != name.npos || name.find("fractal_sum") != name.npos)
       e.generator = 7;
     else
       return {};
@@ -636,6 +799,9 @@ class Lowerer {
       e.grunge_pattern = 3;
       e.triplanar_grunge = true;
     }
+    // A grunge's balance moves its histogram: at 0.5 the pattern's own median sits at mask 0.5.
+    if (e.generator == 7)
+      e.bias = level - native_grunge_median(e.grunge_pattern);
     note(
         proc.source,
         SpsmDiagnosticKind::Assumption,
@@ -648,7 +814,20 @@ class Lowerer {
     const auto name = package(proc);
     const auto t = tweaks(proc);
     FilterSettings f;
-    if (name.find("hsl_perceptive") != name.npos) {
+    if (name == "/invert/invert" || name == "invert/invert") {
+      f.resource = 1;
+    }
+    else if (package_is(name, "mask_outline")) {
+      f.resource = 11;
+      f.value_scale = tweak(t, {"width"}, .05f, 0, 4);
+      unsupported_tweaks(proc, {"width"});
+      note(proc.source,
+           SpsmDiagnosticKind::Assumption,
+           "native-mask-outline",
+           "mask_outline drives the native Outline filter (spread of mask values within width UV units); mask_position, blur and curve are reported unused");
+      return f;
+    }
+    else if (name.find("hsl_perceptive") != name.npos) {
       f.resource = 4;
       f.hue = tweak(t, {"hue", "hueshift"}, 0, -1, 1);
       f.saturation = 2 * tweak(t, {"saturation"}, .5f, 0, 1);
@@ -706,6 +885,322 @@ class Lowerer {
         "native-filter-approximation",
         "Named source filter mapped to our editable native filter; parameter scaling and appearance are native approximations");
     return f;
+  }
+  // A procedural that declares material outputs writes only those channels, so a
+  // roughness finish does not overwrite Base Color. A generic filter declares one
+  // output with channel 0 and applies to every channel its action selects.
+  std::uint64_t output_channels(const sem::Procedural &proc) const
+  {
+    std::uint64_t channels = 0;
+    if (proc.outputs)
+      if (const auto *rows = std::get_if<spsm::Array>(&node(*proc.outputs).value))
+        for (const auto id : rows->elements)
+          channels |= mask(field(id, "channelTypes"));
+    return channels ? channels : ~std::uint64_t(0);
+  }
+  // Fill projection 2 is read as tri-planar: it is what the procedural grunges of
+  // smart masks use, and projection 6 carries the grid of a warp projection. The
+  // native grunge has its own tri-planar mode; other projections keep UV.
+  void projected(const sem::Action &action, MeshGeneratorSettings &settings)
+  {
+    const auto projection = field(action.source, "projection");
+    if (!projection || mask(projection) == 0 || pattern_generator(settings.generator))
+      return;
+    if (mask(projection) == 2) {
+      settings.triplanar_grunge = true;
+      note(*projection,
+           SpsmDiagnosticKind::Assumption,
+           "native-procedural-triplanar",
+           "Fill projection 2 is read as tri-planar; the native generator samples its grunge tri-planar in object space");
+      return;
+    }
+    note(
+        *projection,
+        SpsmDiagnosticKind::Assumption,
+        "native-procedural-projection",
+        "Authored procedural projection has no direct native graph mapping; native generator coordinates are used and the original projection value is retained");
+  }
+  // A recorded mask stroke (2D/UV view) replayed with mPainter's round brush into a
+  // Paint mask effect. Brush alphas other than the plain shape are drawn round.
+  struct RecordedStrokes {
+    SpsmPaintBrush brush;
+    std::vector<std::vector<std::array<double, 2>>> paths;
+    bool round_alpha = false;
+  };
+  // Brush, tip and 2D (UV view) stroke paths of a paint action.
+  std::optional<RecordedStrokes> recorded_strokes(const sem::Action &action)
+  {
+    const auto brush_id = field(action.source, "brush");
+    const auto strokes_id = field(action.source, "strokes");
+    const auto strokes = strokes_id ? std::get_if<spsm::Array>(&node(*strokes_id).value) : nullptr;
+    if (!brush_id || !strokes)
+      return {};
+    const auto first = [&](std::optional<NodeId> id, float fallback) {
+      return float(number(id).value_or(fallback));
+    };
+    RecordedStrokes r;
+    r.brush.diameter = first(field(*brush_id, "brushSize"), .1f);
+    r.brush.flow = first(field(*brush_id, "flow"), 1);
+    if (const auto emitter = field(*brush_id, "stampsEmitter"))
+      r.brush.spacing = first(field(*emitter, "spacing"), .2f);
+    else
+      r.brush.spacing = .1f;
+    if (const auto alphas = field(action.source, "sourceTransparent"))
+      if (const auto list = std::get_if<spsm::Array>(&node(*alphas).value);
+          list && !list->elements.empty())
+        if (const auto proc_id = field(list->elements.front(), "procedural"))
+          if (const auto proc = procedure(*proc_id)) {
+            const auto t = tweaks(*proc);
+            const auto name = package(*proc);
+            if (package_is(name, "shape")) {
+              r.brush.hardness = tweak(t, {"hardness"}, 0, 0, 1);
+              r.round_alpha = true;
+            }
+            else {
+              // mPainter's own tip from the stored controls of a procedural alpha.
+              const bool grungy = name.find("grung") != name.npos || name.find("dirt") != name.npos;
+              r.brush.alpha = spsm_procedural_alpha(
+                  tweak(t, {"hardness"}, .5f, 0, 1),
+                  (grungy ? .8f : .5f) * tweak(t, {"shape"}, 1, 0, 1),
+                  int(std::fmod(tweak(t, {"randomseed"}, 0, 0, 2147483647), 65536.f)),
+                  tweak(t, {"invert"}, 0, 0, 1) != 0);
+            }
+          }
+    std::size_t skipped_views = 0;
+    for (const auto stroke : strokes->elements) {
+      if (mask(field(stroke, "viewType"), 1) != 1) {
+        ++skipped_views;
+        continue;
+      }
+      const auto points = field(stroke, "points");
+      const auto list = points ? std::get_if<spsm::Array>(&node(*points).value) : nullptr;
+      if (!list)
+        continue;
+      std::vector<std::array<double, 2>> path;
+      for (const auto key : list->elements)
+        if (const auto position = field(key, "position"))
+          if (const auto v = std::get_if<spsm::FloatValues>(&node(*position).value);
+              v && v->count == 2)
+            path.push_back({v->values[0], v->values[1]});
+      if (!path.empty())
+        r.paths.push_back(std::move(path));
+    }
+    if (skipped_views)
+      note(action.source,
+           SpsmDiagnosticKind::Omission,
+           "native-paint-view",
+           "Strokes recorded in the 3D view are not replayed (none in the local files); only 2D (UV view) strokes are");
+    if (r.paths.empty())
+      return {};
+    return r;
+  }
+  void paint_note(const sem::Action &action, bool round_alpha)
+  {
+    note(action.source,
+         SpsmDiagnosticKind::Assumption,
+         "native-paint-replay",
+         round_alpha ?
+             "Recorded UV strokes replayed with mPainter's round brush: stroke path, diameter, spacing, flow, hardness and value from the file; no pressure is recorded" :
+             "Recorded UV strokes replayed with mPainter's own procedural tip (round dab broken up by native spots, from the stored hardness, shape and invert controls); the source alpha graph is not read");
+  }
+  // A recorded mask stroke (2D/UV view) replayed into a Paint mask effect.
+  bool mask_paint(const sem::Action &action, TextureLayer &out, float inherited)
+  {
+    auto strokes = recorded_strokes(action);
+    if (!strokes)
+      return false;
+    if (const auto colors = field(action.source, "sourceColor"))
+      if (const auto list = std::get_if<spsm::Array>(&node(*colors).value);
+          list && !list->elements.empty())
+        if (const auto source = sources.find(list->elements.front()); source != sources.end())
+          if (const auto value = uniform(*source->second, 2))
+            strokes->brush.value = (*value)[0];
+    MaskEffect e;
+    e.kind = MaskEffectKind::Paint;
+    e.name = "Paint";
+    if (!spsm_replay_mask_strokes(e.paint, strokes->paths, strokes->brush, spsm_paint_resolution))
+      return false;
+    const auto [op, mode] = blending(action, 2, true);
+    e.opacity = op * inherited *
+                std::clamp(float(number(field(action.source, "opacity")).value_or(1)), 0.f, 1.f);
+    e.blending = mode;
+    out.mask->effects.push_back(std::move(e));
+    paint_note(action, strokes->round_alpha);
+    return true;
+  }
+  // Content strokes with uniform colour sources: one native Paint effect whose planes
+  // carry each source's value in the channels it is bound to.
+  bool content_paint(const sem::Action &action, TextureLayer &out)
+  {
+    auto strokes = recorded_strokes(action);
+    if (!strokes)
+      return false;
+    const auto colors = field(action.source, "sourceColor");
+    const auto list = colors ? std::get_if<spsm::Array>(&node(*colors).value) : nullptr;
+    if (!list || list->elements.empty())
+      return false;
+    MaterialValues values;
+    std::array<bool, 5> channels{};
+    bool procedural = false;
+    for (const auto id : list->elements) {
+      const auto found = sources.find(id);
+      if (found == sources.end())
+        continue;
+      if (found->second->kind != sem::Source::Kind::Uniform) {
+        procedural = true;
+        continue;
+      }
+      const auto bits_here = mask(field(id, "channelTypes"));
+      for (int c : {0, 1, 2, 4})
+        if (bits_here & this->bits[c])
+          if (const auto value = uniform(*found->second, c)) {
+            channels[c] = true;
+            if (c == 0)
+              values.base_color = {(*value)[0], (*value)[1], (*value)[2], 1};
+            else if (c == 1)
+              values.metallic = (*value)[0];
+            else if (c == 2)
+              values.roughness = (*value)[0];
+            else
+              values.bump = (*value)[0] + .5f;
+          }
+    }
+    if (procedural)
+      note(action.source,
+           SpsmDiagnosticKind::Omission,
+           "native-content-paint-source",
+           "Procedural colour sources of a content stroke are not evaluated; only uniform sources are painted");
+    if (std::none_of(channels.begin(), channels.end(), [](bool b) { return b; }))
+      return false;
+    LevelsEffect e;
+    e.kind = ContentEffectKind::Paint;
+    e.name = "Paint";
+    if (!spsm_replay_content_strokes(
+            e.paint, strokes->paths, strokes->brush, values, channels, spsm_paint_resolution))
+      return false;
+    e.opacity = std::clamp(float(number(field(action.source, "opacity")).value_or(1)), 0.f, 1.f);
+    for (int c : {0, 1, 2, 4})
+      if (channels[c])
+        channel(out, c);
+    out.effects.push_back(std::move(e));
+    paint_note(action, strokes->round_alpha);
+    return true;
+  }
+  bool is_class(NodeId id, std::string_view name) const
+  {
+    const auto o = std::get_if<spsm::Object>(&node(id).value);
+    return o && o->class_name == name;
+  }
+  std::map<std::uint64_t, QUuid> anchor_ids;
+  std::map<std::uint64_t, QString> anchor_names;
+  // The DataLevels of a reference, as a mask Levels effect unless it is the identity.
+  void reference_levels(NodeId levels, TextureLayer &out)
+  {
+    const auto first = [&](const char *name, float fallback) {
+      const auto id = field(levels, name);
+      const auto v = id ? std::get_if<spsm::FloatValues>(&node(*id).value) : nullptr;
+      return v && v->count ? v->values[0] : fallback;
+    };
+    LevelsEffect curve;
+    curve.input_low = first("inputMinimum", 0);
+    curve.input_high = first("inputMaximum", 1);
+    curve.gamma = std::max(first("gamma", 1), .01f);
+    curve.output_low = first("outputMinimum", 0);
+    curve.output_high = first("outputMaximum", 1);
+    if (curve.input_low == 0 && curve.input_high == 1 && curve.gamma == 1 &&
+        curve.output_low == 0 && curve.output_high == 1)
+      return;
+    MaskEffect e;
+    e.kind = MaskEffectKind::Levels;
+    e.name = "Levels";
+    e.levels = curve;
+    e.levels.id = e.id;
+    out.mask->effects.push_back(std::move(e));
+  }
+  // Anchor actions keep their place in the stack under a native id that references
+  // (which name the anchor by its uid) can point at.
+  bool anchor_action(const sem::Action &action, TextureLayer &out, bool is_mask)
+  {
+    const auto uid = field(action.source, "uid");
+    if (!uid)
+      return false;
+    const auto found = anchor_ids.find(mask(uid));
+    if (found == anchor_ids.end())
+      return false;
+    const auto label = string(field(action.source, "label"));
+    const auto name = QString::fromStdString(label.empty() ? std::string("Anchor") : label);
+    if (is_mask) {
+      MaskEffect e;
+      e.kind = MaskEffectKind::Anchor;
+      e.id = found->second;
+      e.anchor_name = name;
+      e.name = name.toStdString();
+      out.mask->effects.push_back(std::move(e));
+    }
+    else {
+      LevelsEffect e;
+      e.kind = ContentEffectKind::Anchor;
+      e.id = found->second;
+      e.anchor_name = name;
+      e.name = name.toStdString();
+      out.effects.push_back(std::move(e));
+    }
+    return true;
+  }
+  // A polygon-fill selection picks parts of the authoring mesh by screen hits. On
+  // another mesh the nearest equivalent is the whole surface: the selection's value
+  // fills the mask, in stack order, so the material stays where it was selected.
+  // It is a Paint effect covering the whole tile, so the user can paint out the
+  // parts the selection should not cover.
+  bool selection_fill(const sem::Action &action, TextureLayer &out, float inherited)
+  {
+    const auto list_id = field(action.source, "sources");
+    const auto list = list_id ? std::get_if<spsm::Array>(&node(*list_id).value) : nullptr;
+    if (!list || list->elements.empty())
+      return false;
+    const auto found = sources.find(list->elements.front());
+    if (found == sources.end())
+      return false;
+    const auto value = uniform(*found->second, 2);
+    if (!value)
+      return false;
+    MaskEffect e;
+    e.kind = MaskEffectKind::Paint;
+    SpsmPaintBrush cover;
+    cover.diameter = 3;  // One hard dab centred on the tile reaches past every corner.
+    cover.spacing = 1;
+    cover.hardness = 1;
+    cover.value = std::clamp((*value)[0], 0.f, 1.f);
+    if (!spsm_replay_mask_strokes(e.paint, {{{.5, .5}}}, cover, spsm_selection_resolution))
+      return false;
+    e.name = selection_name(action);
+    const auto mode = blend(mask(field(action.source, "blendingMode"), 2));
+    e.blending = mode.value_or(LayerBlend::Normal);
+    e.opacity = inherited *
+                std::clamp(float(number(field(action.source, "opacity")).value_or(1)), 0.f, 1.f);
+    out.mask->effects.push_back(std::move(e));
+    note(action.source,
+         SpsmDiagnosticKind::Assumption,
+         "native-selection-whole-surface",
+         "Polygon-fill selection hits refer to the authoring mesh; the selection becomes a Paint mask covering the whole destination surface with its value, to be painted out where it should not apply");
+    return true;
+  }
+  // "Selection: <label> (3 mesh parts)", from the action's label and its stored hits.
+  std::string selection_name(const sem::Action &action)
+  {
+    const auto hits_id = field(action.source, "hits");
+    const auto hits = hits_id ? std::get_if<spsm::Array>(&node(*hits_id).value) : nullptr;
+    const std::size_t count = hits ? hits->elements.size() : 0;
+    const auto granularity =
+        count ? number(field(hits->elements.front(), "granularity")).value_or(0) : 0;
+    const auto label = string(field(action.source, "label"));
+    std::string name = label.empty() ? "Selection" : "Selection: " + label;
+    if (count) {
+      const bool islands = granularity == 3;
+      name += " (" + std::to_string(count) + (islands ? " UV island" : " mesh part") +
+              (count == 1 ? ")" : "s)");
+    }
+    return name;
   }
   const sem::Procedural *procedure(NodeId id) const
   {
@@ -805,6 +1300,10 @@ class Lowerer {
   }
   void channel(TextureLayer &out, int channel)
   {
+    // A channel whose layer blend is Disabled (authored Disable, or Passthrough on a
+    // layer without filters) stays off; its effects do not reach the stack.
+    if ((channel == 5 ? out.ao_blending : out.blending[channel]) == LayerBlend::Disabled)
+      return;
     if (channel == 5) {
       out.ao_enabled = true;
       result.material.set.ao_channel = true;
@@ -823,6 +1322,39 @@ class Lowerer {
     e.opacity = opacity;
     e.blending = mode;
     e.name = "Fill";
+    if (const auto reference = field(source.source, "reference")) {
+      // An anchor reference: the anchor's mask (or content channel) at that point.
+      const auto uid = field(*reference, "source");
+      const auto value = uid ? std::get_if<spsm::Opaque64>(&node(*uid).value) : nullptr;
+      const auto found = value ? anchor_ids.find(value->value) : anchor_ids.end();
+      if (found == anchor_ids.end()) {
+        note(source.source,
+             SpsmDiagnosticKind::Omission,
+             "native-anchor-unresolved",
+             "Anchor reference names an anchor outside this material (for example a layer of the authoring project); it is skipped");
+        return false;
+      }
+      e.kind = MaskEffectKind::Fill;
+      e.anchor_source = found->second;
+      e.anchor_name = anchor_names[value->value];
+      e.anchor_channel = 0;
+      e.anchor_component = 1;
+      e.name = "Anchor " + anchor_names[value->value].toStdString();
+      if (const auto bindings = field(*reference, "bindings"))
+        if (const auto list = std::get_if<spsm::Array>(&node(*bindings).value);
+            list && !list->elements.empty())
+        {
+          const auto bit = mask(field(list->elements.front(), "source"));
+          for (int c = 0; c < 6; ++c)
+            if (bit & this->bits[c])
+              e.anchor_channel = c;
+        }
+      out.mask->effects.push_back(std::move(e));
+      if (const auto levels = field(source.source, "levels"))
+        reference_levels(*levels, out);
+      lowered(source.source);
+      return true;
+    }
     if (source.kind == sem::Source::Kind::Uniform) {
       const auto value = uniform(source, 2);
       if (!value)
@@ -831,19 +1363,15 @@ class Lowerer {
       e.fill = (*value)[0];
     }
     else if (source.kind == sem::Source::Kind::Procedural && source.procedural) {
-      if (const auto projection = field(action.source, "projection");
-          projection && mask(projection) != 0)
-        note(
-            *projection,
-            SpsmDiagnosticKind::Assumption,
-            "native-procedural-projection",
-            "Authored procedural projection has no direct native graph mapping; native generator coordinates are used and the original projection value is retained");
       const auto proc = procedure(*source.procedural);
       if (!proc)
         return false;
       auto settings = generator(*proc);
-      if (!settings)
+      if (!settings) {
+        unmapped(*proc, "generator");
         return false;
+      }
+      projected(action, *settings);
       const auto pname = package(*proc);
       e.kind = MaskEffectKind::Generator;
       static_cast<MeshGeneratorSettings &>(e) = *settings;
@@ -967,7 +1495,15 @@ class Lowerer {
             continue;
           const auto &source = *found->second;
           if (is_mask) {
-            if (mask(field(id, "channelTypes")) == 0 || source.kind == sem::Source::Kind::Bitmap ||
+            // Older exports keep a mask fill's source in the Base Color slot (bit 1)
+            // instead of the auxiliary slot 0; a mask has only one value either way.
+            const auto slot = mask(field(id, "channelTypes"));
+            if (slot == 1 && source.kind != sem::Source::Kind::Bitmap && !standalone_mask())
+              note(id,
+                   SpsmDiagnosticKind::Assumption,
+                   "native-mask-color-slot",
+                   "Mask fill source stored in the Base Color slot is read as the mask value, as in older exports");
+            if (slot == 0 || slot == 1 || source.kind == sem::Source::Kind::Bitmap ||
                 standalone_mask())
             {
               if (standalone_mask() && mask(field(id, "channelTypes")) != 0)
@@ -1011,9 +1547,18 @@ class Lowerer {
                 const auto proc = procedure(*source.procedural);
                 if (!proc)
                   continue;
-                const auto settings = generator(*proc);
-                if (!settings)
+                auto settings = generator(*proc);
+                if (!settings) {
+                  unmapped(*proc, "generator");
                   continue;
+                }
+                projected(a, *settings);
+                if (c == 0 && settings->generator == 11 &&
+                    camo_color(*proc, *settings, opacity, mode, out)) {
+                  channel(out, c);
+                  any = true;
+                  continue;
+                }
                 e.kind = ContentEffectKind::Generator;
                 static_cast<MeshGeneratorSettings &>(e) = *settings;
                 e.name = package(*proc);
@@ -1135,6 +1680,18 @@ class Lowerer {
         catch (const SpsmLevelsUnsupported &) {
         }
       }
+      else if (is_class(a.source, "DataActionAnchor")) {
+        any = anchor_action(a, out, is_mask);
+      }
+      else if (is_class(a.source, "DataActionDecal") && is_mask) {
+        any = selection_fill(a, out, current.opacity[0]);
+      }
+      else if (a.kind == sem::ActionKind::Paint) {
+        if (is_mask)
+          any = mask_paint(a, out, current.opacity[0]);
+        else
+          any = content_paint(a, out);
+      }
       else if (a.kind == sem::ActionKind::ProceduralFilter) {
         const auto ref = field(a.source, "procedural");
         const auto proc = ref ? procedure(*ref) : nullptr;
@@ -1154,7 +1711,8 @@ class Lowerer {
             }
             else
               for (int c : {0, 1, 2, 4, 5})
-                if (mask(field(a.source, "channelTypes"), ~std::uint64_t(0)) & bits[c]) {
+                if (mask(field(a.source, "channelTypes"), ~std::uint64_t(0)) &
+                    output_channels(*proc) & bits[c]) {
                   LevelsEffect e;
                   e.kind = ContentEffectKind::Filter;
                   e.filter = *settings;
@@ -1165,6 +1723,10 @@ class Lowerer {
                   if (settings->resource == 8)
                     e.opacity *= tweak(tweaks(*proc), {"sharpenalpha", "intensity"}, 1, 0, 1);
                   e.blending = mode;
+                  // On a Passthrough layer the filter reads the stack below, so the
+                  // channel must be on even though the layer has no content.
+                  if ((c == 5 ? out.ao_blending : out.blending[c]) == LayerBlend::Passthrough)
+                    channel(out, c);
                   out.effects.push_back(std::move(e));
                 }
             any = true;
@@ -1187,13 +1749,24 @@ class Lowerer {
               // Changing the layer's base values or shared mask would also change
               // earlier/later actions and bypass the authored channel mix entirely.
               for (int c : {0, 1, 2, 4, 5})
-                if (mask(field(a.source, "channelTypes"), ~std::uint64_t(0)) & bits[c]) {
+                if (mask(field(a.source, "channelTypes"), ~std::uint64_t(0)) &
+                    output_channels(*proc) & bits[c]) {
                   LevelsEffect e;
                   e.kind = ContentEffectKind::Generator;
                   static_cast<MeshGeneratorSettings &>(e) = *settings;
                   e.channel = c;
                   e.name = name;
                   const auto [op, mode] = blending(a, c, false);
+                  // A scalar mask written straight into Base Color would replace the
+                  // authored color with gray; it only stands in for a source color
+                  // when it modulates (Overlay, Multiply, ...).
+                  if (c == 0 && (mode == LayerBlend::Normal || mode == LayerBlend::Replace)) {
+                    note(proc->source,
+                         SpsmDiagnosticKind::Omission,
+                         "native-generator-color-untinted",
+                         "Source filter writes its own colors to Base Color; the native scalar generator has no tint for it, so Base Color keeps the authored content and the other channels still receive the generator");
+                    continue;
+                  }
                   e.opacity = op * current.opacity[c];
                   e.blending = mode;
                   channel(out, c);
@@ -1207,6 +1780,8 @@ class Lowerer {
                   "Native scalar generator is mixed at this filter action's position on each selected supported channel; proprietary multi-output colors and input graph processing are not evaluated, and authored layer base/mask values remain unchanged");
             }
           }
+          else
+            unmapped(*proc, "filter");
         }
       }
       if (any)
@@ -1234,6 +1809,13 @@ class Lowerer {
   }
   void run()
   {
+    for (const auto &action : ir.actions)
+      if (is_class(action.source, "DataActionAnchor"))
+        if (const auto uid = field(action.source, "uid")) {
+          anchor_ids.emplace(mask(uid), QUuid::createUuid());
+          anchor_names.emplace(mask(uid),
+                               QString::fromStdString(string(field(action.source, "label"))));
+        }
     for (const auto &src : ir.layers) {
       const auto binding = std::find_if(result.layers.begin(),
                                         result.layers.end(),

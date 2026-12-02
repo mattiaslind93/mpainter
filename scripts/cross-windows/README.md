@@ -1,7 +1,7 @@
 # Experimental Windows x64 build from Linux
 
 This is a local clang-cl/lld cross-build experiment, not a verified Windows release recipe.
-It targets mPainter 0.9.2 using the Microsoft C++ ABI, the pinned Blender 5.2
+It targets mPainter 0.9.3 using the Microsoft C++ ABI, the pinned Blender 5.2
 Windows libraries, and Qt 6.8.3 `win64_msvc2022_64`. See `~/mpainter-work/REPORT-win.md`
 and `~/mpainter-work/REPORT-win2.md` for the actual outcomes and logs. No script pushes, publishes, or uploads files.
 
@@ -132,6 +132,19 @@ The UUID diagnostic requires the ambiguous variant to fail compilation and the
 Unicode project save/backup/conflict handling, and signed warp-tangent dragging
 under Wine. They use the Qt probe's runtime staging directory and do not depend
 on a linked application. Failed checks stop the script.
+
+SPSM unit tests use the same staging directory:
+
+```sh
+bash scripts/cross-windows/spsm-tests.sh
+```
+
+The script copies the six `bts-spsm-*.exe` tests into `qt-smoke`, closes unresolved
+PE imports from `toolchains/windows/deps/bin` (so `hdf5.dll` sits beside the
+executables), and runs them under `wine-headless.sh`. It does not pass
+`-platform` on the command line: `bts-spsm-native-lowering-tests` and
+`bts-spsm-fixture-import-tests` treat argv as optional fixture directories.
+`QT_QPA_PLATFORM=offscreen` is set instead.
 
 After a completed build and install:
 

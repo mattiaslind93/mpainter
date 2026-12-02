@@ -26,8 +26,10 @@ struct IntValues {
   std::array<std::int32_t, 4> values{};
   std::uint8_t count = 0;
 };
-struct Blob {
-  std::uint64_t offset = 0, size = 0;
+// Wire tag 15: an 8-byte value with no trailing payload. Its meaning depends on
+// the field (an empty fill selection is 0; DataReference.source is an index).
+struct Opaque64 {
+  std::uint64_t value = 0;
 };
 struct Array {
   std::vector<NodeId> elements;
@@ -47,7 +49,7 @@ using Value = std::variant<std::monostate,
                            std::uint64_t,
                            bool,
                            std::string,
-                           Blob,
+                           Opaque64,
                            Array,
                            Object>;
 struct Node {
@@ -64,7 +66,6 @@ struct Preset {
   NodeId root = 0;
   std::vector<std::uint8_t> encoded;
   const Node *field(NodeId object, std::string_view name) const;
-  std::span<const std::uint8_t> blob(const Blob &) const;
 };
 struct Dataset {
   std::string path;

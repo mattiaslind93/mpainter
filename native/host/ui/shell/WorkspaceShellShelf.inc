@@ -10,8 +10,15 @@ shelf_->setMinimumWidth(280);
 shelf_->setMaximumWidth(420);
 auto *shelf_layout = column(shelf_);
 QToolButton *close_shelf;
-shelf_layout->addWidget(header(shelf_, "ASSETS", &close_shelf));
-auto *library_header = new QLabel("All libraries  /  Your assets", shelf_);
+shelf_layout->addWidget(header(shelf_, "Assets", &close_shelf));
+// Showing or hiding Assets by hand turns off hiding them for a narrow window.
+const auto choose_shelf = [this] {
+  shelf_user_choice_ = true;
+  shelf_auto_hidden_ = false;
+};
+connect(shelf_action_, &QAction::triggered, this, choose_shelf);
+connect(close_shelf, &QToolButton::clicked, this, choose_shelf);
+auto *library_header = new QLabel("All assets", shelf_);
 library_header->setObjectName("assetLibraryHeader");
 library_header->setContentsMargins(8, 4, 8, 4);
 library_header->setStyleSheet(bts::theme::qss(
@@ -32,7 +39,7 @@ connect(import_resources, &QToolButton::clicked, this, [this] {
   if (callbacks_.resource_import_requested)
     callbacks_.resource_import_requested();
 });
-auto *shelf_preferences = tool(filter, Glyph::Settings, "Preferences — Shelf and Viewport", true);
+auto *shelf_preferences = tool(filter, Glyph::Settings, "Preferences — Assets and Viewport", true);
 shelf_preferences->setObjectName("shelfPreferences");
 shelf_preferences->setFixedSize(24, 24);
 filter_layout->addWidget(shelf_preferences);
@@ -40,7 +47,9 @@ connect(shelf_preferences, &QToolButton::clicked, this, [this] {
   if (callbacks_.shelf_preferences_requested)
     callbacks_.shelf_preferences_requested();
 });
-auto *shelf_preferences_action = new QAction("&Preferences…", this);
+// "Settings…" is the macOS 13+ name; the role puts it in the application menu.
+auto *shelf_preferences_action = new QAction("Settings…", this);
+shelf_preferences_action->setMenuRole(QAction::PreferencesRole);
 shelf_preferences_action->setObjectName("shelfPreferencesAction");
 shelf_preferences_action->setShortcut(QKeySequence::Preferences);
 addAction(shelf_preferences_action);
@@ -74,7 +83,9 @@ filter_glyph_btn->setFixedSize(24, 24);
 filter_layout->addWidget(filter_glyph_btn);
 asset_category_chip_ = new QToolButton(filter);
 asset_category_chip_->setObjectName("shelfCategoryChip");
-asset_category_chip_->setToolButtonStyle(Qt::ToolButtonTextOnly);
+asset_category_chip_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+asset_category_chip_->setIcon(icon(Glyph::Close));
+asset_category_chip_->setIconSize(QSize(bts::theme::RowIconPx, bts::theme::RowIconPx));
 asset_category_chip_->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
 asset_category_chip_->setFixedHeight(22);
 asset_category_chip_->setMaximumWidth(160);
@@ -92,7 +103,7 @@ search->setObjectName("shelfSearch");
 search->setPlaceholderText("Search assets…");
 search->setToolTip("Combine n:name s:library u:usage p:path; append = for exact matches");
 search->setStyleSheet(bts::theme::qss(
-    "QLineEdit#shelfSearch { margin: 4px 6px 2px 6px; padding: 2px 6px; min-height: 22px; background: @Separator@; border: 1px solid @Hover@; border-radius: @Radius@; } QLineEdit#shelfSearch:focus { border-color: @Accent@; }"));
+    "QLineEdit#shelfSearch { margin: 4px 6px 2px 6px; padding: 2px 6px; min-height: 22px; background: @Input@; border: 1px solid @Border@; border-radius: @Radius@; } QLineEdit#shelfSearch:focus { border-color: @Accent@; }"));
 connect(search, &QLineEdit::textChanged, this, [this](const QString &text) {
   alpha_search_ = text;
   refresh_alpha_shelf();
@@ -107,36 +118,42 @@ connect(download_materials, &QPushButton::clicked, this, [] {
   QDesktopServices::openUrl(QUrl("https://polyhaven.com/textures"));
 });
 shelf_layout->addWidget(download_materials);
+// How many library materials there are belongs with the library, not with the
+// layer stack (C-P2-10). refresh_alpha_shelf() fills it in.
+auto *material_count = new QLabel(shelf_);
+material_count->setObjectName("layerMaterialLibraryCount");
+material_count->setProperty("help", true);
+material_count->setContentsMargins(bts::theme::SpaceLoose, 0, bts::theme::SpaceLoose, 0);
+material_count->hide();
+shelf_layout->addWidget(material_count);
 
 auto *shelf_body = new QWidget(shelf_);
-auto *shelf_body_layout = column(shelf_body);
-shelf_body_layout->setSpacing(0);
+auto *shelf_body_row = row(shelf_body, 0);
+shelf_body_row->setSpacing(0);
 auto *categories = new ShelfCategoryList(shelf_body);
 shelf_categories_ = categories;
 categories->setObjectName("shelfCategories");
 categories->setItemDelegate(new ShelfCategoryDelegate(categories));
-categories->setViewMode(QListView::IconMode);
-categories->setFlow(QListView::LeftToRight);
-categories->setWrapping(true);
-categories->setResizeMode(QListView::Adjust);
-categories->setMovement(QListView::Static);
-categories->setSpacing(0);
-categories->setGridSize(QSize(88, 24));
-categories->setFixedHeight(126);
+categories->setViewMode(QListView::ListMode);
+categories->setUniformItemSizes(true);
 categories->addItems(shelf_category_names());
-// A row that can never hold anything is greyed out rather than left to be
-// clicked for an empty grid. See unsupported_shelf_categories().
+// A row that can never hold anything is hidden rather than left to be clicked
+// for an empty grid. See unsupported_shelf_categories().
 for (int row = 0; row < categories->count(); ++row) {
   auto *item = categories->item(row);
   if (shelf_category_supported(item->text()))
     continue;
   item->setFlags(item->flags() & ~(Qt::ItemIsEnabled | Qt::ItemIsSelectable));
-  item->setToolTip(item->text() + " — no resources of this kind yet");
+  categories->setRowHidden(row, true);
 }
 categories->setCurrentRow(0);
-categories->update_grid();
-shelf_body_layout->addWidget(categories);
-auto *assets = new EmptyList("No assets", shelf_body);
+categories->fit_width();
+shelf_body_row->addWidget(categories);
+auto *shelf_grid = new QWidget(shelf_body);
+auto *shelf_body_layout = column(shelf_grid);
+shelf_body_layout->setSpacing(0);
+shelf_body_row->addWidget(shelf_grid, 1);
+auto *assets = new EmptyList("No assets", shelf_grid);
 alpha_assets_ = assets;
 assets->setObjectName("shelfAssets");
 auto *asset_names = new ShelfCardDelegate(assets);
@@ -160,11 +177,11 @@ assets->setDragEnabled(true);
 assets->setDragDropMode(QAbstractItemView::DragOnly);
 assets->setDefaultDropAction(Qt::CopyAction);
 assets->setIconSize(QSize(84, 84));
-assets->setGridSize(QSize(90, 114));
+assets->setGridSize(QSize(90, 104 + assets->fontMetrics().height()));
 assets->setSpacing(bts::theme::SpaceTight);
 shelf_body_layout->addWidget(assets, 1);
 {
-  auto *empty_materials = new QWidget(shelf_body);
+  auto *empty_materials = new QWidget(shelf_grid);
   empty_materials->setObjectName("emptyMaterials");
   auto *empty_layout = column(empty_materials);
   auto *empty_note = new QLabel(

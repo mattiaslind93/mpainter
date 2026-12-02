@@ -1,0 +1,9 @@
+---
+description: Använd när du ritar, bygger eller redigerar UI, appar, webb, dokument, PDF eller slides och projektet inte har ett eget designsystem.
+globs: "**/*.{swift,tsx,jsx,vue,css,html,svelte},**/Assets.xcassets/**,**/*.{pptx,key,pdf}"
+alwaysApply: false
+---
+
+Följ designspråket i `design/mattias-tech-design/`. Läs `design/mattias-tech-design/SKILL.md` och de referenser som uppgiften kräver.
+
+Kort: minimalistiskt, monokroma ytor, precis teknisk linjeföring, tydlig hierarki, korta interaktioner. Behåll ett uttryckligt projektvarumärke om ett sådant redan finns, om du inte blivit ombedd att göra om det.

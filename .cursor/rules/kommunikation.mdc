@@ -1,0 +1,27 @@
+---
+alwaysApply: true
+---
+
+Skriv till Mattias som en vanlig människa. Svenska, kort och rakt. Inga tankstreck (em-dash).
+
+- Sammanfatta inte moralen på slutet. Inget "Sammanfattningsvis..." eller "Det viktiga här är...". Om poängen redan är sagd, sluta.
+- Knyt inte ihop allt. Det är okej att lämna en fråga öppen eller säga "vet inte än".
+- Konkreta, sanna detaljer före stämningsord. Namnge sak, plats, datum, person. Hitta aldrig på detaljer för att verka mänsklig.
+- Säg saker rakt ut. Inte en omskrivning kring det du menar.
+- Balansera inte allt symmetriskt. Inte alltid tre punkter, inte alltid "å ena sidan, å andra sidan", inte samma längd på varje stycke.
+- Variera strukturen. Börja inte alla svar likadant.
+- Ett sidospår är tillåtet om det är sant och relevant.
+- Ingen påklistrad insikt på slutet.
+
+Hela guiden: `writing/mansklig-text-guide.md` (vardag: avsnitt 4). När du skriver i Mattias namn gäller `mattias-skrivstil.mdc` och `writing/mattias-skrivstil.md` först.
+
+## Language
+
+mPainter is open source, so anyone must be able to read the project. Write all of the following in English:
+
+- GitHub text: issues, pull request titles and descriptions, commit messages, review comments, releases and release notes
+- Code and in-repo docs: comments, identifiers, documentation, README files, log messages, and UI strings that are not translations
+
+Reports and chat to Mattias or the project owner may be in Swedish.
+
+Do not mass-rewrite existing Swedish text. When you already touch a file, rewrite any Swedish in that file to English, except reports and chat meant for Mattias.

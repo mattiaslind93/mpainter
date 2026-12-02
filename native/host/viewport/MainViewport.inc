@@ -153,6 +153,33 @@ class Viewport final : public bts::ViewportWidget, public bts::ViewportCapture {
     return mesh_map_active >= 0 ? QString::fromLatin1(bts::mesh_map_names[mesh_map_active]) :
                                   inspection_label(host_.inspection_mode());
   }
+  static QFont viewport_label_font()
+  {
+    QFont font;
+    font.setPixelSize(11);
+    return font;
+  }
+  static QRectF view_label_rect(const QRectF &pane_rect, const QString &view_text)
+  {
+    const QFontMetrics metrics(viewport_label_font());
+    const qreal margin = 8, pad = 8, height = 20;
+    return QRectF(pane_rect.left() + margin,
+                  pane_rect.top() + margin,
+                  std::max<qreal>(28, metrics.horizontalAdvance(view_text) + 2 * pad),
+                  height);
+  }
+  // Empty when the pane is too narrow for the label beside the view badge.
+  QRectF mode_label_rect(const QRectF &pane_rect, const QString &view_text) const
+  {
+    const QFontMetrics metrics(viewport_label_font());
+    const QString text = current_inspection_label();
+    const qreal margin = 8, pad = 8, height = 20;
+    const qreal width = metrics.horizontalAdvance(text) + 2 * pad;
+    if (text.isEmpty() ||
+        pane_rect.width() - 3 * margin - view_label_rect(pane_rect, view_text).width() < width)
+      return {};
+    return QRectF(pane_rect.right() - margin - width, pane_rect.top() + margin, width, height);
+  }
   std::optional<bts::FillProjection> fill_projection;
   bts::WarpEditor warp_editor;
   bts::FillGizmo fill_gizmo;
@@ -2390,7 +2417,9 @@ class Viewport final : public bts::ViewportWidget, public bts::ViewportCapture {
       return;
     }
     const double scale = devicePixelRatioF();
-    const QRectF label((pane->x + pane->width) / scale - 96, pane->y / scale + 8, 88, 20);
+    const QRectF pane_rect(pane->x / scale, pane->y / scale, pane->width / scale, pane->height / scale);
+    const QRectF label =
+        mode_label_rect(pane_rect, pane->kind == bts::ViewKind::Scene ? "3D" : "2D");
     if (event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier &&
         label.contains(event->position()))
     {
@@ -3557,7 +3586,7 @@ class Viewport final : public bts::ViewportWidget, public bts::ViewportCapture {
           painter.setPen(QColor(bts::theme::Text));
           painter.drawText(rect.adjusted(20, 40, -20, -40),
                            Qt::AlignCenter | Qt::TextWordWrap,
-                           "No reference image loaded — click Open Image...");
+                           "No reference image loaded — click Open Image…");
         }
         painter.setPen(QColor(bts::theme::Text));
         const QString badge =
@@ -3721,17 +3750,16 @@ class Viewport final : public bts::ViewportWidget, public bts::ViewportCapture {
                          "UV TILE MASK");
       }
       painter.setPen(QColor(bts::theme::Text));
-      painter.fillRect(QRectF(rect.left() + 8, rect.top() + 8, 28, 20),
-                       bts::theme::alpha(bts::theme::Surface, 210));
-      painter.drawText(QRectF(rect.left() + 8, rect.top() + 8, 28, 20),
-                       Qt::AlignCenter,
-                       pane.kind == bts::ViewKind::Scene ? "3D" : "2D");
-      const QRectF material_label(rect.right() - 96, rect.top() + 8, 88, 20);
-      painter.fillRect(material_label, bts::theme::alpha(bts::theme::Surface, 210));
-      painter.drawText(
-          material_label,
-          Qt::AlignCenter,
-          painter.fontMetrics().elidedText(current_inspection_label(), Qt::ElideRight, 80));
+      const QString view_text = pane.kind == bts::ViewKind::Scene ? "3D" : "2D";
+      const QRectF view_label = view_label_rect(rect, view_text);
+      painter.fillRect(view_label, bts::theme::alpha(bts::theme::Surface, 210));
+      painter.drawText(view_label, Qt::AlignCenter, view_text);
+      // The display-mode label is hidden, never elided, when it does not fit next to the view badge.
+      const QRectF material_label = mode_label_rect(rect, view_text);
+      if (!material_label.isEmpty()) {
+        painter.fillRect(material_label, bts::theme::alpha(bts::theme::Surface, 210));
+        painter.drawText(material_label, Qt::AlignCenter, current_inspection_label());
+      }
       if (pane.kind == bts::ViewKind::Uv && fill_projection && fill_projection->mode == 0)
         bts::paint_fill_gizmo(painter, fill_gizmo_geometry());
       if (pane.kind == bts::ViewKind::Scene && fill_projection && fill_projection->mode == 5)

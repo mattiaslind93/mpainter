@@ -44,13 +44,10 @@ class PainterLayerDelegate final : public InlineNameDelegate {
         style.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text);
     painter->setPen(text_color);
     const auto eye = layer_eye_rect(style.rect, effect ? indent : 0);
-    QStyleOption check;
-    check.rect = QRect(eye.center() - QPoint(8, 8), QSize(16, 16));
-    check.state = style.state;
-    check.state &= ~(QStyle::State_On | QStyle::State_Off);
-    check.state |= enabled ? QStyle::State_On : QStyle::State_Off;
-    (widget ? widget->style() : QApplication::style())
-        ->drawPrimitive(QStyle::PE_IndicatorCheckBox, &check, painter, widget);
+    paint_workflow_glyph(*painter,
+                         QRect(eye.center() - QPoint(8, 8), QSize(16, 16)),
+                         enabled ? PainterGlyph::Eye : PainterGlyph::Hidden,
+                         enabled ? text_color : QColor(bts::theme::Muted));
     if (effect) {
       const QRect glyph(eye.right() + 7, y - 8, 16, 16);
       paint_workflow_glyph(*painter, glyph, PainterGlyph(index.data(Qt::UserRole + 23).toInt()));
@@ -67,7 +64,12 @@ class PainterLayerDelegate final : public InlineNameDelegate {
       painter->drawText(layer_effect_blend_rect(style.rect),
                         Qt::AlignCenter,
                         compact_layer_blend(index.data(Qt::UserRole + 5).toInt()));
-      painter->drawText(layer_effect_opacity_rect(style.rect),
+      const auto opacity_box = layer_effect_opacity_rect(style.rect);
+      const auto delete_box = layer_effect_delete_rect(style.rect);
+      painter->drawText(QRect(opacity_box.left(),
+                              opacity_box.top(),
+                              qMax(0, delete_box.left() - opacity_box.left()),
+                              opacity_box.height()),
                         Qt::AlignCenter,
                         compact_layer_opacity(index.data(Qt::UserRole + 1).toDouble()));
       painter->setPen(text_color);
@@ -75,7 +77,8 @@ class PainterLayerDelegate final : public InlineNameDelegate {
       painter->restore();
       return;
     }
-    int x = style.rect.left() + 26 + indent;
+    const QRect content = layer_content_rect(style.rect);
+    int x = content.left() + 26 + indent;
     if (index.data(Qt::UserRole + 3).toBool()) {
       painter->drawText(QRect(x - 5, y - 10, 14, 20),
                         Qt::AlignCenter,
@@ -147,10 +150,11 @@ class PainterLayerDelegate final : public InlineNameDelegate {
     painter->drawText(text_rect,
                       Qt::AlignVCenter | Qt::AlignLeft,
                       style.fontMetrics.elidedText(name, Qt::ElideRight, text_rect.width()));
-    painter->drawText(controls.adjusted(0, 3, -5, -3),
+    // 7 px in from the controls' edge: the "▾" ink ended 2 px past line_right at 5 (C-P3-32).
+    painter->drawText(controls.adjusted(0, 3, -7, -3),
                       Qt::AlignTop | Qt::AlignRight,
-                      compact_layer_blend(index.data(Qt::UserRole + 5).toInt()) + " ▾");
-    painter->drawText(controls.adjusted(0, 3, -5, -3),
+                      layer_row_blend(index.data(Qt::UserRole + 5).toInt()) + " ▾");
+    painter->drawText(controls.adjusted(0, 3, -7, -3),
                       Qt::AlignBottom | Qt::AlignRight,
                       compact_layer_opacity(index.data(Qt::UserRole + 1).toDouble()) + " ▾");
     painter->restore();
@@ -236,9 +240,10 @@ class PainterLayerDelegate final : public InlineNameDelegate {
         target_selected(id, true);
       return true;
     }
-    if (index.data(Qt::UserRole + 3).toBool() && point.x() > option.rect.left() + 22 &&
-        point.x() < std::min(option.rect.right() - layer_controls_width,
-                             option.rect.left() + 76 + index.data(Qt::UserRole + 2).toInt() * 20))
+    const QRect content = layer_content_rect(option.rect);
+    if (index.data(Qt::UserRole + 3).toBool() && point.x() > content.left() + 22 &&
+        point.x() < std::min(content.right() - layer_controls_width,
+                             content.left() + 76 + index.data(Qt::UserRole + 2).toInt() * 20))
     {
       if (folder_toggled)
         folder_toggled(id);

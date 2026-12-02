@@ -717,7 +717,7 @@ QString spsm_source_summary(const StudioAsset &asset)
   for (const auto &d : source->prepared.diagnostics)
     omissions += d.kind == SpsmDiagnosticKind::Omission;
   return QString(
-             "SPSM %1: %2 authored visible layers; %3 native generators; %4 reported omissions. Native semantic approximations; appearance parity unverified. Inspect SPSM import report… in the Shelf context menu. Source SHA-256: %5")
+             "SPSM %1: %2 authored visible layers; %3 native generators; %4 reported omissions. Native semantic approximations; appearance parity unverified. Inspect SPSM import report… in the Assets context menu. Source SHA-256: %5")
       .arg(asset.name)
       .arg(visible)
       .arg(generators)

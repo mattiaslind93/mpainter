@@ -11,7 +11,9 @@ struct SpsmImportDiagnostic {
   std::size_t preset = 0;
   spsm::NodeId source = 0;
   SpsmDiagnosticKind kind = SpsmDiagnosticKind::Omission;
-  std::string_view code, detail;  // Static descriptions; original values remain in source.
+  std::string_view code;  // Static code; original values remain in source.
+  // Usually static text; an unmapped procedural also names its package here.
+  std::string detail;
 };
 struct SpsmLayerBinding {
   spsm::NodeId source = 0;

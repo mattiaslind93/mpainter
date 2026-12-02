@@ -89,7 +89,7 @@ class LevelsPanel final : public QWidget {
     component_ = new QComboBox(this);
     component_->setObjectName("levelsComponent");
     component_->setAccessibleName("Levels component");
-    component_->setFixedWidth(62);
+    component_->setFixedWidth(56);
     buttons->addWidget(component_);
     connect(component_, &QComboBox::currentIndexChanged, this, [this](int index) {
       if (index >= 0) {

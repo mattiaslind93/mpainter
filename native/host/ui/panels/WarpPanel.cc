@@ -22,6 +22,10 @@ WarpPanel::WarpPanel(QWidget *parent) : QWidget(parent)
   auto *layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
   auto *form = new QFormLayout;
+  // A row whose fields cannot get their minimum width next to the label (the X/Y/Z
+  // and U/V rows at the narrowest Properties column) puts the fields on a line
+  // of their own instead of squeezing "X 0.0000" to "X C".
+  form->setRowWrapPolicy(QFormLayout::WrapLongRows);
   layout->addLayout(form);
   edition_ = new QComboBox(this);
   edition_->setObjectName("warpEdition");
@@ -56,6 +60,11 @@ WarpPanel::WarpPanel(QWidget *parent) : QWidget(parent)
     control->setSingleStep(.05);
     control->setMinimumWidth(0);
     return control;
+  };
+  // The least width at which a field still shows its whole number: the text, 8 px
+  // of padding on each side and the border, and the step buttons.
+  const auto fit = [](QAbstractSpinBox *control, const QString &sample) {
+    control->setMinimumWidth(control->fontMetrics().horizontalAdvance(sample) + 20);
   };
   depth_ = number("warpProjectionDepth", .0001, 1000);
   depth_->setToolTip(
@@ -124,6 +133,7 @@ WarpPanel::WarpPanel(QWidget *parent) : QWidget(parent)
       control->setParent(line);
       vectors_[kind][c] = control;
       control->setPrefix(QString("%1 ").arg(QChar::fromLatin1("XYZ"[c])));
+      fit(control, "X 0.0000");
       row->addWidget(control);
       connect(control, &QDoubleSpinBox::valueChanged, this, [this, kind, c](double value) {
         modify([=, this](auto &p) {
@@ -165,6 +175,8 @@ WarpPanel::WarpPanel(QWidget *parent) : QWidget(parent)
   split_layout->setContentsMargins(0, 0, 0, 0);
   split_u_ = number("warpSplitU", .00001, .99999, 5);
   split_v_ = number("warpSplitV", .00001, .99999, 5);
+  fit(split_u_, "0.25000");
+  fit(split_v_, "0.25000");
   split_u_->setValue(.25);
   split_v_->setValue(.25);
   split_layout->addWidget(split_u_);

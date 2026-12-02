@@ -12,7 +12,7 @@ struct FilterSettings {
   float hue = 0, saturation = 1, value_scale = 1, brightness = 0, contrast = 1;
   float input_low = 0, input_high = 1, gamma = 1, output_low = 0, output_high = 1, radius = 1;
 };
-inline constexpr std::array<const char *, 11> filter_names{"Filter (empty)",
+inline constexpr std::array<const char *, 12> filter_names{"Filter (empty)",
                                                            "Invert",
                                                            "Clamp",
                                                            "Posterize",
@@ -22,7 +22,21 @@ inline constexpr std::array<const char *, 11> filter_names{"Filter (empty)",
                                                            "Blur",
                                                            "Sharpen",
                                                            "Native Warp",
-                                                           "Native Slope Blur"};
+                                                           "Native Slope Blur",
+                                                           "Outline"};
+// Outline (11) samples two rings of eight texels around each texel, at the full and
+// half width; width is value_scale in UV units. Shared by the GPU and the CPU reference.
+inline std::array<std::array<int, 2>, 16> outline_offsets(float width_uv, int size)
+{
+  std::array<std::array<int, 2>, 16> offsets{};
+  const float radius = std::max(1.f, width_uv * float(size));
+  for (int i = 0; i < 16; ++i) {
+    const float r = i < 8 ? radius : radius * .5f;
+    const float angle = float(i % 8) * .785398163f + (i < 8 ? 0.f : .392699082f);
+    offsets[i] = {int(std::lround(r * std::cos(angle))), int(std::lround(r * std::sin(angle)))};
+  }
+  return offsets;
+}
 inline float filter_fract(float value)
 {
   return value - std::floor(value);
@@ -126,7 +140,7 @@ inline FilterSettings read_filter(const QJsonValue &value)
     return float(v.toDouble());
   };
   FilterSettings filter;
-  filter.resource = integer("resource", 0, 10);
+  filter.resource = integer("resource", 0, 11);
   filter.steps = integer("steps", 2, 64);
   filter.hue = optional("hue", 0, -1, 1);
   filter.saturation = optional("saturation", 1, 0, 4);

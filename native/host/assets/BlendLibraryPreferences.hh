@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QSettings>
+#include "HostSettings.hh"
 #include <QStringList>
 #include <stdexcept>
 namespace bts {
@@ -18,8 +19,8 @@ inline QString validated_material_library_path(const QString &path)
 }
 inline QStringList material_library_paths()
 {
-  QSettings settings("mPainter", "Preferences");
-  const auto saved = settings.value("Materials/libraryPaths").toStringList();
+  auto settings = bts::host_settings("Preferences");
+  const auto saved = settings->value("Materials/libraryPaths").toStringList();
 
   const ResourceAvailability text_memory;
   std::uint64_t text_units = 0;
@@ -46,10 +47,10 @@ inline void save_material_library_paths(const QStringList &paths)
       unique.append(path);
     }
   }
-  QSettings settings("mPainter", "Preferences");
-  settings.setValue("Materials/libraryPaths", unique);
-  settings.sync();
-  if (settings.status() != QSettings::NoError)
+  auto settings = bts::host_settings("Preferences");
+  settings->setValue("Materials/libraryPaths", unique);
+  settings->sync();
+  if (settings->status() != QSettings::NoError)
     throw std::runtime_error("Could not save material library preferences");
 }
 }  // namespace bts

@@ -101,6 +101,7 @@ add_executable(bts-host ${BTS_CREATOR_SOURCES}
   ${BTS_HOST_SOURCE_DIR}/../harness/FilledPathDemo.cc
   ${BTS_HOST_SOURCE_DIR}/../harness/RibbonDemo.cc
   ${BTS_HOST_SOURCE_DIR}/ui/panels/RibbonPanel.cc
+  ${BTS_HOST_SOURCE_DIR}/ui/widgets/Glyph.cc
   ${BTS_HOST_SOURCE_DIR}/ui/widgets/OverlayScroll.cc
   ${BTS_HOST_SOURCE_DIR}/ui/widgets/PanelScrolling.cc
   ${BTS_HOST_SOURCE_DIR}/../harness/ScrollDemo.cc
@@ -223,6 +224,7 @@ add_executable(bts-host ${BTS_CREATOR_SOURCES}
   ${BTS_HOST_SOURCE_DIR}/ui/dialogs/MeshExportDialog.cc
   ${BTS_HOST_SOURCE_DIR}/blender/MeshImport.cc
   ${BTS_HOST_SOURCE_DIR}/ui/dialogs/NewProjectDialog.cc
+  ${BTS_HOST_SOURCE_DIR}/ui/dialogs/DialogSizing.cc
   ${BTS_HOST_SOURCE_DIR}/app/main.cc
   ${BTS_HOST_SOURCE_DIR}/blender/BlenderHost.cc
   ${BTS_HOST_SOURCE_DIR}/blender/EeveeCompletionSnapshot.cc
@@ -250,12 +252,14 @@ if(APPLE)
   target_sources(bts-host PRIVATE ${_viewport_moc}
     ${BTS_HOST_SOURCE_DIR}/blender/macos/MetalContextOwner.mm
     ${BTS_HOST_SOURCE_DIR}/blender/macos/MetalSharedContext.mm
-    ${BTS_HOST_SOURCE_DIR}/blender/macos/MetalRhiViewport.mm)
+    ${BTS_HOST_SOURCE_DIR}/blender/macos/MetalRhiViewport.mm
+    ${BTS_HOST_SOURCE_DIR}/ui/theme/MacAppearance.mm)
   target_include_directories(bts-host PRIVATE ${BTS_HOST_SOURCE_DIR}/blender/macos
     ${CMAKE_SOURCE_DIR}/source/blender/gpu/metal)
   target_compile_options(bts-host PRIVATE -mmacosx-version-min=12.0)
   target_link_options(bts-host PRIVATE -mmacosx-version-min=12.0
     "LINKER:-force_load,${FREETYPE_LIBRARY_RELEASE}" "LINKER:-unexported_symbol,_FT_*")
+  target_link_libraries(bts-host PRIVATE "-framework AppKit")
 endif()
 set_source_files_properties(${BTS_HOST_SOURCE_DIR}/blender/BlendAssetLibrary.cc PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/source/blender/asset_system")
 # Immutable geometry owner captures real ObjectInfos using stock draw resource sync.
@@ -534,6 +538,10 @@ target_link_libraries(bts-project-template-tests PRIVATE bts-export-config)
 add_executable(bts-fragment-tangents-tests ${BTS_HOST_SOURCE_DIR}/../tests/fragment_tangents_test.cc)
 target_include_directories(bts-fragment-tangents-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
 target_compile_features(bts-fragment-tangents-tests PRIVATE cxx_std_20)
+
+add_executable(bts-native-pattern-generator-tests ${BTS_HOST_SOURCE_DIR}/../tests/native_pattern_generator_test.cc)
+target_compile_features(bts-native-pattern-generator-tests PRIVATE cxx_std_20)
+target_link_libraries(bts-native-pattern-generator-tests PRIVATE Qt6::Gui)
 
 add_executable(bts-trackball-tests ${BTS_HOST_SOURCE_DIR}/../tests/trackball_test.cc ${BTS_HOST_SOURCE_DIR}/viewport/OrbitCamera.cc)
 target_include_directories(bts-trackball-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
@@ -865,6 +873,9 @@ target_compile_features(bts-skew-archive-tests PRIVATE cxx_std_20)
 target_link_libraries(bts-skew-archive-tests PRIVATE bts-export-config Qt6::Core)
 add_dependencies(bts-cpu-tests bts-skew-archive-tests)
 
+add_executable(bts-dilation-fill-tests ${BTS_HOST_SOURCE_DIR}/../tests/dilation_fill_test.cc)
+target_include_directories(bts-dilation-fill-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
+target_compile_features(bts-dilation-fill-tests PRIVATE cxx_std_20)
 add_executable(bts-bake-quality-tests ${BTS_HOST_SOURCE_DIR}/../tests/bake_quality_test.cc)
 target_include_directories(bts-bake-quality-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
 target_compile_features(bts-bake-quality-tests PRIVATE cxx_std_20)
@@ -931,7 +942,7 @@ target_include_directories(bts-flatten-layer-tests PRIVATE ${BTS_HOST_SOURCE_DIR
 target_compile_features(bts-flatten-layer-tests PRIVATE cxx_std_20)
 target_link_libraries(bts-flatten-layer-tests PRIVATE bts-export-config Qt6::Core)
 
-add_executable(bts-file-dialog-tests ${BTS_HOST_SOURCE_DIR}/../tests/file_dialog_test.cc ${BTS_FILE_BROWSER_WIDGET_SOURCES})
+add_executable(bts-file-dialog-tests ${BTS_HOST_SOURCE_DIR}/../tests/file_dialog_test.cc ${BTS_FILE_BROWSER_WIDGET_SOURCES} ${BTS_HOST_SOURCE_DIR}/ui/widgets/Glyph.cc)
 target_include_directories(bts-file-dialog-tests PRIVATE ${BTS_HOST_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/source/blender/imbuf)
 target_compile_features(bts-file-dialog-tests PRIVATE cxx_std_20)
 target_compile_options(bts-file-dialog-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")
@@ -1180,7 +1191,7 @@ target_compile_options(bts-levels-ui-tests PRIVATE -UNDEBUG)
 target_link_libraries(bts-levels-ui-tests PRIVATE bts-export-config Qt6::Widgets)
 add_dependencies(bts-cpu-tests bts-levels-ui-tests)
 
-add_executable(bts-baking-ui-tests ${BTS_HOST_SOURCE_DIR}/../tests/baking_ui_test.cc ${BTS_HOST_SOURCE_DIR}/baking/SkewPanel.cc ${BTS_FILE_BROWSER_WIDGET_SOURCES})
+add_executable(bts-baking-ui-tests ${BTS_HOST_SOURCE_DIR}/../tests/baking_ui_test.cc ${BTS_HOST_SOURCE_DIR}/baking/SkewPanel.cc ${BTS_FILE_BROWSER_WIDGET_SOURCES} ${BTS_HOST_SOURCE_DIR}/ui/widgets/Glyph.cc)
 target_include_directories(bts-baking-ui-tests PRIVATE ${BTS_HOST_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/source/blender/imbuf)
 target_compile_features(bts-baking-ui-tests PRIVATE cxx_std_20)
 target_compile_options(bts-baking-ui-tests PRIVATE -UNDEBUG)
@@ -1368,6 +1379,13 @@ target_compile_features(bts-texture-set-selection-ui-tests PRIVATE cxx_std_20)
 target_compile_options(bts-texture-set-selection-ui-tests PRIVATE -UNDEBUG)
 target_link_libraries(bts-texture-set-selection-ui-tests PRIVATE Qt6::Widgets)
 add_dependencies(bts-cpu-tests bts-texture-set-selection-ui-tests)
+
+# EXR color space attributes: length-prefixed values are read; empty tags fall back instead of failing import.
+add_executable(bts-color-space-metadata-tests ${BTS_HOST_SOURCE_DIR}/../tests/color_space_metadata_test.cc)
+target_include_directories(bts-color-space-metadata-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
+target_compile_features(bts-color-space-metadata-tests PRIVATE cxx_std_20)
+target_compile_options(bts-color-space-metadata-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")
+add_dependencies(bts-cpu-tests bts-color-space-metadata-tests)
 
 # Descriptor, template and editing admission checks run without native image I/O.
 add_executable(bts-resource-caps-tests
@@ -1602,6 +1620,18 @@ target_compile_options(bts-spsm-native-lowering-tests PRIVATE "$<IF:$<CXX_COMPIL
 target_link_libraries(bts-spsm-native-lowering-tests PRIVATE bts-spsm-native-lowering-cpu)
 add_dependencies(bts-cpu-tests bts-spsm-native-lowering-tests)
 add_test(NAME spmsk-native-synthetic-boundaries COMMAND bts-spsm-native-lowering-tests)
+add_executable(bts-spsm-passthrough-composite-tests
+  ${BTS_HOST_SOURCE_DIR}/../tests/spsm_passthrough_composite_test.cc
+  ${BTS_HOST_SOURCE_DIR}/document/TextureDocument.cc
+  ${BTS_HOST_SOURCE_DIR}/layers/AmbientOcclusion.cc)
+target_compile_options(bts-spsm-passthrough-composite-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")
+target_link_libraries(bts-spsm-passthrough-composite-tests PRIVATE bts-spsm-native-lowering-cpu bts-export-config)
+# Local third-party .spsm files (gitignored); the program skips when there are none.
+add_executable(bts-spsm-fixture-import-tests ${BTS_HOST_SOURCE_DIR}/../tests/spsm_fixture_import_test.cc)
+target_compile_options(bts-spsm-fixture-import-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")
+target_compile_definitions(bts-spsm-fixture-import-tests PRIVATE
+  BTS_SPSM_LOCAL_FIXTURES="${BTS_HOST_SOURCE_DIR}/../tests/fixtures/spsm-local")
+target_link_libraries(bts-spsm-fixture-import-tests PRIVATE bts-spsm-native-lowering-cpu)
 set(BTS_SPMSK_FIXTURE_DIR "" CACHE PATH "Optional local directory containing the fourteen DataSmartMask fixtures")
 if(BTS_SPMSK_FIXTURE_DIR)
  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/spmsk-empty-material-fixtures")
@@ -1768,7 +1798,7 @@ install(FILES
   ${BTS_HOST_SOURCE_DIR}/../../assets/meshes/CC-BY-4.0.txt
   DESTINATION assets/meshes)
 
-add_executable(bts-theme-tests ${BTS_HOST_SOURCE_DIR}/../tests/theme_test.cc ${BTS_HOST_SOURCE_DIR}/ui/theme/Theme.cc)
+add_executable(bts-theme-tests ${BTS_HOST_SOURCE_DIR}/../tests/theme_test.cc ${BTS_HOST_SOURCE_DIR}/ui/theme/Theme.cc ${BTS_HOST_SOURCE_DIR}/ui/panels/MeshMapsPanel.cc ${BTS_HOST_SOURCE_DIR}/ui/panels/DisplacementPanel.cc ${BTS_HOST_SOURCE_DIR}/ui/widgets/OverlayScroll.cc ${BTS_HOST_SOURCE_DIR}/ui/widgets/Glyph.cc)
 target_include_directories(bts-theme-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
 target_compile_features(bts-theme-tests PRIVATE cxx_std_20)
 target_compile_options(bts-theme-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")

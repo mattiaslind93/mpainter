@@ -10,6 +10,7 @@
 #include "Symmetry.hh"
 #include "AssetCatalog.hh"
 #include "OrbitCamera.hh"
+#include "ColorPairWidget.hh"
 
 #include <functional>
 
@@ -65,6 +66,7 @@ class LayerInstancePanel;
 class AlphaPanel;
 class FillPanel;
 class MeshMapsPanel;
+class SidePadding;
 class NativeMaterialImagePanel;
 
 int capture_ac_panels(const QString &directory);
@@ -317,6 +319,13 @@ class WorkspaceShell final : public QMainWindow {
   }
   void set_status(const QString &message);
   void set_error_status(const QString &message);
+  // With a second action the notice shows it instead of the close button.
+  void show_notice(const QString &text,
+                   const QString &action_text,
+                   std::function<void()> action,
+                   const QString &second_text = {},
+                   const QString &second_tip = {},
+                   std::function<void()> second = {});
   void append_console(const QString &message);
 
   void set_shelf_visible(bool visible);
@@ -369,6 +378,11 @@ class WorkspaceShell final : public QMainWindow {
   {
     return layers_;
   }
+  // Side padding of the Layers tab's controls; later-built bars join it.
+  SidePadding *layers_side_padding() const
+  {
+    return layers_padding_;
+  }
   int active_tile() const
   {
     return active_tile_;
@@ -382,6 +396,11 @@ class WorkspaceShell final : public QMainWindow {
   {
     return texture_sets_;
   }
+  // The Texture Sets top block on the panel's columns: the heading and each row's
+  // content start at label_left, the Settings and shader buttons end at line_right
+  // (theme::grid::responsive of the pane width). Resize hooks call it; so does the
+  // row builder when it adds a row widget. The selection bars stay edge to edge.
+  void apply_texture_set_columns();
   QTabWidget *layer_settings_tabs() const
   {
     return layer_settings_tabs_;
@@ -405,8 +424,11 @@ class WorkspaceShell final : public QMainWindow {
 
  protected:
   void showEvent(QShowEvent *event) override;
+  void resizeEvent(QResizeEvent *event) override;
 
  private:
+  void fit_panels_to_window();
+  void keep_viewport_half();
   std::unique_ptr<LayerThumbnailJobs> thumbnails_;
   Callbacks callbacks_;
   bool mask_clipboard_available_ = false, geometry_clipboard_available_ = false;
@@ -460,7 +482,9 @@ class WorkspaceShell final : public QMainWindow {
   QDoubleSpinBox *metallic_control_ = nullptr;
   std::array<QDoubleSpinBox *, 3> color_controls_{};
   ColorPicker *color_picker_, *secondary_color_picker_;
+  ColorPairWidget *tool_rail_color_pair_ = nullptr;
   QWidget *secondary_color_row_;
+  QWidget *color_line_ = nullptr;
   std::array<QWidget *, 5> channel_rows_{};
   std::array<QAction *, 5> channel_add_actions_{};
   QWidget *roughness_row_ = nullptr;
@@ -476,6 +500,7 @@ class WorkspaceShell final : public QMainWindow {
   bool quick_mask_edit_ = false;
   QAction *quick_mask_enable_ = nullptr, *quick_mask_edit_action_ = nullptr,
           *quick_mask_invert_ = nullptr, *quick_mask_clear_ = nullptr;
+  QAction *viewport_bake_mesh_maps_ = nullptr;
   QLabel *material_label_ = nullptr;
   QToolButton *fill_button_ = nullptr;
   QToolButton *paint_button_ = nullptr;
@@ -492,7 +517,9 @@ class WorkspaceShell final : public QMainWindow {
   bool polygon_active_ = false;
   QToolButton *polygon_tool_ = nullptr;
   QAction *polygon_action_ = nullptr;
-  QWidget *brush_toolbar_ = nullptr, *polygon_toolbar_ = nullptr, *polygon_controls_ = nullptr;
+  // Size, Flow, Opacity, Spacing and the lazy mouse part of the context toolbar.
+  std::array<QWidget *, 5> brush_segments_{};
+  QWidget *polygon_toolbar_ = nullptr, *polygon_controls_ = nullptr;
   std::array<std::array<QToolButton *, 5>, 2> polygon_modes_{};
   std::array<QDoubleSpinBox *, 2> polygon_values_{};
   std::array<QSlider *, 2> polygon_sliders_{};
@@ -517,6 +544,7 @@ class WorkspaceShell final : public QMainWindow {
   QDoubleSpinBox *brush_size_ = nullptr;
   std::array<QToolButton *, 2> brush_pressure_{}, toolbar_pressure_{};
   std::array<QDoubleSpinBox *, 2> brush_minimum_{};
+  std::array<QLabel *, 2> brush_minimum_hint_{};
   QToolButton *lazy_toggle_ = nullptr;
   QAction *lazy_action_ = nullptr;
   QWidget *lazy_controls_ = nullptr;
@@ -574,6 +602,7 @@ class WorkspaceShell final : public QMainWindow {
   std::array<QAction *, 3> fill_gizmo_actions_{};
   QDoubleSpinBox *fill_gizmo_size_ = nullptr;
   MeshMapsPanel *mesh_maps_panel_ = nullptr;
+  SidePadding *layers_padding_ = nullptr;
   FillPanel *fill_panel_ = nullptr;
   QWidget *material_body_ = nullptr, *texture_loading_bar_ = nullptr;
   QVBoxLayout *material_layout_ = nullptr;
@@ -603,6 +632,9 @@ class WorkspaceShell final : public QMainWindow {
   QAction *console_action_ = nullptr;
   DisplacementPanel *displacement_panel_ = nullptr;
   bool reference_layout_pending_ = true;
+  // Assets hidden because the window is too narrow, and whether the user (or a saved layout)
+  // has chosen to show or hide them, which turns the automatic hiding off.
+  bool shelf_auto_hidden_ = false, shelf_user_choice_ = false, fit_panels_pending_ = false;
 };
 
 }  // namespace bts

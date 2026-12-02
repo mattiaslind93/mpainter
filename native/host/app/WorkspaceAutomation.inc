@@ -49,6 +49,62 @@ const auto automation_busy = [&] {
          host.texture_updates_pending() || bool(uniform_before) || bool(stroke_before) ||
          bool(path_drag_before) || (skew && skew->pending()) || QApplication::activeModalWidget();
 };
+// Closes the open project to the empty state. Shared by the Python API's
+// project.close and File > Close; callers check busy and unsaved changes.
+const auto close_document = [&] {
+  if (!document)
+    return;
+  const auto closed = document->id().toString(QUuid::WithoutBraces);
+  if (render_controller)
+    render_controller->reset_document();
+  if (shader)
+    shader->reset_document();
+  if (skew)
+    skew->reset_document();
+  document.reset();
+  assets.replace_project({});
+  document_path.clear();
+  dirty = false;
+  undo_history.clear();
+  redo_history.clear();
+  refresh_history_actions();
+  workspace->set_texture_sets({}, -1);
+  select_material(-1);
+  viewport->set_empty_project(true);
+  window->setWindowTitle("mPainter");
+  if (python_event) {
+    python_event("ProjectEditionLeft", {{"project_id", closed}});
+    python_event("ProjectClosed", {{"project_id", closed}});
+  }
+};
+// File > Close (Cmd+W): back to the empty state, asking about unsaved changes
+// the way Open does. Refused while a save, bake or other job is running
+// (C-P3-11).
+if (workspace)
+  if (auto *menu = workspace->findChild<QMenu *>("projectFileMenu")) {
+    auto *close = new QAction("Close", menu);
+    close->setObjectName("closeProject");
+    close->setShortcut(QKeySequence::Close);
+    QAction *before = nullptr;
+    for (auto *action : menu->actions())
+      if (action->objectName() == "saveProject") {
+        before = action;
+        break;
+      }
+    menu->insertAction(before, close);
+    QObject::connect(menu, &QMenu::aboutToShow, close, [&, close] { close->setEnabled(bool(document)); });
+    QObject::connect(close, &QAction::triggered, workspace, [&] {
+      if (!document)
+        return;
+      if (automation_busy()) {
+        workspace->append_console("Close: wait until the current save or job has finished");
+        return;
+      }
+      if (!discard_or_save() || automation_busy())
+        return;
+      close_document();
+    });
+  }
 std::unique_ptr<bts::PythonConsole> python_console;
 if (workspace)
   python_console = std::make_unique<bts::PythonConsole>(
@@ -258,7 +314,7 @@ if (workspace)
                           break;
                         }
                     if (!found)
-                      throw std::invalid_argument("Resource is not in Shelf");
+                      throw std::invalid_argument("Resource is not in Assets");
                     if (pack && result.scope != bts::AssetScope::Project) {
                       result.id = QUuid::createUuid();
                       result.scope = bts::AssetScope::Project;
@@ -467,28 +523,7 @@ if (workspace)
               if (dirty && !parameters["discard"].toBool())
                 throw std::runtime_error(
                     "Unsaved project; save or explicitly close(discard=True)");
-              const auto closed = document->id().toString(QUuid::WithoutBraces);
-              if (render_controller)
-                render_controller->reset_document();
-              if (shader)
-                shader->reset_document();
-              if (skew)
-                skew->reset_document();
-              document.reset();
-              assets.replace_project({});
-              document_path.clear();
-              dirty = false;
-              undo_history.clear();
-              redo_history.clear();
-              refresh_history_actions();
-              workspace->set_texture_sets({}, -1);
-              select_material(-1);
-              viewport->set_empty_project(true);
-              window->setWindowTitle("mPainter");
-              if (python_event) {
-                python_event("ProjectEditionLeft", {{"project_id", closed}});
-                python_event("ProjectClosed", {{"project_id", closed}});
-              }
+              close_document();
               return status();
             }
             throw std::invalid_argument("Unknown BTS automation operation");

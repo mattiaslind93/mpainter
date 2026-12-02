@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ResourceAvailability.hh"
+#include "DialogSizing.hh"
 #include "NumericLocale.hh"
 #include "RibbonPanel.hh"
 #include "FillTextureIO.hh"
@@ -24,7 +25,6 @@ bool edit_ribbon_settings(QWidget *parent, RibbonSettings &settings)
   QDialog dialog(parent);
   dialog.setObjectName("ribbonSettingsDialog");
   dialog.setWindowTitle("Path — Ribbon settings");
-  dialog.resize(460, 640);
   auto *outer = new QVBoxLayout(&dialog);
   auto *scroll = new QScrollArea(&dialog);
   scroll->setWidgetResizable(true);
@@ -232,6 +232,7 @@ bool edit_ribbon_settings(QWidget *parent, RibbonSettings &settings)
       error->setText(QString::fromUtf8(e.what()));
     }
   });
+  bts::fit_dialog_to_scroll_content(dialog, *scroll, QSize(460, 640));
   return dialog.exec() == QDialog::Accepted;
 }
 }  // namespace bts

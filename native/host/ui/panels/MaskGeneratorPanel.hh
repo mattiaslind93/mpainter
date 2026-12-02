@@ -33,7 +33,7 @@ class MaskGeneratorPanel final : public QWidget {
     resource_->setPopupMode(QToolButton::InstantPopup);
     auto *menu = new QMenu(resource_);
     resource_->setMenu(menu);
-    const std::array<const char *, 10> names{"generatorNone",
+    const std::array<const char *, mask_generator_names.size()> names{"generatorNone",
                                              "generatorWorldHeight",
                                              "generatorCurvature",
                                              "generatorAmbientOcclusion",
@@ -42,14 +42,18 @@ class MaskGeneratorPanel final : public QWidget {
                                              "generatorWorldNormalLight",
                                              "generatorNativeGrunge",
                                              "generatorNativeEdgeWear",
-                                             "generatorNativeCavityDirt"};
+                                             "generatorNativeCavityDirt",
+                                             "generatorCircles",
+                                             "generatorDigitalCamo",
+                                             "generatorSquares",
+                                             "generatorUvBorderDistance"};
     for (int i = 0; i < int(mask_generator_names.size()); ++i) {
       auto *action = menu->addAction(mask_generator_names[i]);
       action->setObjectName(names[i]);
       connect(action, &QAction::triggered, this, [this, i] {
         auto e = effect_;
         e.generator = i;
-        if (i >= 7) {
+        if (i >= 7 && !pattern_generator(i)) {
           e.triplanar_grunge = true;
           e.surface_fallback = true;
         }
@@ -60,6 +64,10 @@ class MaskGeneratorPanel final : public QWidget {
     controls_ = new QWidget(this);
     auto *form = new QFormLayout(controls_);
     form->setContentsMargins(0, 0, 0, 0);
+    // The Light direction row (label plus three number fields) is wider than the
+    // narrowest Properties column; it then takes a line for the label and one for
+    // the fields instead of being cut off at the right ("Light direction (worl").
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     channel_ = new QComboBox(controls_);
     channel_->setObjectName("generatorChannel");
     form->addRow("Channel", channel_);
@@ -86,7 +94,7 @@ class MaskGeneratorPanel final : public QWidget {
       if (input_requested && tile_->currentIndex() >= 0 && input_role_->currentIndex() >= 0)
         input_requested(input_role_->currentData().toInt(), tile_->currentData().toInt());
     });
-    bake_ = new QPushButton("Bake Mesh Maps…", controls_);
+    bake_ = new QPushButton("Bake mesh maps…", controls_);
     bake_->setObjectName("generatorBakeMaps");
     form->addRow(bake_);
     connect(bake_, &QPushButton::clicked, this, [this] {
@@ -151,7 +159,11 @@ class MaskGeneratorPanel final : public QWidget {
       direction->addWidget(new QLabel(axes[c], light_));
       light_components_[c] = spin(
           (QString("generatorLight") + axes[c]).toLatin1().constData(), -1, 1, .1, 3);
-      direction->addWidget(light_components_[c]);
+      // The three fields give a few px at the narrowest column instead of widening the
+      // panel past it (the right edge was clipped by 6 px at 296).
+      light_components_[c]->setMinimumWidth(56);
+      light_components_[c]->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+      direction->addWidget(light_components_[c], 1);
       connect(light_components_[c], &QDoubleSpinBox::valueChanged, this, [this, c](double value) {
         auto e = effect_;
         e.light_direction[c] = float(value);

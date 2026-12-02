@@ -1,0 +1,12 @@
+---
+alwaysApply: true
+---
+
+- Arbeta på en branch. Aldrig commit eller push rakt på `main` eller `master`. Ett ämne per branch.
+- Du mergar aldrig själv. Öppna en PR och låt Mattias merga.
+- Innan du raderar, skriver över, force-pushar, gör `reset --hard` eller `clean -f`: visa vad som går förlorat och vänta på ja.
+- Verifiera på riktigt innan du säger klart. Nämn vad du ska se, och kolla det. "Testerna går igenom" räcker inte som enda bevis. Annars skriv "inte verifierat".
+- Om passet ändrade något verkligt: uppdatera `JOURNAL.md` och `TODO.md` i samma commit (session close).
+- PR-beskrivningen börjar med `## Proof` (vad som kördes och vad som sågs, nyast överst), sedan `## What and why`, sedan `## Open for Mattias`.
+- En review av en färsk agent före merge. En extra runda bara om något blockerar.
+- Hitta inte på resultat, loggar eller testutfall.

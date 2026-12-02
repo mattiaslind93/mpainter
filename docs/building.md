@@ -1,4 +1,4 @@
-# Building mPainter 0.9.2
+# Building mPainter 0.9.3
 
 The native host is compiled inside Blender's CMake graph. The stable internal target is `bts-host`; its installed executable is `mpainter` on Linux and `mPainter.exe` on Windows. Blender's standalone executable is built only to complete its runtime resource installation and is excluded from the mPainter package.
 
@@ -25,8 +25,8 @@ From this repository, with `QT_ROOT_DIR` pointing to the installed Qt SDK:
 ```sh
 python3 scripts/build.py --blender ../build/blender --build ../build/native --qt "$QT_ROOT_DIR" --cuda "$CUDA_TOOLKIT_ROOT_DIR" --optix "$OPTIX_ROOT_DIR" --jobs 4
 python3 scripts/package-linux.py --runtime ../build/native/bin --qt "$QT_ROOT_DIR" --output ../dist
-python3 scripts/package-appimage.py --appdir ../dist/mPainter-0.9.2-linux-x86_64 --output ../dist/mPainter-0.9.2-linux-x86_64.AppImage --cache ../cache/appimage
-../dist/mPainter-0.9.2-linux-x86_64.AppImage
+python3 scripts/package-appimage.py --appdir ../dist/mPainter-0.9.3-linux-x86_64 --output ../dist/mPainter-0.9.3-linux-x86_64.AppImage --cache ../cache/appimage
+../dist/mPainter-0.9.3-linux-x86_64.AppImage
 ```
 
 The AppImage wrapper uses checksum-pinned appimagetool 1.9.1 and type2 runtime 20251108. It can extract and run when FUSE is unavailable (`--appimage-extract-and-run`); extraction must have writable temporary storage. It does not lower the required glibc version.
@@ -121,7 +121,7 @@ See [docs/macos-metal-port.md](macos-metal-port.md) for technical details of the
 
 Each successful build uploads its platform archive. A tagged run creates a draft release via `softprops/action-gh-release` only if the full matrix passes. The known Mac blocker currently prevents that release step. Manual dispatch builds artifacts without publishing. No workflows were run remotely during phase one, and no repository, remote, tag or release was created.
 
-Before publishing, run the workflow, resolve platform failures, test the actual downloaded artifacts, retain dependency license texts and provide corresponding source. Version 0.9.2 comes from `pyproject.toml`; `packaging/Info.plist`, `packaging/mpainter.rc` and the metainfo carry the same string. Update them together for a later release.
+Before publishing, run the workflow, resolve platform failures, test the actual downloaded artifacts, retain dependency license texts and provide corresponding source. Version 0.9.3 comes from `pyproject.toml`; `packaging/Info.plist`, `packaging/mpainter.rc` and the metainfo carry the same string. Update them together for a later release.
 
 Runtime packaging normalizes compiled OSL source-path metadata and gives legacy wide-gamut color spaces neutral display names. Standard interoperability aliases remain intact so embedded image metadata keeps its color meaning. These aliases and third-party codec/license references are included in the audit, rather than silently altering dependency APIs.
 

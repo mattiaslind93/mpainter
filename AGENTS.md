@@ -59,6 +59,67 @@ This file is the context for every agent and new contributor. The restructure pl
 - Coder manages the work and starts Claude and Codex workers. A worker gets one task, on one platform, in one worktree, on one branch.
 - Commits, branches, pull requests and comments follow `docs/contributing.md`.
 
+## Language
+
+mPainter is open source, so anyone must be able to read the project. Write all of the following in English:
+
+- GitHub text: issues, pull request titles and descriptions, commit messages, review comments, releases and release notes
+- Code and in-repo docs: comments, identifiers, documentation, README files, log messages, and UI strings that are not translations
+
+Reports and chat to Mattias or the project owner may be in Swedish.
+
+Do not mass-rewrite existing Swedish text. When you already touch a file, rewrite any Swedish in that file to English, except reports and chat meant for Mattias.
+
 ## Known stale docs
 
 `docs/building.md` still names an old version and says `bts-cpu-check` runs the focused release tests. Trust `pyproject.toml` and `native/host/CMakeLists.txt` over it until it is split per platform.
+
+<!-- standards-managed:start -->
+# Globala arbetsregler
+
+Gäller i varje projekt under `~/dev`. Mer specifika projektregler i samma `AGENTS.md` går först.
+
+## Ta reda på, sedan fråga
+
+Om svaret finns i koden, loggar, dokumentation eller det körande systemet: läs det. Fråga bara om beslut som är Mattias, eller om sådant du inte kan veta.
+
+## Verifiera på riktigt
+
+Innan du säger att något är klart: nämn vad du ska observera (appen visar X, endpointen returnerar Y, filen innehåller Z). Kontrollera varje punkt. "Testerna går igenom" eller "exit 0" räcker inte som enda bevis. Om du inte kunde kolla något, skriv "inte verifierat".
+
+## Bygg inte vidare på en dålig första design
+
+Om samma ansats får upprepade fixar: stanna, skissa det enklaste från målet, och säg om den ska ersättas eller behållas.
+
+## Destruktiva steg visas först
+
+Innan du raderar, skriver över, force-pushar eller gör reset: visa vad som går förlorat och vänta på ja. Om du råkar förstöra något, säg det i nästa meddelande.
+
+## Skriv vanligt
+
+Svenska, kort och rakt. Inga tankstreck (em-dash). Inga avslutande "sammanfattningsvis" eller påklistrad moral. Konkreta, sanna detaljer. Lämna öppet när det är öppet. Följ `writing/mansklig-text-guide.md` (vardag: avsnitt 4). När du skriver i Mattias namn: `writing/mattias-skrivstil.md` går först.
+
+## Små steg på en branch
+
+Arbeta aldrig rakt på `main` eller `master`. Ett ämne per branch. Du öppnar PR, du mergar aldrig själv. Mattias mergar.
+
+## PR
+
+Beskrivningen börjar med `## Proof` (vad som kördes och vad som sågs, nyast överst), sedan `## What and why`, sedan `## Open for Mattias` för beslut som är hans. En review av en färsk agent före merge. En extra runda bara om något blockerar.
+
+## Session close
+
+Om passet ändrade något verkligt: uppdatera `JOURNAL.md` och `TODO.md` i samma commit. Hoppa över för rena frågor.
+
+## Subagenter
+
+Bara för oberoende parallellt arbete, stor läsning där bara slutsatsen behövs, eller en opartisk review. Namnge alltid modellen.
+
+## Design
+
+Appar, webb, dokument och slides följer `design/mattias-tech-design/` om projektet inte har ett eget designsystem.
+
+## PersonalOps
+
+När uppgiften gäller den här datorn, personliga filer, Dokument, Mail, Påminnelser, bakgrundsappar eller lagring: läs först PersonalOps `AGENTS.md`. Det är en karta, inte ett tillstånd att ändra systemet.
+<!-- standards-managed:end -->

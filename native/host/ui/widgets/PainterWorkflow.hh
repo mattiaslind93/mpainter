@@ -22,9 +22,15 @@ inline QString compact_layer_blend(int value)
   return QString::fromLatin1(
       layer_blend_labels.at(std::clamp(value, 0, int(layer_blend_labels.size()) - 1)));
 }
+// A layer row has room for the most common mode in full: "Norm" read as a
+// clipped word (C-P2-10). Effect rows keep the compact labels.
+inline QString layer_row_blend(int value)
+{
+  return value == int(LayerBlend::Normal) ? QStringLiteral("Normal") : compact_layer_blend(value);
+}
 inline QString compact_layer_opacity(double percent)
 {
-  return QString::number(std::clamp(qRound(percent), 0, 100));
+  return QString::number(std::clamp(qRound(percent), 0, 100)) + " %";
 }
 enum class PainterGlyph {
   Eye,

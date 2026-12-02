@@ -35,7 +35,7 @@ NativeMaterialImagePanel::NativeMaterialImagePanel(QWidget *parent) : QWidget(pa
   auto *buttons = new QHBoxLayout;
   file_ = new QPushButton("File…", this);
   file_->setObjectName("nativeImageFile");
-  shelf_ = new QPushButton("Shelf…", this);
+  shelf_ = new QPushButton("Assets…", this);
   shelf_->setObjectName("nativeImageShelf");
   buttons->addWidget(file_);
   buttons->addWidget(shelf_);

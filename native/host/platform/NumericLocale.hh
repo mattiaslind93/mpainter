@@ -8,6 +8,10 @@
 #include <QLocale>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
+#include <QRegion>
+#include <QResizeEvent>
+#include <QShowEvent>
 #include <QStyleOptionSpinBox>
 #include <cmath>
 #include <functional>
@@ -65,6 +69,16 @@ class NumericSpinBox : public QDoubleSpinBox {
   {
     return track_;
   }
+  // Show only the decimals that carry information (1.000000000000 reads as
+  // 1.0) while the field keeps its full precision for typing and for the
+  // value. Opt-in: fields elsewhere keep their fixed decimals.
+  void set_trim_zeros(bool on, int minimum_decimals = 1)
+  {
+    trim_zeros_ = on;
+    minimum_decimals_ = minimum_decimals;
+    setValue(value());
+    lineEdit()->setText(textFromValue(value()));
+  }
   // A drag across the field is one gesture, the way pressing and releasing a
   // slider handle was. Undo scoping and the material preview hang off these,
   // so a field that replaced a slider keeps the slider's grouping.
@@ -90,7 +104,20 @@ class NumericSpinBox : public QDoubleSpinBox {
   }
   QString textFromValue(double value) const override
   {
-    return numeric_locale().toString(value, 'f', suffix().trimmed() == "%" ? 2 : decimals());
+    QString text =
+        numeric_locale().toString(value, 'f', suffix().trimmed() == "%" ? 2 : decimals());
+    if (trim_zeros_) {
+      const qsizetype point = text.indexOf(numeric_locale().decimalPoint());
+      if (point >= 0) {
+        qsizetype end = text.size();
+        while (end > point + 1 + minimum_decimals_ && text[end - 1] == u'0')
+          --end;
+        if (end == point + 1)
+          --end;
+        text.truncate(end);
+      }
+    }
+    return text;
   }
   void fixup(QString &text) const override
   {
@@ -151,6 +178,29 @@ class NumericSpinBox : public QDoubleSpinBox {
     return QDoubleSpinBox::eventFilter(target, event);
   }
 
+  // The value's line box spans the whole field, top to bottom, the same box the
+  // row gives its label. The editor used to keep its own minimum height from
+  // the top, so the digits had 8 px above them in every field and sat low in a
+  // short one; now digits and label share a baseline at any field height.
+  void resizeEvent(QResizeEvent *event) override
+  {
+    QDoubleSpinBox::resizeEvent(event);
+    center_editor();
+  }
+  void showEvent(QShowEvent *event) override
+  {
+    QDoubleSpinBox::showEvent(event);
+    center_editor();
+  }
+  void center_editor()
+  {
+    if (auto *edit = lineEdit()) {
+      QRect r = edit->geometry();
+      r.setTop(0);
+      r.setHeight(height() - 2 * bts::theme::grid::cap_lift(font(), height()));
+      edit->setGeometry(r);
+    }
+  }
   void paintEvent(QPaintEvent *event) override
   {
     QDoubleSpinBox::paintEvent(event);
@@ -158,34 +208,65 @@ class NumericSpinBox : public QDoubleSpinBox {
     if (!track_ || span <= 0 || !lineEdit() || !lineEdit()->isReadOnly())
       return;
     const double filled = std::clamp((value() - minimum()) / span, 0.0, 1.0);
-    QStyleOptionSpinBox option;
-    option.initFrom(this);
-    QRect area = style()->subControlRect(
-        QStyle::CC_SpinBox, &option, QStyle::SC_SpinBoxEditField, this);
-    if (area.isEmpty())
-      area = rect().adjusted(1, 1, -1, -1);
-    // Two tones, the way a Blender slider reads: the track a step below the
-    // field it sits in, the filled part a step above. One tone against the
-    // field's own @Number@ background is there but cannot be seen at a glance.
+    // The track fills the whole field, frame included, so frame and fill read
+    // as one surface with the field's 6 px radius: no inset, no inner corner,
+    // no dark notch at the left edge, at 0 and at full value alike.
+    const QRectF outer = QRectF(rect()).adjusted(.5, .5, -.5, -.5);
+    QPainterPath shape;
+    shape.addRoundedRect(outer, bts::theme::RadiusPx, bts::theme::RadiusPx);
     QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(Qt::NoPen);
-    painter.setClipRect(area);
-    painter.setBrush(QColor(bts::theme::Border));
-    painter.drawRoundedRect(area, bts::theme::RadiusPx, bts::theme::RadiusPx);
-    painter.setBrush(QColor(bts::theme::OptionInner));
-    QRect fill = area;
-    fill.setWidth(int(std::lround(area.width() * filled)));
-    painter.drawRoundedRect(fill, bts::theme::RadiusPx, bts::theme::RadiusPx);
+    // Two tones, the way a Blender slider reads: the track a step below the
+    // field it sits in, the filled part a step above.
+    painter.fillPath(shape, QColor(bts::theme::Border));
+    const double edge = outer.left() + outer.width() * filled;
+    if (filled > 0) {
+      painter.save();
+      painter.setClipPath(shape);
+      painter.fillRect(QRectF(outer.left(), outer.top(), edge - outer.left(), outer.height()),
+                       QColor(bts::theme::OptionInner));
+      painter.restore();
+    }
     // A hairline where the two meet reads as an edge rather than a gradient,
     // which is what tells you the exact value at a glance.
     if (filled > 0 && filled < 1) {
+      // The marker never touches the digits: it is cut out of the text's line
+      // box plus a 4 px margin on each side (C-P2-25). The line box, not the
+      // ink, so it holds for any value and any font.
+      painter.save();
+      QRegion visible(rect());
+      if (auto *edit = lineEdit(); edit && !edit->text().isEmpty()) {
+        const QFontMetrics metrics = edit->fontMetrics();
+        const QRect avail = edit->geometry().marginsRemoved(edit->textMargins());
+        const int text_width = metrics.horizontalAdvance(edit->text());
+        const int align = int(edit->alignment());
+        // QLineEdit keeps 2 px of its own inside the frame; count them in.
+        int left = avail.left() + 2;
+        if (align & Qt::AlignRight)
+          left = avail.right() - 1 - text_width;
+        else if (align & Qt::AlignHCenter)
+          left = avail.center().x() - text_width / 2;
+        const int margin = 4;
+        const int top = edit->geometry().center().y() - metrics.height() / 2;
+        visible -= QRect(left - margin, top, text_width + 2 * margin, metrics.height());
+      }
+      painter.setClipRegion(visible);
       painter.setPen(QPen(QColor(bts::theme::Muted), 1));
-      painter.drawLine(fill.right(), area.top() + 1, fill.right(), area.bottom() - 1);
+      const double x = std::floor(edge) + .5;
+      painter.drawLine(QPointF(x, outer.top() + 1), QPointF(x, outer.bottom() - 1));
+      painter.restore();
     }
+    // The frame on top, so focus still shows.
+    painter.setPen(QPen(QColor(hasFocus() ? bts::theme::Accent : bts::theme::Border), 1));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPath(shape);
   }
 
  private:
   bool track_ = false, pressed_ = false, dragged_ = false;
+  bool trim_zeros_ = false;
+  int minimum_decimals_ = 1;
   QPoint press_;
   double press_value_ = 0;
 };

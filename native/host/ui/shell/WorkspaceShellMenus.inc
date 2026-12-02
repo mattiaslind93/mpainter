@@ -20,7 +20,7 @@ setCentralWidget(root);
 auto *root_layout = row(root, 0);
 root_layout->setSpacing(0);
 
-shelf_action_ = new QAction("Shelf", this);
+shelf_action_ = new QAction("Assets", this);
 shelf_action_->setIcon(icon(Glyph::Shelf));
 shelf_action_->setObjectName("toggleShelf");
 shelf_action_->setCheckable(true);
@@ -29,7 +29,7 @@ console_action_ = new QAction("Console", this);
 console_action_->setIcon(icon(Glyph::Console));
 console_action_->setObjectName("toggleConsole");
 console_action_->setCheckable(true);
-console_action_->setChecked(true);
+console_action_->setChecked(false);
 auto *reset_action = new QAction("Reset UI", this);
 reset_action->setIcon(icon(Glyph::Reset));
 reset_action->setObjectName("resetReferenceLayout");
@@ -69,6 +69,14 @@ connect(quick_mask_clear_, &QAction::triggered, this, [this] {
     callbacks_.quick_mask_action(3);
 });
 set_quick_mask_state(false, false);
+viewport_menu->addSeparator();
+viewport_bake_mesh_maps_ = viewport_menu->addAction("Bake mesh maps…");
+viewport_bake_mesh_maps_->setObjectName("viewportBakeMeshMaps");
+viewport_bake_mesh_maps_->setEnabled(false);
+connect(viewport_bake_mesh_maps_, &QAction::triggered, this, [this] {
+  if (callbacks_.bake_mesh_maps)
+    callbacks_.bake_mesh_maps();
+});
 
 auto *window_menu = menuBar()->addMenu("&Window");
 auto *views_menu = window_menu->addMenu("Views");

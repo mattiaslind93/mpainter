@@ -9,9 +9,9 @@ auto *color_layout = column(color_row_);
 // all show a brush colour as a swatch and keep the numbers inside the picker;
 // a panel-wide button with the hex printed on it read as a button and cost a
 // caption line of its own. docs/design/ui.md §7.5.
-auto *color_line = new QWidget(color_row_);
+auto *color_line = color_line_ = new QWidget(color_row_);
 auto *color_row_layout = row(color_line);
-auto *color_caption = new QLabel("Base Color", color_line);
+auto *color_caption = new QLabel("Material base color", color_line);
 color_caption->setProperty("fillCaption", true);
 color_caption->setToolTip("Scene-linear ACEScg");
 color_row_layout->addWidget(color_caption);
@@ -19,6 +19,7 @@ color_row_layout->addStretch();
 color_picker_ = new ColorPicker(color_line);
 color_picker_->setObjectName("materialColorPicker");
 color_picker_->set_compact();
+color_picker_->set_title("Base color");
 color_controls_ = color_picker_->linear_fields();
 color_row_layout->addWidget(color_picker_);
 color_row_layout->addSpacing(bts::theme::RemoveButtonPx + bts::theme::Space);
@@ -49,6 +50,7 @@ secondary_layout->addStretch();
 secondary_color_picker_ = new ColorPicker(secondary_color_row_);
 secondary_color_picker_->setObjectName("secondaryColorPicker");
 secondary_color_picker_->set_compact();
+secondary_color_picker_->set_title("Secondary color");
 for (int i = 0; i < 3; ++i)
   secondary_color_picker_->linear_fields()[i]->setObjectName(QString("secondaryColor%1").arg(i));
 secondary_layout->addWidget(secondary_color_picker_);
@@ -56,16 +58,21 @@ secondary_layout->addWidget(secondary_color_picker_);
 // colours are useless to compare while they sit in different panels.
 auto *swap_colors = new QToolButton(secondary_color_row_);
 swap_colors->setObjectName("swapBrushColors");
-swap_colors->setText("⇄");
-swap_colors->setToolTip("Swap base and secondary colour");
+swap_colors->setIcon(icon(Glyph::Swap));
+swap_colors->setIconSize(QSize(bts::theme::RowIconPx, bts::theme::RowIconPx));
+swap_colors->setToolTip("Swap base and secondary color");
 swap_colors->setFixedSize(bts::theme::RemoveButtonPx, bts::theme::SwatchHeightPx);
 secondary_layout->addWidget(swap_colors);
-connect(swap_colors, &QToolButton::clicked, this, [this] {
+const auto swap_brush_colors = [this] {
   const auto base = color_picker_->color(), other = secondary_color_picker_->color();
   color_picker_->accept_sample(other);
   secondary_color_picker_->accept_sample(base);
-});
+};
+connect(swap_colors, &QToolButton::clicked, this, swap_brush_colors);
 color_layout->addWidget(secondary_color_row_);
+// The secondary colour is a brush colour only, and the tool rail pair shows it, opens its popup
+// and swaps it, so the row stays as the picker's home and is never shown in Properties.
+secondary_color_row_->hide();
 std::array<float, 4> secondary{1, 1, 1, 1};
 {
   QSettings settings("mPainter", "Preferences");
@@ -97,16 +104,35 @@ secondary_color_picker_->pick_requested = [this] {
 };
 material_layout->addWidget(color_row_);
 color_row_->hide();
+// The tool rail pair (WorkspaceShellToolRail.inc) shows the same two colours and opens the same
+// popups, so there is one colour state and one editor.
+// The rail and Properties are siblings, so the pair may be destroyed before the pickers.
+const auto show_color_pair = [this, pair = QPointer<ColorPairWidget>(tool_rail_color_pair_)] {
+  if (pair)
+    pair->set_colors(picker_to_srgb(color_picker_->color()),
+                     picker_to_srgb(secondary_color_picker_->color()));
+};
+color_picker_->shown = show_color_pair;
+secondary_color_picker_->shown = show_color_pair;
+show_color_pair();
+tool_rail_color_pair_->primary_clicked = [this] { color_picker_->open_popup(tool_rail_color_pair_); };
+tool_rail_color_pair_->secondary_clicked = [this] {
+  secondary_color_picker_->open_popup(tool_rail_color_pair_);
+};
+tool_rail_color_pair_->swap_clicked = swap_brush_colors;
+tool_rail_color_pair_->follow(color_row_);
 metallic_row_ = new QWidget(material);
 auto *metallic_layout = new QVBoxLayout(metallic_row_);
 metallic_layout->setContentsMargins(0, 0, 0, 0);
 metallic_layout->setSpacing(0);
-auto *metallic_caption = new QLabel("Metallic", metallic_row_);
+// The value line is a widget with the brush rows' layout, so align_property_rows
+// below puts its label in the brush column and its field on the same right edge.
+auto *metallic_line = new QWidget(metallic_row_);
+auto *metallic_value = row(metallic_line);
+auto *metallic_caption = new QLabel("Metallic", metallic_line);
 metallic_caption->setProperty("fillCaption", true);
-auto *metallic_value = new QHBoxLayout;
-metallic_value->setContentsMargins(0, 0, 0, 0);
 metallic_value->addWidget(metallic_caption);
-metallic_control_ = new bts::NumericSpinBox(metallic_row_);
+metallic_control_ = new bts::NumericSpinBox(metallic_line);
 metallic_control_->setObjectName("metallicControl");
 metallic_control_->setLocale(QLocale::c());
 metallic_control_->setButtonSymbols(QAbstractSpinBox::NoButtons);
@@ -117,7 +143,7 @@ metallic_control_->setSingleStep(.01);
 metallic_control_->setKeyboardTracking(false);
 metallic_control_->setMinimumWidth(0);
 metallic_value->addWidget(metallic_control_, 1);
-metallic_layout->addLayout(metallic_value);
+metallic_layout->addWidget(metallic_line);
 auto *metallic_slider = new QSlider(Qt::Horizontal, metallic_row_);
 metallic_slider->setObjectName("metallicSlider");
 metallic_slider->setRange(0, 1000);
@@ -143,11 +169,13 @@ material_layout->addWidget(metallic_row_);
 metallic_row_->hide();
 auto *roughness_row = new QWidget(material);
 roughness_row_ = roughness_row;
-auto *roughness_layout = row(roughness_row, 0);
-auto *roughness_label = new QLabel("Roughness", roughness_row);
+auto *roughness_line = new QWidget(roughness_row);
+column(roughness_row)->addWidget(roughness_line);
+auto *roughness_layout = row(roughness_line);
+auto *roughness_label = new QLabel("Roughness", roughness_line);
 roughness_label->setProperty("fillCaption", true);
 roughness_layout->addWidget(roughness_label);
-roughness_control_ = new bts::NumericSpinBox(roughness_row);
+roughness_control_ = new bts::NumericSpinBox(roughness_line);
 roughness_control_->setObjectName("roughnessControl");
 roughness_control_->setLocale(QLocale::c());
 roughness_control_->setButtonSymbols(QAbstractSpinBox::NoButtons);
@@ -162,7 +190,7 @@ roughness_control_->setEnabled(false);
 roughness_control_->setToolTip("No editable material selected.");
 roughness_label->setBuddy(roughness_control_);
 roughness_layout->addWidget(roughness_control_, 1);
-material_layout->addWidget(roughness_row);
+// Roughness joins the Material section below.
 roughness_slider_ = new QSlider(Qt::Horizontal, material);
 roughness_slider_->setObjectName("roughnessSlider");
 roughness_slider_->setRange(0, 1000);
@@ -171,12 +199,12 @@ roughness_slider_->setPageStep(100);
 roughness_slider_->setAccessibleName("Material roughness");
 roughness_slider_->setEnabled(false);
 roughness_slider_->setToolTip("No editable material selected.");
-material_layout->addWidget(roughness_slider_);
+// Hidden slider stays with the Material section.
 roughness_row_->setProperty("fillHideInFill", true);
 roughness_slider_->setProperty("fillHideInFill", true);
 auto *roughness_gradient = new FillGradient(roughness_slider_, roughness_control_, material);
 roughness_gradient->setObjectName("fillGradientRoughness");
-material_layout->addWidget(roughness_gradient);
+// Gradient joins the Material section below.
 normal_label_ = new QLabel("Normal", material);
 normal_label_->setProperty("fillCaption", true);
 material_layout->addWidget(normal_label_);
@@ -219,7 +247,7 @@ auto *bump_editor = new QWidget(material);
 bump_editor->setObjectName("bumpEditor");
 auto *bump_box = column(bump_editor);
 auto *bump_line = new QWidget(bump_editor);
-auto *bump_value_line = row(bump_line, 0);
+auto *bump_value_line = row(bump_line);
 bump_label_ = new QLabel("Bump", bump_line);
 bump_label_->setProperty("fillCaption", true);
 bump_value_line->addWidget(bump_label_);
@@ -246,7 +274,7 @@ bump_gradient->setToolTip(
 bump_box->addWidget(bump_gradient);
 bump_control_->setProperty("fillHideInFill", true);
 bump_slider->setProperty("fillHideInFill", true);
-material_layout->addWidget(bump_editor);
+// Bump joins the Material section below.
 bump_editor->hide();
 connect(bump_slider, &QSlider::valueChanged, this, [this](int value) {
   bump_control_->setValue(value / 1000.);
@@ -268,7 +296,7 @@ disp_toggle->setProperty("artistChannelToggle", true);
 disp_toggle->setText("disp");
 disp_toggle->setToolTip("Displacement. Moves the surface. Separate from grayscale Bump.");
 disp_toggle->setCheckable(true);
-brush_channel_layout->insertWidget(brush_channel_layout->indexOf(brush_ao_), disp_toggle);
+bts::add_chip(brush_channel_layout, disp_toggle, brush_channel_layout->indexOf(brush_ao_));
 disp_line->addWidget(new QLabel("Displacement", disp_row));
 auto *disp_value = new bts::NumericSpinBox(disp_row);
 disp_value->setObjectName("materialDisplacement");
@@ -449,6 +477,16 @@ std::vector<std::pair<QDoubleSpinBox *, QSlider *>> channel_rows{
     {disp_value, disp_slider}};
 for (int slot = 0; slot < custom_channel_count; ++slot)
   channel_rows.push_back({user_values_[slot], user_sliders_[slot]});
+auto *material_section = make_section("Material", material);
+// Metallic belongs with Roughness under the Material heading; on its own it
+// read as part of the Alpha section above it (C-P3-8).
+material_section->add(metallic_row_);
+material_section->add(roughness_row);
+material_section->add(roughness_slider_);
+material_section->add(roughness_gradient);
+material_section->add(bump_editor);
+material_layout->addWidget(material_section);
+
 for (auto *row : std::initializer_list<QWidget *>{color_row_,
                                                   metallic_row_,
                                                   roughness_row_,
@@ -457,6 +495,13 @@ for (auto *row : std::initializer_list<QWidget *>{color_row_,
                                                   bump_editor,
                                                   normal_row_})
   row->setSizePolicy(row->sizePolicy().horizontalPolicy(), QSizePolicy::Maximum);
+const int material_value_height = roughness_control_->sizeHint().height();
+roughness_control_->setMinimumHeight(material_value_height);
+bump_control_->setMinimumHeight(material_value_height);
+roughness_row_->setMinimumHeight(material_value_height);
+roughness_row_->setSizePolicy(roughness_row_->sizePolicy().horizontalPolicy(),
+                              QSizePolicy::Preferred);
+bump_editor->setSizePolicy(bump_editor->sizePolicy().horizontalPolicy(), QSizePolicy::Preferred);
 for (const auto &[field, slider] : channel_rows) {
   if (auto *numeric = dynamic_cast<bts::NumericSpinBox *>(field)) {
     numeric->set_track(true);
@@ -481,14 +526,18 @@ for (const auto &[field, slider] : channel_rows) {
     slider->hide();
   }
 }
-// One label column down the channel list. These rows nest a value line inside
-// a column so the fill ramp can sit under them, which the flat pass above
-// cannot see.
+// Metallic, Roughness and Bump join the brush rows' pass, so the panel has one
+// label column, one field edge and the pen-pressure button's width reserved on
+// every row. docs/design/ui.md §5.3, §7.4.
+row_groups.insert(row_groups.end(), {metallic_row_, roughness_row_, bump_editor});
+align_property_rows(row_groups, 28);
+property_grid->refresh();
+// The rows not built as value-line widgets yet keep a label at least as wide
+// as that column. Their value line is a bare layout the pass cannot see.
 {
   std::vector<QLabel *> captions;
-  int widest = 0;
-  for (auto *row : std::initializer_list<QWidget *>{
-           color_row_, metallic_row_, roughness_row_, ao_value_row_, disp_row, bump_editor})
+  int widest = metallic_caption->maximumWidth();
+  for (auto *row : std::initializer_list<QWidget *>{color_row_, ao_value_row_, disp_row})
     for (auto *label : row->findChildren<QLabel *>())
       if (label->property("fillCaption").toBool() && !label->text().isEmpty()) {
         captions.push_back(label);

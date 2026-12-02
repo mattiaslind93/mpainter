@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "DialogFade.hh"
 #include "ResourceAvailability.hh"
 #include "Recovery.hh"
 #include <QDateTime>
 #include <QDialog>
+#include <QLocale>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
@@ -114,6 +116,28 @@ std::vector<RecoveryEntry> RecoveryStore::entries() const
   }
   return result;
 }
+void RecoveryStore::mark_clean_exit() const
+{
+  if (!QDir(root_).exists())
+    return;
+  QFile marker(QDir(root_).filePath("clean-exit"));
+  if (marker.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    marker.write(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs).toUtf8());
+}
+std::optional<RecoveryEntry> RecoveryStore::unclean_entry(const QString &dismissed) const
+{
+  const QFileInfo marker(QDir(root_).filePath("clean-exit"));
+  const auto clean = marker.isFile() ? marker.lastModified() : QDateTime();
+  const auto all = entries();  // Newest first.
+  if (all.empty() || notice_key(all.front()) == dismissed ||
+      (clean.isValid() && QFileInfo(all.front().path).lastModified() <= clean))
+    return std::nullopt;
+  return all.front();
+}
+QString RecoveryStore::notice_key(const RecoveryEntry &entry)
+{
+  return QFileInfo(entry.path).fileName() + "@" + entry.time;
+}
 QString choose_recovery(QWidget *parent, const RecoveryStore &store)
 {
   QDialog dialog(parent);
@@ -126,13 +150,29 @@ QString choose_recovery(QWidget *parent, const RecoveryStore &store)
       &dialog));
   auto *list = new QListWidget(&dialog);
   list->setObjectName("recoverySnapshots");
+  // Long paths are cut in the middle so the folder and the file name both stay
+  // readable; the full path is in each row's tooltip. No sideways scrolling.
+  list->setTextElideMode(Qt::ElideMiddle);
+  list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  list->setWordWrap(false);
+  list->setMinimumHeight(3 * 40 + 4);  // three snapshot rows at the smallest size
   layout->addWidget(list, 1);
   for (const auto &entry : store.entries()) {
     const auto name = entry.source.isEmpty() ? QString("Untitled") :
                                                QFileInfo(entry.source).fileName();
-    auto *item = new QListWidgetItem(name + " — " + entry.time + "\n" +
-                                         (entry.source.isEmpty() ? entry.path : entry.source),
-                                     list);
+    const QString path = entry.source.isEmpty() ? entry.path : entry.source;
+    // Stored in UTC with milliseconds; shown in the user's own time and format.
+    QString when = entry.time;
+    QDateTime stamp = QDateTime::fromString(entry.time, Qt::ISODateWithMs);
+    if (!stamp.isValid())
+      stamp = QDateTime::fromString(entry.time, Qt::ISODate);
+    if (stamp.isValid())
+      when = QLocale().toString(stamp.toLocalTime(), QLocale::ShortFormat);
+    auto *item = new QListWidgetItem(
+        name + "\n" + when + "  ·  " + QDir::toNativeSeparators(QFileInfo(path).absolutePath()),
+        list);
+    item->setToolTip(path);
+    item->setSizeHint(QSize(0, 40));
     item->setData(Qt::UserRole, entry.path);
   }
   if (list->count())
@@ -147,6 +187,7 @@ QString choose_recovery(QWidget *parent, const RecoveryStore &store)
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   layout->addWidget(buttons);
+  DialogFade::attach(&dialog);
   return dialog.exec() == QDialog::Accepted ? list->currentItem()->data(Qt::UserRole).toString() :
                                               QString();
 }

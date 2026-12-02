@@ -20,7 +20,7 @@ int main(int argc, char **argv)
   QTemporaryDir directory;
   AssetCatalog catalog(directory.path());
   const auto &assets = builtin_smart_mask_assets();
-  assert(assets.size() == 10);
+  assert(assets.size() == 12);
   const QStringList expected{"Rust",
                              "Edge Wear",
                              "Crease Dirt",
@@ -30,7 +30,9 @@ int main(int argc, char **argv)
                              "Leaks & Stains",
                              "Surface Dust",
                              "Position height",
-                             "Curvature edges"};
+                             "Curvature edges",
+                             "Rust Mask",
+                             "Drip Grime"};
   QStringList actual;
   for (const auto &asset : assets)
     actual.append(asset.name);
@@ -38,12 +40,14 @@ int main(int argc, char **argv)
   actual.sort(Qt::CaseInsensitive);
   assert(actual == QStringList({"Crease Dirt",
                                 "Curvature edges",
+                                "Drip Grime",
                                 "Edge Wear",
                                 "Ground Dirt",
                                 "Leaks & Stains",
                                 "Moss",
                                 "Position height",
                                 "Rust",
+                                "Rust Mask",
                                 "Scratches",
                                 "Surface Dust"}));
   for (std::size_t i = 0; i < assets.size(); ++i) {
@@ -73,7 +77,7 @@ int main(int argc, char **argv)
            "My edited generator");
   }
   std::set<QUuid> identities;
-  QImage sheet(5 * 224, 2 * 250, QImage::Format_RGB32);
+  QImage sheet(6 * 224, 2 * 250, QImage::Format_RGB32);
   sheet.fill(QColor(theme::Canvas));
   QPainter painter(&sheet);
   painter.setPen(QColor(theme::Text));
@@ -145,7 +149,7 @@ int main(int argc, char **argv)
                  reference.value(x, y, 1001, 128, 128, nullptr, &surface.maps, &context));
       reference_match = true;
     }
-    const int x = (index % 5) * 224 + 8, y = (index / 5) * 250;
+    const int x = (index % 6) * 224 + 8, y = (index / 6) * 250;
     painter.drawImage(x, y, preview);
     painter.drawText(QRect(x, y + 210, 208, 32), Qt::AlignCenter, asset.name);
     receipt.append(QJsonObject{{"name", asset.name},
@@ -167,5 +171,5 @@ int main(int argc, char **argv)
     file.write(QJsonDocument(receipt).toJson());
   }
   std::puts(
-      "PASS: 10 shelf generators, sphere evaluation, inversion, Fill/Folder application, codec roundtrip, eight shared CC0 inputs, no bundled Adobe archives");
+      "PASS: 12 shelf generators, sphere evaluation, inversion, Fill/Folder application, codec roundtrip, eight shared CC0 inputs, no bundled Adobe archives");
 }

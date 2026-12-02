@@ -3,6 +3,9 @@
 #include "FileDialogs.hh"
 #include "FileBrowser.hh"
 #include "Performance.hh"
+#include "HostSettings.hh"
+#include "DialogFade.hh"
+#include "Glyph.hh"
 #include <QtGui/private/qfilesystemmodel_p.h>
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -15,6 +18,8 @@
 #include <QHideEvent>
 #include <QFileInfo>
 #include <QGridLayout>
+#include <QDialogButtonBox>
+#include <QToolButton>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -23,8 +28,10 @@
 #include <QDropEvent>
 #include <QPushButton>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QThreadPool>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <functional>
 #include <mutex>
 namespace bts {
@@ -47,11 +54,11 @@ DialogState &cached_state()
   // Keep this separate from Preferences.conf: QSettings holds its per-file
   // mutex across fsync, and GUI Recent/Pinned readers must never wait for it.
   static DialogState state = [] {
-    QSettings settings("mPainter", "FileDialogState");
-    return DialogState{settings.value(state_key).toByteArray(),
-                       settings.value(directory_key).toString(),
-                       settings.value(presentation_key, 0).toInt(),
-                       settings.value(thumbnail_size_key, 96).toInt()};
+    auto settings = bts::host_settings("FileDialogState");
+    return DialogState{settings->value(state_key).toByteArray(),
+                       settings->value(directory_key).toString(),
+                       settings->value(presentation_key, 0).toInt(),
+                       settings->value(thumbnail_size_key, 96).toInt()};
   }();
   return state;
 }
@@ -86,15 +93,15 @@ void queue_state(DialogState state)
         next = std::move(state_writer.pending);
         state_writer.pending = {};
       }
-      QSettings settings("mPainter", "FileDialogState");
-      settings.setValue(state_key, next.bytes);
-      settings.setValue(directory_key, next.directory);
-      settings.setValue(presentation_key, next.presentation);
-      settings.setValue(thumbnail_size_key, next.thumbnail_size);
-      settings.sync();
-      if (settings.status() != QSettings::NoError)
+      auto settings = bts::host_settings("FileDialogState");
+      settings->setValue(state_key, next.bytes);
+      settings->setValue(directory_key, next.directory);
+      settings->setValue(presentation_key, next.presentation);
+      settings->setValue(thumbnail_size_key, next.thumbnail_size);
+      settings->sync();
+      if (settings->status() != QSettings::NoError)
         std::fprintf(
-            stderr, "BTS_FILE_DIALOG_STATE_WRITE_FAILED status=%d\n", int(settings.status()));
+            stderr, "BTS_FILE_DIALOG_STATE_WRITE_FAILED status=%d\n", int(settings->status()));
     }
   });
 }
@@ -150,14 +157,14 @@ QString normalized(const QString &path)
 }
 QStringList stored(const char *key)
 {
-  QSettings settings("mPainter", "Preferences");
-  return settings.value(key).toStringList();
+  auto settings = bts::host_settings("Preferences");
+  return settings->value(key).toStringList();
 }
 void store(const char *key, const QStringList &paths)
 {
-  QSettings settings("mPainter", "Preferences");
-  settings.setValue(key, paths);
-  settings.sync();
+  auto settings = bts::host_settings("Preferences");
+  settings->setValue(key, paths);
+  settings->sync();
 }
 class FolderList : public QListWidget {
  public:
@@ -195,15 +202,23 @@ class FolderList : public QListWidget {
     }
   }
 };
-void populate(QListWidget *list, const QStringList &paths, bool keep_missing)
+QString folder_label(const QString &path, bool with_parent)
+{
+  const QFileInfo info(path);
+  const QString name = info.fileName().isEmpty() ? path : info.fileName();
+  if (!with_parent)
+    return name;
+  const QString parent = QFileInfo(info.absolutePath()).fileName();
+  return parent.isEmpty() || info.fileName().isEmpty() ? name : parent + " / " + name;
+}
+void populate(QListWidget *list, const QStringList &paths, bool keep_missing, bool with_parent = false)
 {
   list->clear();
   for (const auto &path : paths) {
     const bool exists = QFileInfo(path).isDir();
     if (!exists && !keep_missing)
       continue;
-    auto *item = new QListWidgetItem(
-        QFileInfo(path).fileName().isEmpty() ? path : QFileInfo(path).fileName(), list);
+    auto *item = new QListWidgetItem(folder_label(path, with_parent), list);
     item->setData(Qt::UserRole, path);
     item->setToolTip(path + (exists ? QString() : "\nFolder unavailable; pin retained"));
     if (!exists) {
@@ -327,15 +342,26 @@ FileDialog::FileDialog(QWidget *parent,
                                         QFileInfo(directory).fileName() :
                                         QString();
   const auto state = cached_state();
+  const auto usable_start = [](const QString &path) {
+    if (path.isEmpty())
+      return false;
+    const QFileInfo info(path);
+    if (!info.isDir())
+      return false;
+    return !QDir(info.absoluteFilePath()).isRoot();
+  };
+  const QString documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
   if (!state.bytes.isEmpty() && restoreState(state.bytes)) {
-    if (!directory.isEmpty()) {
+    if (!directory.isEmpty() && usable_start(initial_directory)) {
       setDirectory(initial_directory);
       if (!initial_selection.isEmpty())
         selectFile(initial_selection);
     }
-    else if (QFileInfo(state.directory).isDir())
+    else if (usable_start(state.directory))
       setDirectory(state.directory);
   }
+  if (!usable_start(this->directory().absolutePath()) && usable_start(documents))
+    setDirectory(documents);
   auto *pane = new QWidget(this);
   pane->setObjectName("fileBrowserFolders");
   pane->setMinimumWidth(180);
@@ -411,6 +437,8 @@ FileDialog::FileDialog(QWidget *parent,
       sidebar->hide();
   }
   setup_browser_controls(this, state.presentation, state.thumbnail_size);
+  arrange_buttons();
+  DialogFade::attach(this, true);
   refresh_folders();
   resize(1000, 650);
   // Folder history is bookkeeping. QSettings::sync must not sit on the UI thread
@@ -459,6 +487,7 @@ void FileDialog::showEvent(QShowEvent *event)
   // modal Show window, so the import ping subtracts it. Closing must not do it.
   arm_finished_listing();
   arm_finished_listing();
+  mark_default_button();
   QFileDialog::showEvent(event);
   resume_browser_previews(this);
 }
@@ -534,7 +563,7 @@ void FileDialog::relax_model()
 void FileDialog::refresh_folders()
 {
   populate(pinned_, pinned_folders(), true);
-  populate(recent_, recent_folders(), false);
+  populate(recent_, recent_folders(), false, true);
   QList<QUrl> urls{QUrl::fromLocalFile(QDir::homePath())};
   for (const auto &path : pinned_folders())
     if (QFileInfo(path).isDir())
@@ -581,6 +610,68 @@ void FileDialog::move_pin(int offset)
   pinned_->insertItem(next, item);
   pinned_->setCurrentRow(next);
   save_pins();
+}
+
+void FileDialog::setAcceptMode(AcceptMode mode)
+{
+  QFileDialog::setAcceptMode(mode);
+  setLabelText(Accept, mode == AcceptSave ? QStringLiteral("Save") : QStringLiteral("Open"));
+  mark_default_button();
+}
+void FileDialog::done(int result)
+{
+  if (auto *fade = DialogFade::of(this); fade && fade->intercept(result))
+    return;
+  QFileDialog::done(result);
+}
+// Open/Save is the one primary action. setAcceptMode rebuilds Qt's standard
+// buttons, so the default is marked again each time.
+void FileDialog::mark_default_button()
+{
+  if (auto *box = findChild<QDialogButtonBox *>("buttonBox"))
+    for (auto *button : box->buttons())
+      if (box->buttonRole(button) == QDialogButtonBox::AcceptRole)
+        if (auto *push = qobject_cast<QPushButton *>(button))
+          push->setDefault(true);
+}
+// Qt stacks Open and Cancel beside the name fields. Put them in one row at the
+// bottom right instead (Cancel, then Open/Save), let the name and type fields
+// take the freed column, and swap Qt's green arrows for the app's glyphs:
+// 16 px icons on 28 px buttons.
+void FileDialog::arrange_buttons()
+{
+  auto *grid = qobject_cast<QGridLayout *>(layout());
+  auto *box = findChild<QDialogButtonBox *>("buttonBox");
+  if (grid && box) {
+    grid->removeWidget(box);
+    box->setOrientation(Qt::Horizontal);
+    for (const char *name : {"fileNameEdit", "fileTypeCombo"})
+      if (auto *field = findChild<QWidget *>(name)) {
+        const int index = grid->indexOf(field);
+        if (index < 0)
+          continue;
+        int row = 0, column = 0, rows = 0, columns = 0;
+        grid->getItemPosition(index, &row, &column, &rows, &columns);
+        grid->removeWidget(field);
+        grid->addWidget(field, row, column, rows, columns + 1);
+      }
+    grid->addWidget(box, grid->rowCount(), 1, 1, std::max(1, grid->columnCount() - 1));
+  }
+  const struct {
+    const char *name;
+    Glyph glyph;
+  } navigation[] = {{"backButton", Glyph::Back},
+                    {"forwardButton", Glyph::Forward},
+                    {"toParentButton", Glyph::Up},
+                    {"newFolderButton", Glyph::NewFolder}};
+  for (const auto &entry : navigation)
+    if (auto *button = findChild<QToolButton *>(entry.name)) {
+      button->setIcon(icon(entry.glyph));
+      button->setIconSize({16, 16});
+      button->setFixedSize(28, 28);
+      button->setAutoRaise(true);
+    }
+  mark_default_button();
 }
 QStringList FileDialog::getOpenFileNames(QWidget *parent,
                                          const QString &caption,

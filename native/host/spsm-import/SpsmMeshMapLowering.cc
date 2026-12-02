@@ -140,7 +140,7 @@ struct Lower {
   void note(s::NodeId id, SpsmDiagnosticKind kind, std::string_view code, std::string_view detail)
   {
     add(sizeof(SpsmImportDiagnostic) * 2);
-    result.diagnostics.push_back({pi, id, kind, code, detail});
+    result.diagnostics.push_back({pi, id, kind, code, std::string(detail)});
     result.partial = true;
     result.appearance_verified = false;
   }
@@ -317,8 +317,8 @@ struct Lower {
       if (boolean(field(a.source, key), false))
         throw Unsupported{a.source};
     if (auto f = field(a.source, "selection")) {
-      auto b = std::get_if<s::Blob>(&node(*f).value);
-      if (!b || b->size)
+      auto b = std::get_if<s::Opaque64>(&node(*f).value);
+      if (!b || b->value)
         throw Unsupported{*f};
     }
     if (auto f = field(a.source, "tags"); f && bits(*f) != 0)

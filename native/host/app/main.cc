@@ -133,6 +133,7 @@
 #endif
 #include "CompositeStatus.hh"
 #include "Preferences.hh"
+#include "HostSettings.hh"
 #include "TabletDiagnostics.hh"
 #include <QPointer>
 #include <QSettings>
@@ -201,6 +202,7 @@
 #include <QPainterPath>
 #include "WorkspaceShell.hh"
 #include "MaterialLayeringUi.hh"
+#include "PropertyGrid.hh"
 #include "MaterialLayerParameterImportJob.hh"
 #include "MaterialLayerParameterCatalog.hh"
 #if MPAINTER_WITH_HARNESS
@@ -360,11 +362,14 @@ int main(int argc, char **argv)
   bts::initialize_numeric_locale();
   bts::configure_portable_fonts(argv[0]);
   bts::ProfileApplication app(argc, argv);
-  // Offscreen acceptance must never touch native macOS preferences.
-  if (QGuiApplication::platformName() == "offscreen") {
+  // Offscreen acceptance must never touch native macOS preferences. A test
+  // that needs a real window sets BTS_ISOLATED_SETTINGS=1 for the same reason.
+  if (QGuiApplication::platformName() == "offscreen" ||
+      qEnvironmentVariableIntValue("BTS_ISOLATED_SETTINGS") == 1) {
     const auto config = qEnvironmentVariable("XDG_CONFIG_HOME");
     if (config.isEmpty())
       qFatal("Offscreen editor requires an isolated XDG_CONFIG_HOME");
+    QStandardPaths::setTestModeEnabled(true);
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, config);
     QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, config);
@@ -402,7 +407,7 @@ int main(int argc, char **argv)
   parser.addOption(
       {"autosave-seconds", "Idle recovery interval (1–3600 seconds)", "seconds", "120"});
   parser.addOption({"recovery-dir", "Recovery snapshot directory", "directory"});
-  parser.addOption({"library-dir", "Use a specific user shelf directory", "directory"});
+  parser.addOption({"library-dir", "Use a specific user assets directory", "directory"});
   // Demo, acceptance and test switches live with the harness.
   bts::harness::add_harness_options(parser);
   parser.process(app);

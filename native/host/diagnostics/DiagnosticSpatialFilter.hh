@@ -73,7 +73,7 @@ inline Plane filter(const Plane &source,
                     float opacity = 1)
 {
   validate(source);
-  if (settings.resource < 7 || settings.resource > 10 || !std::isfinite(settings.radius) ||
+  if (settings.resource < 7 || settings.resource > 11 || !std::isfinite(settings.radius) ||
       settings.radius < 1 || settings.radius > 4 || !std::isfinite(settings.value_scale) ||
       settings.value_scale < 0 || settings.value_scale > 4 || !std::isfinite(settings.hue) ||
       settings.hue < -1 || settings.hue > 1 || !std::isfinite(opacity) || opacity < 0 ||
@@ -96,7 +96,20 @@ inline Plane filter(const Plane &source,
     for (int x = 0; x < source.width; ++x) {
       const auto center = sample(x, y);
       std::array<float, 3> filtered{};
-      if (settings.resource <= 8) {
+      if (settings.resource == 11) {
+        // Morphological gradient: the spread of values on two rings around the texel.
+        std::array<float, 3> low = center, high = center;
+        for (const auto &o : outline_offsets(settings.value_scale, source.width)) {
+          const auto p = sample(x + o[0], y + o[1]);
+          for (int c = 0; c < 3; ++c) {
+            low[c] = std::min(low[c], p[c]);
+            high[c] = std::max(high[c], p[c]);
+          }
+        }
+        for (int c = 0; c < 3; ++c)
+          filtered[c] = std::clamp(high[c] - low[c], 0.f, 1.f);
+      }
+      else if (settings.resource <= 8) {
         const int radius = std::clamp(int(settings.radius + .5f), 1, 4);
         for (int dy = -radius; dy <= radius; ++dy)
           for (int dx = -radius; dx <= radius; ++dx) {

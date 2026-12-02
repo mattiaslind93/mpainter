@@ -5,11 +5,20 @@ std::uint64_t BlenderHost::diagnostic_recreate_scene_viewport()
 {
   auto &s = *impl_;
   s.require_owner();
-  if (!s.surface_cold_control || !s.surface_graph_test || s.phase != Impl::Phase::GpuReady ||
-      s.drawing || !s.scene || !STREQ(s.scene->r.engine, "BLENDER_EEVEE") ||
-      !s.scene_target.offscreen || !s.scene_target.viewport)
+  if (!s.surface_cold_control || !s.surface_graph_test)
     throw std::logic_error(
         "Cold Scene viewport diagnostic requires explicit idle live EEVEE target");
+  return discard_viewport_history();
+}
+
+std::uint64_t BlenderHost::discard_viewport_history()
+{
+  auto &s = *impl_;
+  s.require_owner();
+  if (s.phase != Impl::Phase::GpuReady || s.drawing || !s.scene ||
+      !STREQ(s.scene->r.engine, "BLENDER_EEVEE") || !s.scene_target.offscreen ||
+      !s.scene_target.viewport)
+    throw std::logic_error("Viewport history reset requires an idle live EEVEE target");
   if (s.scene_target.generation == std::numeric_limits<std::uint64_t>::max())
     throw std::overflow_error("Scene target generation exhausted");
   std::uint64_t generation = 0;

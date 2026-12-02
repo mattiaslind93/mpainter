@@ -2,6 +2,8 @@
 #include "MaterialLayeringUi.hh"
 #include "MaterialLayerUdim.hh"
 #include "FileDialogs.hh"
+#include "LayersBar.hh"
+#include "Theme.hh"
 #include <QBoxLayout>
 #include <QComboBox>
 #include <QFileDialog>
@@ -17,39 +19,19 @@ MaterialLayeringUi::MaterialLayeringUi(QWidget &owner,
                                        MaterialLayeringHooks hooks)
     : QObject(&owner), owner_(owner), hooks_(std::move(hooks))
 {
-  bar_ = new QWidget(layers.parentWidget());
-  bar_->setObjectName("materialLayeringControls");
-  auto *layout = new QVBoxLayout(bar_);
-  layout->setContentsMargins(4, 2, 4, 2);
-  auto *line = new QHBoxLayout;
-  stack_ = new QComboBox(bar_);
-  stack_->setObjectName("materialOpacitySubstack");
-  stack_->addItem("Main (retained)", -1);
-  for (int i = 0; i < 3; ++i)
-    stack_->addItem(QString("Opacity %1").arg(i + 1), i);
-  line->addWidget(stack_, 1);
-  settings_ = new QToolButton(bar_);
-  settings_->setObjectName("editUniformMaterialLayering");
-  settings_->setText("Blend materials…");
-  line->addWidget(settings_);
-  layout->addLayout(line);
-  export_button_ = new QToolButton(bar_);
-  export_button_->setObjectName("exportMaterialLayerParameters");
-  export_button_->setText("Export parameters…");
+  // The bar starts on label_left and ends on line_right at every width, like the rows
+  // above it (C-P2-33); LayersBar.hh holds the one mechanism.
+  const auto made = make_layering_bar(layers);
+  bar_ = made.bar;
+  stack_ = made.stack;
+  settings_ = made.settings;
+  export_button_ = made.export_button;
+  import_button_ = made.import_button;
+  note_ = made.note;
   export_button_->setToolTip(
       "Export applied materials and three evaluated opacity maps. Paint/effect history is not included. Opacity outside 0..1 and custom surface inputs are unsupported.");
-  layout->addWidget(export_button_);
-  import_button_ = new QToolButton(bar_);
-  import_button_->setObjectName("importMaterialLayerParameters");
-  import_button_->setText("Import parameters…");
   import_button_->setToolTip(
       "Import parameter packages into the selected canonical material: version 1 or version 2 with linear ACEScg/Rec.709 Color UDIMs. Existing four-material stacks must be unallocated.");
-  layout->addWidget(import_button_);
-  note_ = new QLabel(bar_);
-  note_->setWordWrap(true);
-  note_->setObjectName("materialLayeringScope");
-  layout->addWidget(note_);
-  layers.insertWidget(1, bar_);
   export_timer_ = new QTimer(this);
   export_timer_->setInterval(16);
   connect(export_timer_, &QTimer::timeout, this, [this] { poll_export(); });
@@ -433,11 +415,11 @@ bool MaterialLayeringUi::consume_shelf(const StudioAsset &asset)
     auto request = std::move(*shelf_);
     shelf_.reset();
     if (!load_target_current(request.target))
-      throw std::runtime_error("Material Shelf target changed; choose a source slot again");
+      throw std::runtime_error("Material Assets target changed; choose a source slot again");
     if (!asset.usages.contains("texture"))
-      throw std::invalid_argument("Choose a Shelf resource with Usage Texture");
+      throw std::invalid_argument("Choose an Assets resource with Usage Texture");
     if (!hooks_.load_asset)
-      throw std::logic_error("Material Shelf loading is unavailable");
+      throw std::logic_error("Material Assets loading is unavailable");
     hooks_.load_asset(request.target, asset, request.space);
   }
   catch (const std::exception &e) {
@@ -513,7 +495,7 @@ void MaterialLayeringUi::open()
         shelf_cancelled_ = false;
         if (!file) {
           shelf_ = Shelf{target, space};
-          dialog_->show_error("Choose a texture from the Shelf for this input and channel");
+          dialog_->show_error("Choose a texture from Assets for this input and channel");
           if (hooks_.shelf)
             hooks_.shelf();
           return;

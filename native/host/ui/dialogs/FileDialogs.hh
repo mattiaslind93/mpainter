@@ -48,6 +48,8 @@ class FileDialog : public QFileDialog {
                             const QString &filter = {});
   static QStringList recent_folders();
   static QStringList pinned_folders();
+  void setAcceptMode(AcceptMode mode);
+  void done(int result) override;
 
  private:
   QListWidget *pinned_ = nullptr, *recent_ = nullptr;
@@ -56,6 +58,8 @@ class FileDialog : public QFileDialog {
   void showEvent(QShowEvent *event) override;
   void hideEvent(QHideEvent *event) override;
   void publish_state();
+  void arrange_buttons();
+  void mark_default_button();
   void refresh_folders();
   void relax_model();
   // QFileSystemModel joins its directory thread on the destroying thread.

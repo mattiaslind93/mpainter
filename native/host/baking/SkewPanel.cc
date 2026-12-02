@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "Disclosure.hh"
 #include "Theme.hh"
 #include "TextureExtentChoices.hh"
 #include "BakeSourceControls.hh"
@@ -33,14 +34,12 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   root->setContentsMargins(14, 12, 14, 12);
   root->setSpacing(10);
   auto *header = new QHBoxLayout;
-  auto *title = new QLabel("BAKING", this);
-  title->setObjectName("bakingHeading");
-  title->setStyleSheet("font-size:16px;font-weight:600;");
-  header->addWidget(title);
   header->addStretch();
   auto *config = new QPushButton("Advanced setup…", this);
   config->setObjectName("configureSkewBaking");
   config->setToolTip("Configure texture-set/tile selection and advanced mesh matching");
+  config->setAutoDefault(false);
+  config->setDefault(false);
   header->addWidget(config);
   root->addLayout(header);
   connect(config, &QPushButton::clicked, this, [this] {
@@ -81,6 +80,7 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   footer->addStretch();
   bake_selected_ = new QPushButton("Bake selected", this);
   bake_selected_->setObjectName("bakeSelectedMaps");
+  bake_selected_->setDefault(true);
   bake_selected_->setStyleSheet(bts::theme::qss(
       "QPushButton{background:@Selection@;color:@Heading@;padding:7px 18px;}QPushButton:disabled{background:@Hover@;color:@Muted@;}"));
   footer->addWidget(bake_selected_);
@@ -102,17 +102,13 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
     header->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
     header->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     header->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    header->setStyleSheet(bts::theme::qss(
-        "QToolButton{text-align:left;padding:6px 3px;font-weight:600;border:0;border-bottom:1px solid @Border@;}"));
+    // Same look as the Properties section headings; Theme.cc matches this property.
+    header->setProperty("sectionTitle", true);
     content->setTitle({});
     content->setStyleSheet("QGroupBox{border:0;margin:0;padding:4px 0;}");
     layout->addWidget(header);
-    layout->addWidget(content);
-    content->setVisible(open);
-    connect(header, &QToolButton::toggled, content, [content, header](bool on) {
-      content->setVisible(on);
-      header->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
-    });
+    // Folds over 220 ms like the Properties sections (Reduce motion honoured).
+    layout->addWidget(make_disclosure(header, content, details));
     return header;
   };
 
@@ -201,13 +197,12 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   auto *common = new QGroupBox(details);
   common->setObjectName("bakingCommonParameters");
   auto *form = new QFormLayout(common);
-  project_ = check("skewUseProjectMesh", "Use Low Poly Mesh as High Poly Mesh", form);
+  project_ = check("skewUseProjectMesh", "Use low poly mesh as high poly mesh", form);
   auto *file_row = new QHBoxLayout;
   high_ = new QLineEdit(common);
   high_->setObjectName("skewHighFiles");
-  auto *choose = new QPushButton("Add mesh…", common);
+  auto *choose = new QPushButton("Browse…", common);
   choose->setObjectName("chooseSkewHighFiles");
-  choose->setMaximumWidth(30);
   file_row->addWidget(high_);
   file_row->addWidget(choose);
   form->addRow("High-poly scene", file_row);
@@ -234,7 +229,7 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   dimensions->addWidget(height_);
   form->addRow("Output size", dimensions);
   locked_ = check("autoBakeSizeLocked", "Link dimensions", form);
-  ignore_backface_ = check("bakeIgnoreBackface", "Ignore Backface", form);
+  ignore_backface_ = check("bakeIgnoreBackface", "Ignore backface", form);
   ignore_backface_->setToolTip(
       "Reject backfaces on marked objects; an empty suffix in Advanced setup applies to all objects");
   connect(ignore_backface_, &QCheckBox::toggled, this, [this] { emit_recipe(); });
@@ -289,8 +284,13 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   common_rays_preset_->addItem("Custom", -1);
   common_rays_preset_->setCurrentIndex(common_rays_preset_->findData(64));
   auto *common_rays_row = new QHBoxLayout;
-  common_rays_row->addWidget(common_rays_);
   common_rays_row->addWidget(common_rays_preset_);
+  common_rays_row->addWidget(common_rays_);
+  // The preset combo is the main control; the exact count shows only for Custom.
+  common_rays_->setVisible(false);
+  connect(common_rays_preset_, &QComboBox::currentIndexChanged, this, [this] {
+    common_rays_->setVisible(common_rays_preset_->currentData().toInt() < 0);
+  });
   form->addRow("Baking samples", common_rays_row);
   connect(common_rays_preset_, &QComboBox::currentIndexChanged, this, [this] {
     if (updating_)
@@ -377,7 +377,7 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
     emit_recipe();
   });
   connect(height_, &QComboBox::currentIndexChanged, this, [this] { emit_recipe(); });
-  section(common, "Common Parameters", "bakingCommonSection", true);
+  section(common, "Common parameters", "bakingCommonSection", true);
   auto *cage_group = new QGroupBox(details);
   auto *cage_form = new QFormLayout(cage_group);
   cage_ = check("skewUseCage", "Use custom cage", cage_form);
@@ -425,9 +425,11 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   qf->addRow("AO / thickness rays", rays_);
   samples_ = new QComboBox(quality);
   samples_->setObjectName("bakeMapSampling");
-  for (int n : {1, 2, 4, 8})
-    samples_->addItem(QString::number(n) + " ×", n);
-  qf->addRow("Anti-aliasing", samples_);
+  // The same words as the Bake mesh maps dialog (C-P2-8).
+  samples_->addItem("1x1 (None)", 1);
+  for (int n : {2, 4, 8})
+    samples_->addItem(QString("%1x%1").arg(n), n);
+  qf->addRow("Subsampling", samples_);
   diffusion_ = new QCheckBox("Dilation diffusion", quality);
   diffusion_->setObjectName("bakeMapDiffusion");
   qf->addRow(diffusion_);

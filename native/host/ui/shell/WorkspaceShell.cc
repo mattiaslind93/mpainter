@@ -3,6 +3,9 @@
 #define MPAINTER_WITH_HARNESS 1
 #endif
 #include "Theme.hh"
+#include "TextureSetListFit.hh"
+#include "SentenceCaseLabel.hh"
+#include "RailToolTips.hh"
 #include <QDateTime>
 #include "PainterLayerDelegate.hh"
 #include "NameListShortcuts.hh"
@@ -40,7 +43,15 @@
 #include "LayerStackList.hh"
 #include "BugReportDialog.hh"
 #include "ImageDropFilter.hh"
+#include "ResizeHook.hh"
+#include "LayersBar.hh"
+#include "PropertyGrid.hh"
+#include "SettingsColumns.hh"
 #include "PropertySection.hh"
+#include "Glyph.hh"
+#include "ToolbarCombo.hh"
+#include "ToolbarOverflow.hh"
+#include "ToggleToolButton.hh"
 #include <QProgressBar>
 #include <QTreeWidget>
 #include <QColorDialog>
@@ -93,6 +104,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMouseEvent>
+#include <QResizeEvent>
 #include <QStyledItemDelegate>
 #include <QWidgetAction>
 #include <QMenuBar>
@@ -125,12 +137,10 @@ class TextureSetNameDelegate final : public InlineNameDelegate {
   explicit TextureSetNameDelegate(QListWidget *list) : InlineNameDelegate(list), list_(list) {}
   QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
   {
+    // Every row is one 28 px control with 4 px above and below, so the list can
+    // size itself to whole rows (C-P2-35).
     auto size = InlineNameDelegate::sizeHint(option, index);
-    if (auto *row = list_->indexWidget(index)) {
-      row->ensurePolished();
-      size.setHeight(std::max(size.height(),
-                              row->sizeHint().expandedTo(row->minimumSizeHint()).height() + 2));
-    }
+    size.setHeight(theme::grid::kListRowH);
     return size;
   }
 
@@ -150,237 +160,24 @@ constexpr int adjustment_checked_role = Qt::UserRole + 26;
 namespace {
 
 constexpr int rail_width = 38;
+// Button 28 px with 4 px each side; the left rail is this wide so the toolbar label sits 4 px
+// from the Paint button (C-P2-28).
+constexpr int left_rail_width = 36;
 constexpr int header_height = 34;
 constexpr int handle_width = 4;
 constexpr int inspector_width = 374;
+// Wide enough for the category column and two asset cards side by side.
+constexpr int shelf_reference_width = 320;
 constexpr int shelf_minimum_height = 180;
+// A compact list row (docs/design/ui.md §6.1) and where its name starts after the icon.
+constexpr int shelf_category_row_px = 18;
+constexpr int shelf_category_font_px = 10;
+constexpr int shelf_category_text_left = 21;  // Inset, 10 px icon and a gap.
 constexpr int properties_minimum_height = 130;
 
 // The published documentation. One constant so the menu, and anything else that
 // links to it later, cannot drift apart.
 constexpr auto documentation_url = "https://bluedino.se/mpainter/documentation";
-enum class Glyph {
-  Brush,
-  Eraser,
-  Projection,
-  Smudge,
-  Fill,
-  Clone,
-  Path,
-  Picker,
-  Folder,
-  Mask,
-  Trash,
-  Settings,
-  History,
-  Material,
-  Console,
-  Shelf,
-  Reset,
-  Close,
-  Plus,
-  Undo,
-  Redo,
-  Filter,
-  View,
-  // Drawn marks for the toolbar buttons that used to carry a bare text
-  // character. A glyph at icon size reads at a glance; "⋈" and "◩" did not.
-  Symmetry,
-  SymmetryManipulator,
-  HideExcluded,
-  LazyMouse,
-  More,
-};
-
-QIcon icon(Glyph glyph)
-{
-  QIcon result;
-  for (QIcon::Mode mode : {QIcon::Normal, QIcon::Disabled}) {
-    QPixmap pixmap(32, 32);
-    pixmap.setDevicePixelRatio(2);
-    pixmap.fill(Qt::transparent);
-    QPainter p(&pixmap);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(QPen(QColor(mode == QIcon::Disabled ? bts::theme::Muted : bts::theme::Text),
-                  1.2,
-                  Qt::SolidLine,
-                  Qt::RoundCap,
-                  Qt::RoundJoin));
-    p.setBrush(Qt::NoBrush);
-    switch (glyph) {
-      case Glyph::Symmetry: {
-        const QColor tint = p.pen().color();
-        p.drawLine(QPointF(8, 1.5), QPointF(8, 14.5));
-        p.setBrush(tint);
-        p.drawPolygon(QPolygonF({{6, 4}, {6, 12}, {2, 8}}));
-        p.setBrush(Qt::NoBrush);
-        p.drawPolygon(QPolygonF({{10, 4}, {10, 12}, {14, 8}}));
-        break;
-      }
-      case Glyph::SymmetryManipulator:
-        p.drawLine(QPointF(8, 1.5), QPointF(8, 14.5));
-        p.drawLine(QPointF(2, 8), QPointF(14, 8));
-        p.drawLine(QPointF(2, 8), QPointF(5, 5));
-        p.drawLine(QPointF(2, 8), QPointF(5, 11));
-        p.drawLine(QPointF(14, 8), QPointF(11, 5));
-        p.drawLine(QPointF(14, 8), QPointF(11, 11));
-        break;
-      case Glyph::HideExcluded: {
-        const QColor tint = p.pen().color();
-        p.drawRect(QRectF(2, 2, 12, 12));
-        p.fillRect(QRectF(2.7, 2.7, 5.3, 10.6), tint);
-        break;
-      }
-      case Glyph::LazyMouse: {
-        const QColor tint = p.pen().color();
-        p.drawEllipse(QRectF(2.5, 2.5, 11, 11));
-        p.drawLine(QPointF(5.2, 10.8), QPointF(9, 7));
-        p.setBrush(tint);
-        p.drawEllipse(QPointF(10.4, 5.6), 2, 2);
-        p.setBrush(Qt::NoBrush);
-        break;
-      }
-      case Glyph::More:
-        p.drawLine(QPointF(4.5, 6.5), QPointF(8, 10));
-        p.drawLine(QPointF(8, 10), QPointF(11.5, 6.5));
-        break;
-      case Glyph::Material:
-        p.drawEllipse(QRectF(2, 2, 12, 12));
-        p.drawArc(QRectF(2, 5, 12, 6), 0, 180 * 16);
-        p.drawArc(QRectF(5, 2, 6, 12), 90 * 16, 180 * 16);
-        break;
-      case Glyph::Path: {
-        QPainterPath curve;
-        curve.moveTo(3, 13);
-        curve.cubicTo(5, 1, 10, 15, 13, 3);
-        p.drawPath(curve);
-        p.drawEllipse(QPointF(3, 13), 1.5, 1.5);
-        p.drawEllipse(QPointF(13, 3), 1.5, 1.5);
-        break;
-      }
-      case Glyph::Smudge: {
-        QPainterPath hand;
-        hand.moveTo(3, 14);
-        hand.lineTo(2, 9);
-        hand.cubicTo(2, 7, 4, 7, 5, 9);
-        hand.lineTo(5, 4);
-        hand.cubicTo(5, 2, 7, 2, 7, 4);
-        hand.lineTo(7, 8);
-        hand.lineTo(8, 5);
-        hand.cubicTo(9, 4, 10, 5, 10, 7);
-        hand.lineTo(10, 8);
-        hand.cubicTo(13, 7, 14, 9, 13, 12);
-        hand.lineTo(11, 15);
-        p.drawPath(hand);
-        break;
-      }
-      case Glyph::Brush:
-      case Glyph::Picker:
-        p.drawLine(QPointF(6, 10), QPointF(12, 3));
-        p.drawLine(QPointF(8, 12), QPointF(14, 5));
-        p.drawLine(QPointF(12, 3), QPointF(14, 5));
-        p.drawEllipse(QRectF(2, 10, 5, 4));
-        break;
-      case Glyph::Eraser:
-        p.drawPolygon(QPolygonF({{2, 10}, {8, 3}, {14, 8}, {9, 14}, {6, 14}}));
-        p.drawLine(QPointF(5, 7), QPointF(11, 12));
-        break;
-      case Glyph::Projection:
-        p.drawRect(QRectF(2, 2, 12, 12));
-        p.drawLine(QPointF(2, 14), QPointF(8, 7));
-        p.drawLine(QPointF(8, 7), QPointF(14, 14));
-        p.drawEllipse(QPointF(11, 5), 1, 1);
-        break;
-      case Glyph::Fill:
-        p.drawPolygon(QPolygonF({{2, 8}, {8, 2}, {13, 7}, {7, 13}}));
-        p.drawLine(QPointF(3, 8), QPointF(12, 8));
-        p.drawLine(QPointF(13, 11), QPointF(14, 14));
-        break;
-      case Glyph::Clone:
-        p.drawEllipse(QRectF(6, 2, 4, 5));
-        p.drawRect(QRectF(4, 10, 8, 3));
-        p.drawLine(QPointF(8, 7), QPointF(8, 10));
-        p.drawLine(QPointF(2, 15), QPointF(14, 15));
-        break;
-      case Glyph::Folder:
-        p.drawPolygon(QPolygonF({{2, 4}, {7, 4}, {9, 6}, {14, 6}, {14, 13}, {2, 13}}));
-        break;
-      case Glyph::Mask:
-        p.drawEllipse(QRectF(2, 2, 12, 12));
-        p.drawLine(QPointF(8, 2), QPointF(8, 14));
-        p.drawLine(QPointF(4, 5), QPointF(8, 5));
-        p.drawLine(QPointF(3, 8), QPointF(8, 8));
-        p.drawLine(QPointF(4, 11), QPointF(8, 11));
-        break;
-      case Glyph::Trash:
-        p.drawRect(QRectF(4, 5, 8, 9));
-        p.drawLine(QPointF(2, 3), QPointF(14, 3));
-        p.drawLine(QPointF(6, 1), QPointF(10, 1));
-        p.drawLine(QPointF(7, 7), QPointF(7, 12));
-        p.drawLine(QPointF(10, 7), QPointF(10, 12));
-        break;
-      case Glyph::Settings:
-        for (int x : {4, 8, 12}) {
-          p.drawLine(QPointF(x, 2), QPointF(x, 14));
-        }
-        p.drawEllipse(QPointF(4, 5), 1.5, 1.5);
-        p.drawEllipse(QPointF(8, 11), 1.5, 1.5);
-        p.drawEllipse(QPointF(12, 7), 1.5, 1.5);
-        break;
-      case Glyph::History:
-      case Glyph::Reset:
-        p.drawArc(QRectF(2, 2, 12, 12), 45 * 16, 285 * 16);
-        p.drawPolyline(QPolygonF({{2, 2}, {2, 6}, {6, 6}}));
-        if (glyph == Glyph::History) {
-          p.drawPolyline(QPolygonF({{8, 4}, {8, 8}, {11, 10}}));
-        }
-        break;
-      case Glyph::Console:
-        p.drawRect(QRectF(1, 2, 14, 12));
-        p.drawPolyline(QPolygonF({{4, 6}, {7, 8}, {4, 10}}));
-        p.drawLine(QPointF(9, 11), QPointF(12, 11));
-        break;
-      case Glyph::Shelf:
-        p.drawRect(QRectF(1, 2, 14, 12));
-        p.drawLine(QPointF(1, 8), QPointF(15, 8));
-        for (int x : {4, 8, 12}) {
-          p.drawPoint(QPointF(x, 11));
-        }
-        break;
-      case Glyph::Close:
-        p.drawLine(QPointF(4, 4), QPointF(12, 12));
-        p.drawLine(QPointF(12, 4), QPointF(4, 12));
-        break;
-      case Glyph::Plus:
-        p.drawLine(QPointF(8, 3), QPointF(8, 13));
-        p.drawLine(QPointF(3, 8), QPointF(13, 8));
-        break;
-      case Glyph::Redo:
-        p.translate(16, 0);
-        p.scale(-1, 1);
-        [[fallthrough]];
-      case Glyph::Undo: {
-        QPainterPath path;
-        path.moveTo(3, 6);
-        path.cubicTo(13, 3, 15, 7, 13, 12);
-        p.drawPath(path);
-        p.drawPolyline(QPolygonF({{6, 2}, {2, 6}, {6, 10}}));
-        break;
-      }
-      case Glyph::Filter:
-        p.drawPolyline(QPolygonF({{2, 3}, {14, 3}, {9, 8}, {9, 13}, {7, 14}, {7, 8}, {2, 3}}));
-        break;
-      case Glyph::View:
-        p.drawPolygon(QPolygonF({{8, 1}, {14, 5}, {14, 11}, {8, 15}, {2, 11}, {2, 5}}));
-        p.drawPolyline(QPolygonF({{2, 5}, {8, 9}, {14, 5}}));
-        p.drawLine(QPointF(8, 9), QPointF(8, 15));
-        break;
-    }
-    p.end();
-    result.addPixmap(pixmap, mode);
-  }
-  return result;
-}
 
 class TangentBumpBar final : public QWidget {
  public:
@@ -440,8 +237,9 @@ class TangentBumpBar final : public QWidget {
 // column is measured across all of them together.
 void align_property_rows(const std::vector<QWidget *> &groups, int trailing_width)
 {
+  namespace g = bts::theme::grid;
   std::vector<QLabel *> labels;
-  int widest = 0;
+  int widest = g::kLabelWidth;
   for (auto *group : groups) {
     if (!group)
       continue;
@@ -454,16 +252,66 @@ void align_property_rows(const std::vector<QWidget *> &groups, int trailing_widt
         continue;
       labels.push_back(label);
       widest = std::max(widest, label->sizeHint().width());
-      if (layout->count() == 2 && trailing_width > 0)
-        layout->addSpacing(trailing_width);
+      // The pass runs once for the brush rows and again with the material rows
+      // added; a row it has already put on the grid is left as it is.
+      // Only the label-field(-button) shape goes on the grid; a row with more in
+      // it keeps its own layout.
+      auto *value = layout->itemAt(1)->widget();
+      if (line->property("propertyGrid").toBool() || !value || layout->count() > 3)
+        continue;
+      line->setProperty("propertyGrid", true);
+      // The grid (Theme.hh, theme::grid): label at 12, field 100-247, button
+      // 252-279, every control 28 px. Fixed widths and a stretch at the end, so
+      // the columns sit on the 4 px grid whatever width the panel has; the
+      // right margin is the stretch, which is what lets the button reach 279
+      // inside the overlay scrollbar's clearance.
+      layout->setContentsMargins(g::kRowInset, 0, 0, 0);
+      layout->setSpacing(g::kButtonGap);
+      // The minimum width; PropertyGrid (a Resize filter on the viewport) sets the
+      // field's real width from theme::grid::responsive().
+      value->setFixedWidth(g::kFieldWidth);
+      if (qobject_cast<QComboBox *>(value) || qobject_cast<QLineEdit *>(value))
+        value->setFixedHeight(g::kControlH);
+      if (auto *field = qobject_cast<QAbstractSpinBox *>(value)) {
+        field->setFixedHeight(g::kControlH);
+        field->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        // The step arrows were invisible but kept 12 px at the right, so the
+        // number ended 24 px from the edge instead of kControlPadX. Dragging and
+        // the keyboard still step the value.
+        field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        field->setProperty("propertyGrid", true);
+        field->style()->unpolish(field);
+        field->style()->polish(field);
+      }
+      // A widget, not a spacer: the layout puts its spacing before a widget but
+      // not before a spacer. 28 x 28, the button's own size, so a row without a
+      // button is exactly as tall as a row with one.
+      if (layout->count() == 2 && trailing_width > 0) {
+        auto *empty = new QWidget(line);
+        empty->setFixedSize(trailing_width, g::kControlH);
+        layout->addWidget(empty);
+      }
+      layout->addStretch(1);
       // Without this the column is stretched to the scroll viewport and the
       // spare height is shared out among the rows, so unfolding a section
       // changed the height and the spacing of every row on the panel.
       line->setSizePolicy(line->sizePolicy().horizontalPolicy(), QSizePolicy::Maximum);
     }
   }
-  for (auto *label : labels)
+  // A label longer than the grid's column would push its field off the grid;
+  // the column then grows for every row alike, so they still share one edge.
+  for (auto *label : labels) {
     label->setFixedWidth(widest);
+    // Lifted as much as the field's number, so both share one baseline.
+    label->setContentsMargins(0, 0, 0, 2 * g::cap_lift(label->font(), g::kControlH));
+  }
+}
+
+// "Name (shortcut)", the same shape for every tool button that has a shortcut.
+QString shortcut_tip(const QString &name, const QAction *action)
+{
+  const auto key = action->shortcut().toString(QKeySequence::NativeText);
+  return key.isEmpty() ? name : name + QStringLiteral(" (") + key + QStringLiteral(")");
 }
 
 QToolButton *tool(QWidget *parent, Glyph glyph, const QString &name, bool enabled = false)
@@ -476,8 +324,42 @@ QToolButton *tool(QWidget *parent, Glyph glyph, const QString &name, bool enable
   button->setFixedSize(28, 28);
   button->setAutoRaise(true);
   button->setAccessibleName(name);
-  button->setToolTip(enabled ? name : name + QStringLiteral(" is unavailable."));
+  // The tip names the button. A disabled button gets no "unavailable" text here;
+  // a caller that knows the reason sets it.
+  button->setToolTip(name);
   button->setEnabled(enabled);
+  return button;
+}
+
+// An on/off button for the right rail. The checked icon is the normal one tinted with the accent;
+// the theme gives it no fill and ToggleToolButton adds the dot. The tip carries the state.
+ToggleToolButton *toggle_tool(QWidget *parent, Glyph glyph, const QString &name, QAction *action)
+{
+  auto *button = new ToggleToolButton(parent);
+  button->setIconSize(QSize(18, 18));
+  button->setFixedSize(28, 28);
+  button->setAutoRaise(true);
+  button->setAccessibleName(name);
+  button->setProperty("toggleButton", true);
+  button->setDefaultAction(action);
+  QIcon icon_on = icon(glyph);
+  const QPixmap plain = icon_on.pixmap(QSize(18, 18), 2.0, QIcon::Normal, QIcon::Off);
+  QPixmap tinted = plain;
+  QPainter p(&tinted);
+  p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+  p.fillRect(tinted.rect(), QColor(bts::theme::Accent));
+  p.end();
+  icon_on.addPixmap(tinted, QIcon::Normal, QIcon::On);
+  button->setIcon(icon_on);
+  // The button follows the action's tip, so set it there.
+  const auto update_tip = [action, name](bool on) {
+    action->setToolTip(name + (on ? QStringLiteral(": on") : QStringLiteral(": off")) +
+                       QStringLiteral(". Show or hide ") + name);
+  };
+  update_tip(action->isChecked());
+  QObject::connect(action, &QAction::toggled, button, update_tip);
+  // A change to the action makes the button take the action's icon again; put the tinted one back.
+  QObject::connect(action, &QAction::changed, button, [button, icon_on] { button->setIcon(icon_on); });
   return button;
 }
 
@@ -503,7 +385,9 @@ QWidget *header(QWidget *parent, const QString &title, QToolButton **close = nul
   widget->setObjectName("dockHeader");
   widget->setFixedHeight(header_height);
   auto *layout = row(widget, 8);
-  auto *label = new QLabel(title.toUpper(), widget);
+  // Upper case is the logical title other code compares; it is drawn in
+  // sentence case.
+  auto *label = new SentenceCaseLabel(title.toUpper(), widget);
   label->setObjectName("dockTitle");
   layout->addWidget(label);
   layout->addStretch();
@@ -524,38 +408,47 @@ QSplitter *splitter(Qt::Orientation orientation, QWidget *parent, const char *na
   return widget;
 }
 
+// The shelf's categories as a narrow column beside the asset grid. It is as wide as
+// its longest visible name, so no category is cut off and the grid keeps the rest.
 class ShelfCategoryList final : public QListWidget {
  public:
   explicit ShelfCategoryList(QWidget *parent = nullptr) : QListWidget(parent)
   {
     setFrameShape(QFrame::NoFrame);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
   }
-  void update_grid()
+  void fit_width()
   {
-    const int avail = std::max(272, (viewport() ? viewport()->width() : width()) - 4);
-    const int cols = 4;
-    const int cell_w = std::max(66, avail / cols);
-    const int cell_h = 24;
-    if (gridSize() != QSize(cell_w, cell_h))
-      setGridSize(QSize(cell_w, cell_h));
-    const int rows = (std::max(1, count()) + cols - 1) / cols;
-    const int target_h = rows * cell_h + 6;
-    if (height() != target_h)
-      setFixedHeight(target_h);
+    QFont f = font();
+    f.setPixelSize(shelf_category_font_px);
+    f.setWeight(QFont::DemiBold);
+    const QFontMetrics fm(f);
+    int text_w = 0, rows = 0;
+    for (int row = 0; row < count(); ++row) {
+      if (isRowHidden(row))
+        continue;
+      ++rows;
+      text_w = std::max(text_w, fm.horizontalAdvance(item(row)->text()));
+    }
+    int target_w = shelf_category_text_left + text_w + bts::theme::SpaceLoose;
+    if (rows * shelf_category_row_px > viewport()->height())
+      target_w += verticalScrollBar()->sizeHint().width();
+    if (width() != target_w)
+      setFixedWidth(target_w);
   }
 
  protected:
   void resizeEvent(QResizeEvent *event) override
   {
     QListWidget::resizeEvent(event);
-    update_grid();
+    fit_width();
   }
   void showEvent(QShowEvent *event) override
   {
     QListWidget::showEvent(event);
-    update_grid();
+    fit_width();
   }
 };
 
@@ -564,12 +457,7 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
   using QStyledItemDelegate::QStyledItemDelegate;
   QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &) const override
   {
-    if (const auto *list = qobject_cast<const QListWidget *>(option.widget)) {
-      const QSize g = list->gridSize();
-      if (g.isValid())
-        return QSize(std::max(64, g.width() - 2), std::max(22, g.height() - 2));
-    }
-    return QSize(86, 22);
+    return QSize(option.rect.width(), shelf_category_row_px);
   }
   void paint(QPainter *painter,
              const QStyleOptionViewItem &option,
@@ -582,17 +470,18 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
     const bool enabled = option.state & QStyle::State_Enabled;
     const bool selected = enabled && (option.state & QStyle::State_Selected);
     const bool hovered = enabled && (option.state & QStyle::State_MouseOver);
-    const QRectF cell = QRectF(option.rect).adjusted(1.5, 1.5, -1.5, -1.5);
-    const QColor bg = selected ? QColor(bts::theme::Selection) :
-                                 (hovered ? QColor(bts::theme::Raised) :
-                                  enabled ? QColor(bts::theme::Surface) :
-                                            QColor(bts::theme::Canvas));
-    const QColor border = selected ? QColor(bts::theme::Accent) :
-                                     (hovered ? QColor(bts::theme::Border) :
-                                                QColor(bts::theme::Separator));
-    painter->setPen(QPen(border, 1.0));
-    painter->setBrush(bg);
-    painter->drawRoundedRect(cell, bts::theme::RadiusPx, bts::theme::RadiusPx);
+    // A list row, not a chip: only the selected and hovered rows get a fill.
+    const QRectF cell = QRectF(option.rect).adjusted(1.5, 0.5, -1.5, -0.5);
+    // Selected: the muted turquoise tint with a 1 px accent edge on the left,
+    // like every other selected row; the strong accent is for primary actions.
+    if (selected || hovered) {
+      painter->setPen(Qt::NoPen);
+      painter->setBrush(selected ? QColor(bts::theme::SelectionMuted) : QColor(bts::theme::Paper));
+      painter->drawRoundedRect(cell, bts::theme::RadiusPx, bts::theme::RadiusPx);
+    }
+    if (selected)
+      painter->fillRect(QRectF(cell.left(), cell.top() + 2, 1, cell.height() - 4),
+                        QColor(bts::theme::Accent));
 
     const QString text = index.data(Qt::DisplayRole).toString();
     const QColor fg = selected ? QColor(bts::theme::Heading) :
@@ -625,9 +514,7 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
     else if (text == "Materials" || text == "Material presets") {
       painter->drawEllipse(ir.adjusted(0.5, 0.5, -0.5, -0.5));
       if (text == "Material presets") {
-        painter->setBrush(ic);
-        painter->drawEllipse(QPointF(ix + 8.2, iy + 2.0), 1.6, 1.6);
-        painter->setBrush(Qt::NoBrush);
+        painter->drawEllipse(ir.center(), 1.5, 1.5);
       }
       else {
         painter->drawArc(ir.adjusted(2.2, 2.2, -2.2, -2.2), 40 * 16, 110 * 16);
@@ -635,22 +522,16 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
     }
     else if (text == "Mask generators") {
       painter->drawRect(ir.adjusted(0.5, 1.0, -0.5, -1.0));
-      painter->setBrush(ic);
       painter->drawEllipse(ir.center(), 2.2, 2.2);
-      painter->setBrush(Qt::NoBrush);
     }
     else if (text == "Alphas" || text == "Shape") {
-      painter->setBrush(ic);
-      painter->drawEllipse(ir.adjusted(1.5, 1.5, -1.5, -1.5));
-      painter->setBrush(Qt::NoBrush);
+      painter->drawEllipse(ir.adjusted(0.5, 0.5, -0.5, -0.5));
     }
     else if (text == "Grunges" || text == "Particles") {
-      painter->setBrush(ic);
-      painter->drawEllipse(QPointF(ix + 2.5, iy + 3.0), 1.1, 1.1);
-      painter->drawEllipse(QPointF(ix + 7.2, iy + 2.5), 0.9, 0.9);
-      painter->drawEllipse(QPointF(ix + 5.0, iy + 6.5), 1.3, 1.3);
-      painter->drawEllipse(QPointF(ix + 8.0, iy + 7.5), 1.0, 1.0);
-      painter->setBrush(Qt::NoBrush);
+      painter->drawEllipse(QPointF(ix + 2.5, iy + 2.5), 1.5, 1.5);
+      painter->drawEllipse(QPointF(ix + 7.5, iy + 2.5), 1.5, 1.5);
+      painter->drawEllipse(QPointF(ix + 2.5, iy + 7.5), 1.5, 1.5);
+      painter->drawEllipse(QPointF(ix + 7.5, iy + 7.5), 1.5, 1.5);
     }
     else if (text == "Procedurals") {
       QPainterPath wave;
@@ -686,12 +567,13 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
     }
 
     QFont f = option.font;
-    f.setPixelSize(10);
+    f.setPixelSize(shelf_category_font_px);
     f.setWeight(selected ? QFont::DemiBold : QFont::Normal);
     painter->setFont(f);
     painter->setPen(fg);
+    const qreal text_left = option.rect.left() + shelf_category_text_left;
     const QRectF text_rect(
-        ix + 13.0, cell.top(), std::max(10.0, cell.right() - (ix + 15.0)), cell.height());
+        text_left, cell.top(), std::max(10.0, cell.right() - text_left), cell.height());
     const QFontMetrics fm(f);
     painter->drawText(text_rect,
                       Qt::AlignLeft | Qt::AlignVCenter,
@@ -913,21 +795,19 @@ void WorkspaceShell::refresh_alpha_shelf()
     return;
   const auto category_name = shelf_categories_->currentItem()->text();
   const bool baked_category = category_name == "Baked";
-  alpha_assets_->setGridSize(baked_category ? QSize(144, 116) : QSize(90, 114));
+  alpha_assets_->setGridSize(baked_category ? QSize(144, 116) : QSize(90, 104));
   alpha_assets_->setIconSize(QSize(84, 84));
   alpha_assets_->setWordWrap(baked_category);
   alpha_assets_->setTextElideMode(baked_category ? Qt::ElideNone : Qt::ElideRight);
-  if (auto *hdr = findChild<QLabel *>("assetLibraryHeader")) {
-    const QString scope_text = asset_scope_control_ ? asset_scope_control_->currentText() :
-                                                      QStringLiteral("All libraries");
-    hdr->setText(scope_text + "  /  " +
-                 (category_name == "All" ? QStringLiteral("Your assets") : category_name));
-  }
+  // The header names the category only; the library is shown once, in shelfLibraryScope.
+  if (auto *hdr = findChild<QLabel *>("assetLibraryHeader"))
+    hdr->setText(category_name == "All" ? QStringLiteral("All assets") : category_name);
   if (asset_category_chip_) {
     asset_category_chip_->setVisible(category_name != "All");
-    const QString chip_label = fontMetrics().elidedText(category_name, Qt::ElideRight, 120) + " ×";
+    const QString chip_label = fontMetrics().elidedText(category_name, Qt::ElideRight, 120);
     asset_category_chip_->setText(chip_label);
-    const int min_w = asset_category_chip_->fontMetrics().horizontalAdvance(chip_label) + 12;
+    const int min_w = asset_category_chip_->fontMetrics().horizontalAdvance(chip_label) + 12 +
+                       bts::theme::RowIconPx + 4;
     asset_category_chip_->setMinimumWidth(min_w);
     asset_category_chip_->resize(std::max(asset_category_chip_->width(), min_w), 22);
     asset_category_chip_->setAccessibleName("Filter: " + category_name);
@@ -1024,7 +904,7 @@ void WorkspaceShell::refresh_alpha_shelf()
                QString{}) +
           (sequence_count ? QString(" — %1 UDIM images").arg(sequence_count) : QString{}) +
           (compatible ? QString{} : " — Incompatible with current target"));
-      if (!compatible)
+      if (!asset_project_ready_ || !compatible)
         item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
       if (id == selected)
         alpha_assets_->setCurrentItem(item);
@@ -1048,6 +928,8 @@ void WorkspaceShell::refresh_alpha_shelf()
         item->setData(Qt::UserRole, baked.id);
         item->setToolTip(baked.description.isEmpty() ? baked.name + " — baked mesh map" :
                                                        baked.description);
+        if (!asset_project_ready_)
+          item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
         if (baked.id == selected)
           alpha_assets_->setCurrentItem(item);
       }
@@ -1067,6 +949,8 @@ void WorkspaceShell::refresh_alpha_shelf()
     item->setData(Qt::UserRole, index);
     item->setToolTip(name +
                      (alpha.kind == AlphaKind::Bitmap ? " — session alpha" : " — built-in alpha"));
+    if (!asset_project_ready_)
+      item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
   }
 }
 void WorkspaceShell::show_texture_set(const TextureSet *set,
@@ -1463,6 +1347,7 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
         resolution_lock_->setEnabled(set && !set->disabled);
         resolution_lock_->setChecked(!set || set->size_linked);
         resolution_lock_->setText(!set || set->size_linked ? "Linked" : "Unlinked");
+        theme::grid::snap_button_width(resolution_lock_);
         resolution_height_->setEnabled(set && !set->disabled && !set->size_linked);
         refresh_texture_extent_choices(
             *resolution_height_, 128, set ? set->rows() : int(settings->resolution));
@@ -1542,8 +1427,9 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
   }
   findChild<QWidget *>("materialProperties")
       ->setEnabled(!set || !layer_is_cached(*set, set->selected_layer));
-  findChild<QToolButton *>("toolbarBakeMeshMaps")
-      ->setEnabled(set && !set->disabled && bool(callbacks_.bake_mesh_maps));
+  const bool can_bake_mesh_maps = set && !set->disabled && bool(callbacks_.bake_mesh_maps);
+  findChild<QToolButton *>("toolbarBakeMeshMaps")->setEnabled(can_bake_mesh_maps);
+  viewport_bake_mesh_maps_->setEnabled(can_bake_mesh_maps);
   findChild<QWidget *>("emptyLayersView")->setVisible(!set);
   layers_->setVisible(set);
   const QString unavailable =
@@ -2120,8 +2006,9 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
   if (changed_asset_context)
     QTimer::singleShot(0, this, [this] { refresh_alpha_shelf(); });
   brush_controls_->setVisible(painting && !polygon_active_);
-  brush_toolbar_->setVisible(!geometry_target && !instance_target && !hierarchy_target &&
-                             !polygon_active_ && !filling && !mask_filling);
+  for (QWidget *segment : brush_segments_)
+    segment->setVisible(!geometry_target && !instance_target && !hierarchy_target &&
+                        !polygon_active_ && !filling && !mask_filling);
   polygon_toolbar_->setVisible(painting && polygon_active_);
   polygon_controls_->setVisible(painting && polygon_active_);
   for (int which = 0; which < 2; ++which) {
@@ -2240,6 +2127,7 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
     brush_pressure_[index]->setEnabled(painting);
     toolbar_pressure_[index]->setEnabled(painting);
     brush_minimum_[index]->setEnabled(painting && enabled);
+    brush_minimum_hint_[index]->setVisible(painting && !enabled);
     if (brush)
       brush_minimum_[index]->setValue(index == 0 ? brush->minimum_size : brush->minimum_flow);
   }
@@ -2315,7 +2203,12 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
     brush_ao_->setEnabled(set && set->uniform_editable && !multiple && !mask_target);
   }
   color_row_->setVisible(visible(0));
-  secondary_color_row_->setVisible(painting && !mask_target && !folder);
+  // While painting, the Base Color picker sets the brush colour (WorkspaceCallbacks.inc
+  // color_changed, UniformKind::ColorBrush), the colour the tool rail pair shows and opens, so
+  // Properties does not repeat it. color_row_ keeps its state because the pair follows it, and
+  // with its lines hidden the zero-spacing column takes no height. Fill context edits the layer's
+  // own base colour and keeps the row.
+  color_line_->setVisible(!painting);
   metallic_row_->setVisible(visible(1));
   roughness_row_->setVisible(!set || visible(2));
   // The roughness field is its own slider now, and the fill ramp takes over in
@@ -2373,7 +2266,10 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
     fill_panel_->set_enabled_channels(enabled);
   }
   fill_panel_->refresh_channel_visibility();
-  if (!filling && !painting)
+  // In paint mode the Material section already holds Metallic, Roughness and
+  // Bump; leaving the fill channel panel visible reserved 42 px of empty space
+  // between Alpha and Material (C-P2-18).
+  if (!filling)
     channel_panel->hide();
   for (int c = 0; c < 15; ++c) {
     const auto key = shown_texture_set_.toString() + shown_texture_layer_.toString() +
@@ -2452,6 +2348,28 @@ void WorkspaceShell::set_reference_image_path(const QString &path)
   }
 }
 
+void WorkspaceShell::apply_texture_set_columns()
+{
+  namespace g = theme::grid;
+  auto *panel = texture_sets_ ? texture_sets_->parentWidget() : nullptr;
+  if (!panel || panel->width() <= 0)
+    return;
+  const auto m = g::responsive(panel->width());
+  if (auto *head = panel->findChild<QWidget *>("dockHeader", Qt::FindDirectChildrenOnly))
+    if (auto *layout = head->layout())
+      layout->setContentsMargins(m.label_left, 0, std::max(0, panel->width() - m.line_right), 0);
+  auto *viewport = texture_sets_->viewport();
+  const int x0 = viewport->mapTo(panel, QPoint(0, 0)).x();
+  const QMargins next(std::max(0, m.label_left - x0),
+                      g::kButtonGap,
+                      std::max(0, x0 + viewport->width() - m.line_right),
+                      g::kButtonGap);
+  for (int i = 0; i < texture_sets_->count(); ++i)
+    if (auto *row = texture_sets_->itemWidget(texture_sets_->item(i)))
+      if (auto *layout = row->layout(); layout && layout->contentsMargins() != next)
+        layout->setContentsMargins(next);
+}
+
 void WorkspaceShell::set_texture_sets(const QStringList &names, int selected_index)
 {
   const QSignalBlocker blocker(texture_sets_);
@@ -2525,7 +2443,10 @@ void WorkspaceShell::set_error_status(const QString &message)
     layout->addWidget(label);
     auto *dismiss = new QToolButton(area);
     dismiss->setObjectName("dismissWorkspaceError");
-    dismiss->setText("×");
+    dismiss->setIcon(icon(Glyph::Close));
+    dismiss->setIconSize(QSize(bts::theme::RowIconPx, bts::theme::RowIconPx));
+    dismiss->setFixedSize(bts::theme::RemoveButtonPx, bts::theme::RemoveButtonPx);
+    dismiss->setAutoRaise(true);
     dismiss->setToolTip("Dismiss error");
     connect(dismiss, &QToolButton::clicked, area, &QWidget::hide);
     layout->addWidget(dismiss);
@@ -2543,6 +2464,68 @@ void WorkspaceShell::set_error_status(const QString &message)
   });
 }
 
+void WorkspaceShell::show_notice(const QString &text,
+                                 const QString &action_text,
+                                 std::function<void()> action,
+                                 const QString &second_text,
+                                 const QString &second_tip,
+                                 std::function<void()> second)
+{
+  auto *area = statusBar()->findChild<QWidget *>("workspaceNotice");
+  if (!area) {
+    area = new QWidget(statusBar());
+    area->setObjectName("workspaceNotice");
+    auto *layout = new QHBoxLayout(area);
+    layout->setContentsMargins(6, 0, 0, 0);
+    layout->setSpacing(4);
+    auto *label = new QLabel(area);
+    label->setObjectName("workspaceNoticeText");
+    label->setStyleSheet(bts::theme::qss("color:@Text@"));
+    layout->addWidget(label);
+    auto *button = new QPushButton(area);
+    button->setObjectName("workspaceNoticeAction");
+    // The status bar's inner row is 17 px; a dense 16 px control (ui.md 6.1) fits.
+    button->setFixedHeight(bts::theme::DenseControlPx);
+    button->setStyleSheet(QStringLiteral("QPushButton { padding: 0 8px; min-height: %1px; border: 0; }")
+                              .arg(bts::theme::DenseControlPx));
+    layout->addWidget(button);
+    auto *other = new QPushButton(area);
+    other->setObjectName("workspaceNoticeSecondAction");
+    other->setFixedHeight(bts::theme::DenseControlPx);
+    other->setStyleSheet(button->styleSheet());
+    layout->addWidget(other);
+    auto *dismiss = tool(area, Glyph::Close, QStringLiteral("Dismiss notice"), true);
+    dismiss->setObjectName("dismissWorkspaceNotice");
+    dismiss->setIconSize(QSize(bts::theme::RowIconPx, bts::theme::RowIconPx));
+    dismiss->setFixedSize(bts::theme::DenseControlPx, bts::theme::DenseControlPx);
+    dismiss->setStyleSheet(QStringLiteral("QToolButton { padding: 0; border: 0; }"));
+    connect(dismiss, &QToolButton::clicked, area, &QWidget::hide);
+    layout->addWidget(dismiss);
+    statusBar()->addPermanentWidget(area);
+  }
+  area->findChild<QLabel *>("workspaceNoticeText")->setText(text);
+  auto *button = area->findChild<QPushButton *>("workspaceNoticeAction");
+  button->setText(action_text);
+  button->setVisible(!action_text.isEmpty());
+  button->disconnect();
+  connect(button, &QPushButton::clicked, area, [action = std::move(action)] {
+    if (action)
+      action();
+  });
+  auto *other = area->findChild<QPushButton *>("workspaceNoticeSecondAction");
+  other->setText(second_text);
+  other->setToolTip(second_tip);
+  other->setVisible(!second_text.isEmpty());
+  other->disconnect();
+  connect(other, &QPushButton::clicked, area, [area, second = std::move(second)] {
+    area->hide();
+    if (second)
+      second();
+  });
+  area->findChild<QToolButton *>("dismissWorkspaceNotice")->setVisible(second_text.isEmpty());
+  area->show();
+}
+
 void WorkspaceShell::append_console(const QString &message)
 {
   console_text_->appendPlainText(message);
@@ -2558,6 +2541,8 @@ NativeMaterialPanel *WorkspaceShell::native_material_panel() const
 }
 void WorkspaceShell::show_texture_shelf()
 {
+  shelf_user_choice_ = true;
+  shelf_auto_hidden_ = false;
   set_shelf_visible(true);
   asset_scope_control_->setCurrentIndex(0);
   shelf_categories_->setCurrentRow(0);
@@ -2587,6 +2572,8 @@ void WorkspaceShell::reset_reference_layout()
     const QSignalBlocker block(properties_action_);
     properties_action_->setChecked(true);
   }
+  shelf_user_choice_ = false;
+  shelf_auto_hidden_ = false;
   set_shelf_visible(true);
   set_console_visible(false);
   layer_settings_tabs_->setCurrentIndex(0);
@@ -2597,11 +2584,13 @@ void WorkspaceShell::reset_reference_layout()
   const int shelf_height = std::max(shelf_minimum_height,
                                     qRound(centralWidget()->height() * 0.314017));
   viewport_shelf_splitter_->setSizes(
-      {292, std::max(350, viewport_shelf_splitter_->width() - 292)});
+      {shelf_reference_width,
+       std::max(350, viewport_shelf_splitter_->width() - shelf_reference_width)});
   const int height = std::max(600, inspector_splitter_->height() - 2 * handle_width);
   const int layers = qRound(height * 0.53);
   const int console_height = 0;
   inspector_splitter_->setSizes({layers, height - layers - console_height, console_height});
+  fit_panels_to_window();
 }
 
 void WorkspaceShell::float_properties()
@@ -2747,6 +2736,8 @@ bool WorkspaceShell::restore_layout(const QByteArray &state)
   }
   layer_settings_tabs_->setCurrentIndex(tab);
   reference_layout_pending_ = false;
+  shelf_user_choice_ = true;
+  shelf_auto_hidden_ = false;
   return true;
 }
 
@@ -2764,8 +2755,69 @@ void WorkspaceShell::showEvent(QShowEvent *event)
         set_shelf_visible(shelf_visible);
         set_console_visible(console_visible);
         layer_settings_tabs_->setCurrentIndex(tab);
+        fit_panels_to_window();
       }
     });
+  }
+}
+
+void WorkspaceShell::resizeEvent(QResizeEvent *event)
+{
+  QMainWindow::resizeEvent(event);
+  if (fit_panels_pending_)
+    return;
+  fit_panels_pending_ = true;
+  QTimer::singleShot(0, this, [this] {
+    fit_panels_pending_ = false;
+    fit_panels_to_window();
+  });
+}
+
+// The 3D view keeps at least half the window. Assets are hidden while they cannot fit beside it
+// with Properties at their narrowest (below about 1300 px), and shown again when the window
+// widens, unless the user or a saved layout has shown or hidden them.
+void WorkspaceShell::fit_panels_to_window()
+{
+  if (!isVisible() || reference_layout_pending_)
+    return;
+  const int room = workspace_splitter_->width() - 2 * workspace_splitter_->handleWidth() -
+                   inspector_splitter_->minimumWidth() - shelf_->minimumWidth();
+  const bool shelf_fits = room >= width() / 2;
+  if (!shelf_user_choice_ && !shelf_fits && !shelf_->isHidden()) {
+    set_shelf_visible(false);
+    shelf_auto_hidden_ = true;
+  }
+  else if (!shelf_user_choice_ && shelf_fits && shelf_auto_hidden_) {
+    set_shelf_visible(true);
+    shelf_auto_hidden_ = false;
+  }
+  // The splitters lay out a shown or hidden panel later; measure after that.
+  QTimer::singleShot(0, this, [this] { keep_viewport_half(); });
+}
+
+// Narrow Properties first, then Assets, down to their minimum widths.
+void WorkspaceShell::keep_viewport_half()
+{
+  QWidget *view = viewport_shelf_splitter_->widget(1);
+  int short_by = width() / 2 - view->width();
+  if (short_by <= 0)
+    return;
+  QList<int> outer = workspace_splitter_->sizes();
+  const int inspector_cut = std::clamp(outer[1] - inspector_splitter_->minimumWidth(), 0, short_by);
+  if (inspector_cut > 0) {
+    outer[0] += inspector_cut;
+    outer[1] -= inspector_cut;
+    workspace_splitter_->setSizes(outer);
+    short_by -= inspector_cut;
+  }
+  if (short_by <= 0 || shelf_->isHidden())
+    return;
+  QList<int> inner = viewport_shelf_splitter_->sizes();
+  const int shelf_cut = std::clamp(inner[0] - shelf_->minimumWidth(), 0, short_by);
+  if (shelf_cut > 0) {
+    inner[0] -= shelf_cut;
+    inner[1] += shelf_cut;
+    viewport_shelf_splitter_->setSizes(inner);
   }
 }
 
@@ -2830,7 +2882,8 @@ void WorkspaceShell::set_baking_tools(bool baking, bool editing, const BrushSett
 {
   if (!baking)
     return;
-  brush_toolbar_->setVisible(editing && !polygon_active_);
+  for (QWidget *segment : brush_segments_)
+    segment->setVisible(editing && !polygon_active_);
   polygon_toolbar_->setVisible(editing && polygon_active_);
   paint_tool_->setEnabled(editing);
   eraser_tool_->setEnabled(editing);

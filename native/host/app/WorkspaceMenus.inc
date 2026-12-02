@@ -31,7 +31,7 @@ if (workspace) {
                                 (asset.fill_preset && asset.fill_preset->native_material &&
                                          !asset.fill_preset->native_material->warnings.isEmpty() ?
                                      " with warnings — see Console" :
-                                     " — select it in Shelf to add a fill layer"));
+                                     " — select it in Assets to add a fill layer"));
         },
         [&](const QString &error) {
           workspace->set_status("Native material import failed: " + error);
@@ -54,7 +54,7 @@ if (workspace) {
         workspace->append_console("Imported Principled channel preset: " + name +
                                   " (Color → ACEScg; scalar images → Non-Color/raw)");
         workspace->statusBar()->showMessage(
-            "Imported " + name + " — select it in Shelf to add a fill layer", 8000);
+            "Imported " + name + " — select it in Assets to add a fill layer", 8000);
       };
   QObject::connect(
       native_material_action, &QAction::triggered, workspace, [&, install_native_blend_material] {
@@ -87,6 +87,11 @@ if (workspace) {
     if (asset_progress)
       asset_progress->fail("Material loading cancelled");
     workspace->set_status("Native material loading cancelled");
+  });
+  // Shown only while a native material is loading; refreshed each time the menu opens.
+  cancel_native->setVisible(false);
+  QObject::connect(file_menu, &QMenu::aboutToShow, cancel_native, [&, cancel_native] {
+    cancel_native->setVisible(native_material_loader && native_material_loader->pending());
   });
   auto *library_action = file_menu->addAction("Browse Blender Asset Library…");
   library_action->setObjectName("browseBlendAssetLibraryAction");
@@ -142,23 +147,32 @@ if (workspace) {
     menu->addAction(channel_library_action);
     button->setMenu(menu);
     button->setPopupMode(QToolButton::MenuButtonPopup);
-    button->setFixedSize(38, 24);
+    // The compact control is the folder icon and the combo chevron. Clear the "Import" label set
+    // for the 90 px size, or its clipped remainder shows as a dot left of the chevron.
+    button->setText(QString());
+    button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    // 40 px is on the 4 px grid: 4 px left padding, the 18 px folder, then the 16 px menu-button
+    // cell whose 12 px chevron leaves a 2 to 4 px clear gap after the icon. Padding is explicit
+    // so the icon sits left of the chevron instead of centring into it.
+    button->setStyleSheet("QToolButton { padding-left: 4px; padding-right: 16px; }");
+    button->setFixedSize(40, 24);
   }
   auto *edit_menu = new QMenu("&Edit", workspace);
+  edit_menu->setObjectName("projectEditMenu");
   workspace->menuBar()->insertMenu(existing.isEmpty() ? nullptr : existing.front(), edit_menu);
   edit_menu->addAction(workspace->findChild<QAction *>("shelfPreferencesAction"));
   auto *input_menu = workspace->findChild<QMenu *>("viewportMenu");
   auto *pressure_overlay = input_menu->addAction("Show pen pressure");
   pressure_overlay->setObjectName("showPenPressure");
   pressure_overlay->setCheckable(true);
-  QSettings pointer_preferences("mPainter", "Preferences");
+  auto pointer_preferences = bts::host_settings("Preferences");
   pressure_overlay->setChecked(
-      pointer_preferences.value("Viewport/showPenPressure", false).toBool());
+      pointer_preferences->value("Viewport/showPenPressure", false).toBool());
   viewport->pressure_overlay_ = pressure_overlay->isChecked();
   QObject::connect(pressure_overlay, &QAction::toggled, workspace, [&](bool enabled) {
     viewport->pressure_overlay_ = enabled;
-    QSettings settings("mPainter", "Preferences");
-    settings.setValue("Viewport/showPenPressure", enabled);
+    auto settings = bts::host_settings("Preferences");
+    settings->setValue("Viewport/showPenPressure", enabled);
     viewport->update();
   });
   edit_menu->addSeparator();
@@ -170,7 +184,15 @@ if (workspace) {
   auto *redo = edit_menu->addAction("&Redo");
   redo_action = redo;
   redo->setObjectName("redoDocument");
-  redo->setShortcut(QKeySequence::Redo);
+  // macOS users expect ⌘⇧Z; keep ⌘Y / Ctrl+Y as well (P3-i). The first
+  // sequence is the one shown in the menu and the overflow tooltip.
+#ifdef Q_OS_MAC
+  redo->setShortcuts({QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z),
+                      QKeySequence(Qt::CTRL | Qt::Key_Y)});
+#else
+  redo->setShortcuts({QKeySequence::Redo,
+                      QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z)});
+#endif
   QObject::connect(redo, &QAction::triggered, workspace, [&] { history_step(true); });
   for (const auto &[name, action] :
        {std::pair{"undoToolbar", undo}, std::pair{"redoToolbar", redo}})
@@ -180,7 +202,7 @@ if (workspace) {
     button->setDefaultAction(action);
   }
   refresh_history_actions();
-  auto *configure = edit_menu->addAction("Project Configuration…");
+  auto *configure = edit_menu->addAction("Project settings…");
   configure->setObjectName("projectConfiguration");
   QObject::connect(configure, &QAction::triggered, workspace, [&] {
     if (opening_project) {
@@ -356,7 +378,10 @@ if (workspace) {
         }
       }
     });
-    dialog->open();
+    // show(), not open(): open() makes the dialog window-modal, which macOS draws
+    // as a sheet fixed to the main window. New is a normal movable, resizable
+    // window that is modal the way Export and Settings are.
+    dialog->show();
   });
 }
 if (workspace) {
@@ -389,13 +414,29 @@ if (workspace) {
       return;
     begin_open_document(path, true);
   });
-  if (!recovery.entries().empty())
+  // Every autosave stays in the store; only one newer than the last clean exit is news.
+  if (const auto entry = recovery.unclean_entry(
+          bts::host_settings("Recovery")->value("dismissedNotice").toString()))
+  {
+    const auto key = bts::RecoveryStore::notice_key(*entry);
+    const auto when = QLocale::system().toString(QFileInfo(entry->path).lastModified(),
+                                                  QLocale::ShortFormat);
     workspace->append_console("Recovery snapshots available: File → Recover snapshot…");
+    workspace->show_notice(
+        "An unsaved project from " + when + " can be recovered.",
+        "Recover",
+        [recover] { recover->trigger(); },
+        "Discard",
+        "Hide this notice. The snapshot stays available under File > Recover snapshot…",
+        [key] { bts::host_settings("Recovery")->setValue("dismissedNotice", key); });
+  }
   menu->addSeparator();
   auto *save = menu->addAction("&Save");
+  save->setObjectName("saveProject");
   save->setShortcut(QKeySequence::Save);
   QObject::connect(save, &QAction::triggered, workspace, [&] { choose_save(false); });
   auto *save_as = menu->addAction("Save &As…");
+  save_as->setObjectName("saveProjectAs");
   save_as->setShortcut(QKeySequence::SaveAs);
   QObject::connect(save_as, &QAction::triggered, workspace, [&] { choose_save(true); });
 }
@@ -557,7 +598,7 @@ if (workspace) {
 }
 if (workspace) {
   auto *menu = workspace->findChild<QMenu *>("projectFileMenu");
-  auto *action = menu->addAction("Export Mesh…");
+  auto *action = menu->addAction("Export mesh…");
   action->setObjectName("exportMesh");
   QObject::connect(action, &QAction::triggered, workspace, [&] {
     if (!document) {
@@ -572,4 +613,53 @@ if (workspace) {
                               return host.prepare_mesh_export(*document, displaced, normals);
                             });
   });
+}
+if (workspace) {
+  // Final order of File and Edit. The actions are created above in several steps; they keep
+  // their objectNames and are only moved. Harness code finds them by name or by menu text.
+  const auto named = [&](const char *name) { return workspace->findChild<QAction *>(name); };
+  const auto reorder = [](QMenu *menu, const QList<QAction *> &order) {
+    const auto old = menu->actions();
+    for (auto *action : old)
+      menu->removeAction(action);
+    for (auto *action : old)
+      if (action->isSeparator())
+        delete action;
+    for (auto *action : order) {
+      if (action)
+        menu->addAction(action);
+      else
+        menu->addSeparator();
+    }
+  };
+  auto *file_menu = workspace->findChild<QMenu *>("projectFileMenu");
+  auto *import_menu = new QMenu("Import", file_menu);
+  import_menu->setObjectName("projectImportMenu");
+  for (const char *name : {"importBlendMaterialAction",
+                           "importNativeBlendMaterialAction",
+                           "browseBlendAssetLibraryAction",
+                           "browseBlendChannelLibraryAction"})
+    import_menu->addAction(named(name));
+  reorder(file_menu,
+          {named("newProject"),
+           named("openProject"),
+           named("recoverProject"),
+           nullptr,
+           named("saveProject"),
+           named("saveProjectAs"),
+           named("saveProjectTemplate"),
+           nullptr,
+           import_menu->menuAction(),
+           named("cancelNativeMaterialLoading"),
+           nullptr,
+           named("exportTextures"),
+           named("exportMesh"),
+           nullptr,
+           named("reassignTextureSets"),
+           named("projectConfiguration")});
+  reorder(workspace->findChild<QMenu *>("projectEditMenu"),
+          {named("undoDocument"),
+           named("redoDocument"),
+           nullptr,
+           named("shelfPreferencesAction")});
 }

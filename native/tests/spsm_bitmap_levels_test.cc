@@ -133,7 +133,7 @@ PreparedSpsm joint_prepare(Builder &b, const s::Archive &image, unsigned mode = 
   }
   if (mode == 7) {
     const auto id = p.nodes.size();
-    p.nodes.push_back({18, 0, 1, s::Blob{0, 1}});
+    p.nodes.push_back({18, 0, 1, s::Opaque64{1}});
     std::get<s::Object>(p.nodes.at(levels).value).fields.push_back({"selection", id});
   }
   return prepare_spsm_material(sem::inspect_archive(std::move(a)));

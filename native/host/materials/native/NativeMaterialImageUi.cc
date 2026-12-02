@@ -184,7 +184,7 @@ void NativeMaterialImageUi::choose(const NativeImageBinding &binding,
     shelf_ = Pending{std::move(request), *target};
     if (owner_)
       owner_->setProperty("nativeImageLoading", true);
-    panel_->set_busy(true, "Choose a texture from the Shelf");
+    panel_->set_busy(true, "Choose a texture from Assets");
     if (hooks_.shelf)
       hooks_.shelf();
     return;
@@ -219,7 +219,7 @@ bool NativeMaterialImageUi::consume_shelf(const StudioAsset &asset)
     if (!shelf_->target.current())
       throw std::runtime_error("Native image target changed; choose the image slot again");
     if (!asset.usages.contains("texture"))
-      throw std::invalid_argument("Choose an image texture from the Shelf");
+      throw std::invalid_argument("Choose an image texture from Assets");
     auto pending = std::move(*shelf_);
     shelf_.reset();
     pending.request.replacement = asset;

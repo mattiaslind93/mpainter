@@ -33,7 +33,7 @@ class FilterPanel final : public QWidget {
     resource_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     auto *menu = new QMenu(resource_);
     resource_->setMenu(menu);
-    const std::array<const char *, 11> labels{"No filter selected",
+    const std::array<const char *, 12> labels{"No filter selected",
                                               "Invert",
                                               "Clamp",
                                               "Posterize",
@@ -43,7 +43,8 @@ class FilterPanel final : public QWidget {
                                               "Blur",
                                               "Sharpen",
                                               "Native Warp",
-                                              "Native Slope Blur"},
+                                              "Native Slope Blur",
+                                              "Outline"},
         names{"filterNone",
               "filterInvert",
               "filterClamp",
@@ -54,8 +55,9 @@ class FilterPanel final : public QWidget {
               "filterBlur",
               "filterSharpen",
               "filterWarp",
-              "filterSlopeBlur"};
-    for (int i = 0; i < 11; ++i) {
+              "filterSlopeBlur",
+              "filterOutline"};
+    for (int i = 0; i < int(labels.size()); ++i) {
       auto *action = menu->addAction(labels[i]);
       action->setObjectName(names[i]);
       connect(action, &QAction::triggered, this, [this, i] {
@@ -102,6 +104,9 @@ class FilterPanel final : public QWidget {
     steps_ = new QSpinBox(controls_);
     steps_->setObjectName("filterSteps");
     steps_->setRange(2, 64);
+    // The native step buttons drew two empty bevelled boxes over the field's right
+    // edge; the number fields have none (wheel, drag and keys still step).
+    steps_->setButtonSymbols(QAbstractSpinBox::NoButtons);
     steps_label_ = new QLabel("Levels", controls_);
     form->addRow(steps_label_, steps_);
     const auto decimal = [&](const char *name, double low, double high) {
@@ -137,6 +142,7 @@ class FilterPanel final : public QWidget {
     radius_ = new QSpinBox(controls_);
     radius_->setObjectName("filterRadius");
     radius_->setRange(1, 4);
+    radius_->setButtonSymbols(QAbstractSpinBox::NoButtons);
     radius_label_ = new QLabel("Radius", controls_);
     form->addRow(radius_label_, radius_);
     opacity_ = new bts::NumericSpinBox(controls_);
