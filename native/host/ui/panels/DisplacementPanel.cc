@@ -20,7 +20,8 @@ DisplacementPanel::DisplacementPanel(QWidget *parent) : QWidget(parent)
   channel_ = new QCheckBox("Displacement channel", this);
   channel_->setObjectName("displacementChannel");
   layout->addWidget(channel_);
-  enabled_ = new QCheckBox("Displacement & Tessellation — Enable", this);
+  // "&&": a single "&" is a mnemonic marker and drew "Displacement _Tessellation".
+  enabled_ = new QCheckBox("Displacement && Tessellation — Enable", this);
   enabled_->setObjectName("displacementEnabled");
   layout->addWidget(enabled_);
   fields_ = new QWidget(this);
