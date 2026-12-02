@@ -531,6 +531,7 @@ for (const auto &[field, slider] : channel_rows) {
 // every row. docs/design/ui.md §5.3, §7.4.
 row_groups.insert(row_groups.end(), {metallic_row_, roughness_row_, bump_editor});
 align_property_rows(row_groups, 28);
+property_grid->refresh();
 // The rows not built as value-line widgets yet keep a label at least as wide
 // as that column. Their value line is a bare layout the pass cannot see.
 {

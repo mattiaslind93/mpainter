@@ -25,6 +25,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSplitter>
 #include <QTabWidget>
 #include <QTimer>
 #include <cstdio>
@@ -59,8 +60,26 @@ class UiTourDemo final : public QObject {
       qFatal("UI tour control missing: %s", name);
     return value;
   }
+  // BTS_UI_TOUR_INSPECTOR_WIDTH=<px> sets the right inspector's width before every shot.
+  void apply_inspector_width()
+  {
+    bool ok = false;
+    const int width = qEnvironmentVariableIntValue("BTS_UI_TOUR_INSPECTOR_WIDTH", &ok);
+    if (!ok || width <= 0)
+      return;
+    auto *splitter = w->findChild<QSplitter *>("workspaceSplitter");
+    if (!splitter || splitter->count() < 2)
+      return;
+    // The inspector is the last pane; the first pane gives or takes the difference.
+    QList<int> sizes = splitter->sizes();
+    const int delta = width - sizes.back();
+    sizes.back() = width;
+    sizes.front() = std::max(0, sizes.front() - delta);
+    splitter->setSizes(sizes);
+  }
   void save(QWidget *widget, const QString &name)
   {
+    apply_inspector_width();
     // On a real screen, hold a window still so an outside tool can photograph
     // it with its title bar (BTS_UI_TOUR_WINDOW_SHOT=1, never set offscreen).
     if (widget->isWindow() && qEnvironmentVariableIsSet("BTS_UI_TOUR_WINDOW_SHOT")) {

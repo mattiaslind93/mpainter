@@ -40,7 +40,8 @@ const auto content_line = [&](QWidget *widget) {
   layout->setContentsMargins(g::kRowInset, 0, 0, 0);
   layout->setSpacing(0);
   widget->setParent(line);
-  widget->setFixedWidth(g::kContentWidth);
+  widget->setFixedWidth(g::kContentWidth);  // the minimum; PropertyGrid widens it
+  widget->setProperty("propertyContent", true);
   layout->addWidget(widget);
   layout->addStretch(1);
   return line;
@@ -434,5 +435,6 @@ std::vector<QWidget *> row_groups{brush_controls_};
 for (auto *section : property_sections_)
   row_groups.push_back(section->content());
 align_property_rows(row_groups, 28);
+property_grid->refresh();
 material_layout->addWidget(brush_controls_);
 brush_controls_->hide();

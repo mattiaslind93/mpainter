@@ -37,6 +37,7 @@
 #include "LayerStackList.hh"
 #include "BugReportDialog.hh"
 #include "ImageDropFilter.hh"
+#include "PropertyGrid.hh"
 #include "PropertySection.hh"
 #include "Glyph.hh"
 #include "ToolbarCombo.hh"
@@ -259,6 +260,8 @@ void align_property_rows(const std::vector<QWidget *> &groups, int trailing_widt
       // inside the overlay scrollbar's clearance.
       layout->setContentsMargins(g::kRowInset, 0, 0, 0);
       layout->setSpacing(g::kButtonGap);
+      // The minimum width; PropertyGrid (a Resize filter on the viewport) sets the
+      // field's real width from theme::grid::responsive().
       value->setFixedWidth(g::kFieldWidth);
       if (qobject_cast<QComboBox *>(value) || qobject_cast<QLineEdit *>(value))
         value->setFixedHeight(g::kControlH);

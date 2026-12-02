@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Theme.hh"
+#include "PropertyGrid.hh"
 #include "SliderHitArea.hh"
 #include "FillGradient.hh"
 #include "LevelsRampEditor.hh"
@@ -21,11 +22,15 @@
 #include <QRadioButton>
 #include <QToolButton>
 #include <QGridLayout>
+#include <QHBoxLayout>
+#include <QSpinBox>
+#include <QVBoxLayout>
 #include <QActionGroup>
 #include <QStyleOptionButton>
 #include <QPainter>
 #include <QStyleOptionMenuItem>
 #include <cassert>
+#include <cstdio>
 static void dropdown_pixels(QApplication &app)
 {
   for (int delegate = 0; delegate < 3; ++delegate)
@@ -214,6 +219,106 @@ static void indicator_gallery(QApplication &app)
   if (!screenshot.isEmpty())
     assert(gallery.grab().save(screenshot));
 }
+// theme::grid::responsive(): today's constants at the minimum, a 4 px grid
+// everywhere, never backwards, capped, and the button column fits.
+static void responsive_metrics()
+{
+  namespace g = bts::theme::grid;
+  const auto minimum = g::responsive(g::kMinPanelWidth);
+  assert(minimum.label_left == 12 && minimum.label_width == 84 && minimum.field_left == 100 &&
+         minimum.field_width == 148 && minimum.button_left == 252 && minimum.line_right == 280 &&
+         minimum.content_width == g::kContentWidth && minimum.padding == 0);
+  // Narrower than the minimum is the minimum.
+  assert(g::responsive(200).field_width == 148 && g::responsive(0).label_left == 12);
+  g::Responsive before = minimum;
+  for (int width = g::kMinPanelWidth; width <= 1400; ++width) {
+    const auto m = g::responsive(width);
+    for (int value : {m.padding, m.label_left, m.label_width, m.field_left, m.field_width,
+                      m.button_left, m.line_right, m.content_width})
+      assert(value % g::kGrid == 0);
+    assert(m.padding >= before.padding && m.label_left >= before.label_left &&
+           m.label_width >= before.label_width && m.field_left >= before.field_left &&
+           m.field_width >= before.field_width && m.line_right >= before.line_right);
+    assert(m.padding <= g::kPaddingMax && m.field_width <= g::kFieldMax);
+    assert(m.line_right >= m.field_left + m.field_width + g::kButtonGap + g::kButtonSize);
+    assert(m.trailing >= 0 && m.line_right + m.trailing == width);
+    before = m;
+  }
+  // Padding grows 4 px per 32 px, and stops at the cap.
+  assert(g::responsive(g::kMinPanelWidth + 31).padding == 0);
+  assert(g::responsive(g::kMinPanelWidth + 32).padding == 4);
+  assert(g::responsive(g::kMinPanelWidth + 128).padding == g::kPaddingMax);
+  assert(g::responsive(2000).padding == g::kPaddingMax);
+  assert(g::responsive(2000).field_width == g::kFieldMax);
+  // A wide label widens the label column for every row.
+  assert(g::responsive(g::kMinPanelWidth, 100).field_left == 12 + 100 + 4);
+  for (int width : {334, 450, 668})
+    std::printf("responsive %d: pad %d label_left %d field_left %d field %d trailing %d\n", width,
+                g::responsive(width).padding, g::responsive(width).label_left,
+                g::responsive(width).field_left, g::responsive(width).field_width,
+                g::responsive(width).trailing);
+}
+
+// Two Properties-like rows in a scroll area under PropertyGrid: at 334 px the
+// columns are today's, at 668 px the field and the padding have grown, and the
+// label edge and the field edge are one line down both rows.
+static void responsive_rows(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  QScrollArea scroll;
+  scroll.setFrameShape(QFrame::NoFrame);
+  scroll.setWidgetResizable(true);
+  scroll.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  scroll.setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  auto *panel = new QWidget;
+  auto *column = new QVBoxLayout(panel);
+  column->setContentsMargins(8, 8, bts::theme::OverlayScrollPx, 8);
+  column->setSpacing(g::kRowGap);
+  QSpinBox *fields[2];
+  QLabel *labels[2];
+  for (int i = 0; i < 2; ++i) {
+    auto *line = new QWidget(panel);
+    auto *layout = new QHBoxLayout(line);
+    layout->setContentsMargins(g::kRowInset, 0, 0, 0);
+    layout->setSpacing(g::kButtonGap);
+    labels[i] = new QLabel(i ? "Spacing" : "Size", line);
+    labels[i]->setFixedWidth(g::kLabelWidth);
+    fields[i] = new QSpinBox(line);
+    fields[i]->setFixedWidth(g::kFieldWidth);
+    layout->addWidget(labels[i]);
+    layout->addWidget(fields[i]);
+    layout->addStretch(1);
+    line->setProperty("propertyGrid", true);
+    column->addWidget(line);
+  }
+  column->addStretch(1);
+  scroll.setWidget(panel);
+  bts::PropertyGrid grid(&scroll, panel);
+  const auto place = [&](QWidget *widget) { return widget->mapTo(panel, QPoint(0, 0)).x(); };
+  scroll.resize(g::kMinPanelWidth, 300);
+  scroll.show();
+  app.processEvents();
+  assert(scroll.viewport()->width() == g::kMinPanelWidth);
+  assert(place(labels[0]) == 12 && place(fields[0]) == 100 && fields[0]->width() == 148);
+  const int narrow_field = fields[0]->width();
+  const int narrow_label = place(labels[0]);
+  scroll.resize(668, 300);
+  app.processEvents();
+  const auto wide = g::responsive(scroll.viewport()->width());
+  assert(scroll.viewport()->width() == 668 && wide.padding > 0);
+  assert(fields[0]->width() == wide.field_width && fields[0]->width() > narrow_field);
+  assert(place(labels[0]) == wide.label_left && place(labels[0]) > narrow_label);
+  assert(place(fields[0]) == wide.field_left);
+  for (int i = 1; i < 2; ++i) {
+    assert(place(labels[i]) == place(labels[0]));
+    assert(place(fields[i]) == place(fields[0]) && fields[i]->width() == fields[0]->width());
+  }
+  // And back: the grid returns to the minimum, nothing stays stretched.
+  scroll.resize(g::kMinPanelWidth, 300);
+  app.processEvents();
+  assert(place(labels[1]) == 12 && place(fields[1]) == 100 && fields[1]->width() == 148);
+}
+
 int main(int argc, char **argv)
 {
   QApplication app(argc, argv);
@@ -221,6 +326,8 @@ int main(int argc, char **argv)
   dropdown_pixels(app);
   indicator_pixels(app);
   indicator_gallery(app);
+  responsive_metrics();
+  responsive_rows(app);
   assert(!app.styleSheet().contains('@'));
   assert(app.palette().color(QPalette::Accent) == QColor(bts::theme::Accent));
   assert(app.palette().color(QPalette::Disabled, QPalette::Text) == QColor(bts::theme::Disabled));

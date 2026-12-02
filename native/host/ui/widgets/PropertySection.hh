@@ -79,6 +79,15 @@ class PropertySectionClip final : public QWidget {
 class PropertySectionHeading final : public QToolButton {
  public:
   using QToolButton::QToolButton;
+  // The content column's width, label edge to field edge. The hairline and the
+  // chevron follow it when the panel is wider than its minimum.
+  void set_content_width(int width)
+  {
+    if (width == content_width_)
+      return;
+    content_width_ = width;
+    update();
+  }
 
  protected:
   void paintEvent(QPaintEvent *) override
@@ -98,14 +107,13 @@ class PropertySectionHeading final : public QToolButton {
     // The hairline spans the content column, label edge to the end of the
     // button column (C-P2-23). x 0 here is the panel margin, kPanelInset.
     const int line_left = g::kRowInset;
-    const int line_right = line_left + g::kFieldLeft + g::kFieldWidth + g::kButtonGap +
-                           g::kButtonSize - g::kLabelLeft;
+    const int line_right = line_left + content_width_ + g::kButtonGap + g::kButtonSize;
     painter.fillRect(QRect(line_left, height() - g::kBorder, line_right - line_left, g::kBorder),
                      QColor(lit ? theme::LineStrong : theme::Border));
     painter.setPen(ink);
     painter.drawText(band.adjusted(g::kRowInset, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, text());
     const double cx = std::min<double>(
-        g::kFieldLeft + g::kFieldWidth + g::kButtonGap + g::kButtonSize / 2.0 - g::kPanelInset,
+        g::kRowInset + content_width_ + g::kButtonGap + g::kButtonSize / 2.0,
         width() - g::kButtonSize / 2.0);
     const double cy = band.center().y() + .5;
     QPainterPath chevron;
@@ -122,6 +130,9 @@ class PropertySectionHeading final : public QToolButton {
     painter.setRenderHint(QPainter::Antialiasing);
     painter.fillPath(chevron, ink);
   }
+
+ private:
+  int content_width_ = theme::grid::kContentWidth;
 };
 
 class PropertySection final : public QWidget {
@@ -214,6 +225,11 @@ class PropertySection final : public QWidget {
   {
     return heading_->isChecked();
   }
+  // Called by PropertyGrid when the panel's width changes.
+  void set_content_width(int width)
+  {
+    heading_->set_content_width(width);
+  }
 
  private:
   // Restoring a remembered fold at startup must not animate; only a click does.
@@ -290,7 +306,7 @@ class PropertySection final : public QWidget {
   static constexpr int FoldMilliseconds = 220;
   QPointer<QScrollArea> scroll_;
   int heading_y_ = 0;
-  QToolButton *heading_ = nullptr;
+  PropertySectionHeading *heading_ = nullptr;
   PropertySectionClip *content_ = nullptr;
   QVBoxLayout *content_layout_ = nullptr;
   QPropertyAnimation *fold_ = nullptr;

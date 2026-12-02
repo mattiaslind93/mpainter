@@ -205,6 +205,61 @@ static_assert(kLabelLeft % kGrid == 0 && kFieldLeft % kGrid == 0 && kFieldWidth 
               kButtonSize % kGrid == 0 && kButtonGap % kGrid == 0 && kControlH % kGrid == 0 &&
               kRowGap % kGrid == 0 && kSectionGap % kGrid == 0,
               "the property grid is a 4 px grid");
+// The grid when the panel is wider than its minimum. At kMinPanelWidth (the
+// Properties scroll viewport at the default 374 px inspector) every value is the
+// constant above. Wider, the side padding grows 4 px per kPaddingSpan of extra
+// width up to kPaddingMax, the label column 4 px per kLabelSpan up to
+// kLabelGrowMax, and the field takes three of every four extra pixels up to
+// kFieldMax; what is left over is trailing space after the button column.
+// Everything is a multiple of 4 and every member is non-decreasing in the width,
+// so a drag of the splitter never moves a column backwards. x is measured from
+// the panel's left edge, like kLabelLeft.
+inline constexpr int kMinPanelWidth = 334;
+inline constexpr int kPaddingSpan = 32;
+inline constexpr int kPaddingMax = 16;
+inline constexpr int kLabelSpan = 64;
+inline constexpr int kLabelGrowMax = 16;
+inline constexpr int kFieldMax = 360;
+struct Responsive {
+  int padding;        // growth of the label inset and of the right margin
+  int label_left;     // x of the labels, kLabelLeft + padding
+  int label_width;    // label column, at least kLabelWidth
+  int field_left;     // x of the field column
+  int field_width;    // kFieldWidth up to kFieldMax
+  int button_left;    // x of the 28 px button column
+  int line_right;     // x just past the button column: where dividers end
+  int trailing;       // width - line_right
+  int content_width;  // label edge to field edge: preview, Save, hints
+};
+// min_label_width is the widest label in the panel; a label wider than the
+// grid's column widens the column for every row alike.
+constexpr Responsive responsive(int available_width, int min_label_width = kLabelWidth)
+{
+  const int width = available_width > kMinPanelWidth ? available_width : kMinPanelWidth;
+  const int extra = width - kMinPanelWidth;
+  const int pad_steps = extra / kPaddingSpan;
+  const int label_steps = extra / kLabelSpan;
+  Responsive r{};
+  r.padding = kGrid * (pad_steps < kPaddingMax / kGrid ? pad_steps : kPaddingMax / kGrid);
+  const int base_label = min_label_width > kLabelWidth ? min_label_width : kLabelWidth;
+  const int label_grow =
+      kGrid * (label_steps < kLabelGrowMax / kGrid ? label_steps : kLabelGrowMax / kGrid);
+  r.label_left = kLabelLeft + r.padding;
+  r.label_width = (base_label + kGrid - 1) / kGrid * kGrid + label_grow;
+  r.field_left = r.label_left + r.label_width + kButtonGap;
+  const int field = kFieldWidth + kGrid * (3 * extra / 16);
+  r.field_width = field < kFieldMax ? field : kFieldMax;
+  r.button_left = r.field_left + r.field_width + kButtonGap;
+  r.line_right = r.button_left + kButtonSize;
+  r.trailing = width - r.line_right;
+  r.content_width = r.label_width + kButtonGap + r.field_width;
+  return r;
+}
+static_assert(responsive(kMinPanelWidth).label_left == kLabelLeft &&
+              responsive(kMinPanelWidth).field_left == kFieldLeft &&
+              responsive(kMinPanelWidth).field_width == kFieldWidth &&
+              responsive(kMinPanelWidth).content_width == kContentWidth,
+              "the minimum width is today's grid");
 // Qt centres a control's text on its line box, and on our fonts that leaves
 // the odd pixel above the digits when the spare height is odd: 10 px above and
 // 9 below in a 28 px field. The grid wants the odd pixel below (Critiquito

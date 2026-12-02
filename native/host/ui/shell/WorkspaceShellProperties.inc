@@ -66,6 +66,10 @@ material_layout->setAlignment(Qt::AlignTop);
 // reflows the column either. The handle's own inset is the gap to the fields.
 material_layout->setContentsMargins(8, 8, bts::theme::OverlayScrollPx, 8);
 material_layout->setSpacing(6);
+// Wider panel, wider fields and more padding (theme::grid::responsive). It reads the
+// margins above as the minimum, and runs again on every width change of the viewport.
+properties_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+auto *property_grid = new bts::PropertyGrid(properties_scroll, material);
 auto *material_label = new SentenceCaseLabel("MATERIAL", material);
 material_label->setObjectName("sectionTitle");
 // Start on the labels' line (x 12), not on the panel margin (C-P2-24).

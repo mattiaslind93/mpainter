@@ -331,6 +331,13 @@ legitimate values. Anything else is a mistake.
   at the same x. Across sections the width may differ; within one it may not.
 - Numeric fields are right-aligned; text fields are left-aligned.
 - A row of controls shares one baseline and one height.
+- The Properties grid is responsive. At the minimum panel width (334 px) it is
+  label 12, field 100-247, button 252-279. Wider, `theme::grid::responsive()`
+  grows the side padding 4 px per 32 px of extra width (up to +16 px), the label
+  column 4 px per 64 px (up to +16 px) and the field by three of every four extra
+  pixels (up to 360 px). Every column stays a multiple of 4 and is shared by all
+  rows and section headings. `PropertyGrid` (a Resize filter on the scroll
+  viewport) applies it; there is no polling.
 
 ### 5.4 Label placement
 
