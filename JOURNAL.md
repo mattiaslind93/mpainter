@@ -2,6 +2,14 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-02 UI round 3, fix round 9: Layers and Texture Sets on the columns (feat/ui-round2-clean-dark)
+
+- Layers rows keep the selection bar edge to edge, but the eye, thumbnail, name and the blend and opacity block follow label_left and line_right at every width; Base Color, Main and Blend materials are the flat 28 px field on the same lines, and Parameters / Export / Import sit on them. 58d561b, eadf8bf
+- Texture Sets: the heading, the list rows and Settings / Main shader sit on the columns; "Main shader" is 28 px and the list shows whole 36 px rows (at most six, then it scrolls); the settings below have one left and one right line, label+combo rows one field column, combos and +/- at 28 px. 5259f0f, b19a774
+- The side padding stops at +12 (label_left 12, 16, 20, 24). 5ecd102
+- "Displacement && Tessellation" no longer draws a mnemonic underscore. dedade4
+- A combo popup opens at the same place on every open. e29fca3
+
 ## 2026-12-01 UI round 2: clean-design dark, Turquoise accent (feat/ui-round2-clean-dark)
 
 - The neutrals follow clean-design's dark theme (canvas #1F2124, panels #26282C, paper #2A2D31, fields #303338, hairlines #3A3D42) with Turquoise #22947D as the one accent; headings are sentence case in a lighter turquoise (#4CC3A9, 6.8:1) with a hairline under them; helper text is #AEB2B9 (6.9:1, was 4.1:1). Radii 6/8/10/4 px; menus and tooltips are rounded and menus fade in over 110 ms. The 3D viewport keeps its colours. eab5817, aacd174, e30ede2

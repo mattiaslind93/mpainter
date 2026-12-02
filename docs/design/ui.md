@@ -342,6 +342,15 @@ legitimate values. Anything else is a mistake.
   and is shared by all rows, section headings, the brush preview and the hint
   text. `PropertyGrid` (a Resize filter on the scroll viewport) applies it;
   there is no polling.
+- Layers and Texture Sets use the same two lines, `label_left` and `line_right`
+  of `responsive()` for the pane's width. Selection bars run edge to edge; what a
+  row shows sits on the lines: Layers rows through `layer_row_insets()` (a resize
+  hook on the list viewport, zero inset at 296 px), Texture Sets rows and heading
+  through `WorkspaceShell::apply_texture_set_columns()`, the Texture Sets settings
+  through their two layout margins. Label+combo rows share one field column.
+  Combos and buttons outside the Properties grid are the flat 28 px field
+  (`theme::grid::flat_field()`, rule `[flatField="true"]`): Input fill, 1 px Border,
+  radius 6. A list row that holds a 28 px control is 36 px (`kListRowH`).
 
 ### 5.4 Label placement
 
