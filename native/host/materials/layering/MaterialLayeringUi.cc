@@ -2,6 +2,7 @@
 #include "MaterialLayeringUi.hh"
 #include "MaterialLayerUdim.hh"
 #include "FileDialogs.hh"
+#include "ResizeHook.hh"
 #include "Theme.hh"
 #include <QBoxLayout>
 #include <QComboBox>
@@ -21,10 +22,16 @@ MaterialLayeringUi::MaterialLayeringUi(QWidget &owner,
   bar_ = new QWidget(layers.parentWidget());
   bar_->setObjectName("materialLayeringControls");
   auto *layout = new QVBoxLayout(bar_);
-  // The Layers page has an 8 px margin: 4 here puts the left edge on label_left (12)
-  // and 8 on the right ends the bar on line_right (280) like the rows above it
-  // (C-P2-33). SidePadding adds the width's padding on both sides.
+  // The bar starts on label_left and ends on line_right at every width, like the rows
+  // above it (C-P2-33): the margins follow the page width through bar_sides().
   layout->setContentsMargins(4, 2, 8, 2);
+  if (auto *page = bar_->parentWidget()) {
+    new ResizeHook(page, [layout, page, &layers] {
+      const auto pm = layers.contentsMargins();
+      const auto sides = theme::grid::bar_sides(page->width(), pm.left(), pm.right());
+      layout->setContentsMargins(sides.left, 2, sides.right, 2);
+    });
+  }
   auto *line = new QHBoxLayout;
   stack_ = new QComboBox(bar_);
   theme::grid::flat_field(stack_);

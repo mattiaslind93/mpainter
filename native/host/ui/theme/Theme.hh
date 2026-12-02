@@ -291,6 +291,18 @@ constexpr Responsive responsive(int available_width, int min_label_width = kLabe
   r.content_width = r.label_width + kButtonGap + r.field_width;
   return r;
 }
+// Side margins for a bar that sits directly in a page `width` wide whose layout has
+// `page_left` and `page_right` margins: the bar's content starts on label_left and
+// ends on line_right, like the rows of Properties and the Layers list.
+struct BarSides {
+  int left;
+  int right;
+};
+constexpr BarSides bar_sides(int width, int page_left, int page_right)
+{
+  const Responsive m = responsive(width);
+  return {m.label_left - page_left, m.trailing - page_right};
+}
 static_assert(responsive(kMinPanelWidth).label_left == kLabelLeft &&
               responsive(kMinPanelWidth).field_left == kFieldLeft &&
               responsive(kMinPanelWidth).field_width == kFieldWidth &&

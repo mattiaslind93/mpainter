@@ -2,6 +2,7 @@
 #include "Theme.hh"
 #include "PropertyGrid.hh"
 #include "LayerRowLayout.hh"
+#include "MaskGeneratorPanel.hh"
 #include "SliderHitArea.hh"
 #include "FillGradient.hh"
 #include "LevelsRampEditor.hh"
@@ -805,10 +806,107 @@ static void flat_field_heights(QApplication &app)
   for (auto *widget : fields)
     assert(widget->height() == g::kControlH);
 }
+// The Layers tab's Base Color / Main combos and Blend materials button start on
+// label_left and end on line_right at every width, the same edges the layer rows use.
+static void layers_bar_edges(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  for (int width : {296, 328, 360, 392, 424, 444, 592, 720}) {
+    QWidget page;
+    auto *column = new QVBoxLayout(&page);
+    column->setContentsMargins(8, 8, 8, 8);
+    auto *bar = new QWidget(&page);
+    auto *layout = new QVBoxLayout(bar);
+    const auto sides = g::bar_sides(width, 8, 8);
+    layout->setContentsMargins(sides.left, 2, sides.right, 2);
+    auto *combo = new QComboBox(bar);
+    combo->addItem("Main");
+    layout->addWidget(combo);
+    auto *button = new QToolButton(bar);
+    button->setText("Blend materials");
+    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    layout->addWidget(button);
+    column->addWidget(bar);
+    page.resize(width, 200);
+    page.show();
+    app.processEvents();
+    const auto m = g::responsive(width);
+    const int combo_right = combo->mapTo(&page, QPoint(0, 0)).x() + combo->width();
+    const int button_right = button->mapTo(&page, QPoint(0, 0)).x() + button->width();
+    std::printf("layers bar %d: combo %d..%d button right %d (label_left %d line_right %d)\n",
+                width, combo->mapTo(&page, QPoint(0, 0)).x(), combo_right, button_right,
+                m.label_left, m.line_right);
+    assert(combo->mapTo(&page, QPoint(0, 0)).x() == m.label_left);
+    assert(combo_right == m.line_right && "Layers combo ends on line_right");
+    assert(button_right == m.line_right && "Blend materials ends on line_right");
+  }
+}
+
+// The panel header uses four anchor queries of TextureDocument; the document is not part of
+// this test program, and a set without anchors answers them with nothing.
+namespace bts {
+std::vector<MaskAnchorInfo> TextureDocument::mask_anchors(const TextureSet &)
+{
+  return {};
+}
+std::optional<MaskAnchorInfo> TextureDocument::anchor_point(const TextureSet &, const QUuid &)
+{
+  return std::nullopt;
+}
+QString TextureDocument::anchor_reference_problem(const TextureSet &, const QUuid &,
+                                                  const AnchorReference &)
+{
+  return {};
+}
+QString TextureDocument::mask_effect_anchor_reference_problem(
+    const TextureSet &, const QUuid &, const QUuid &, const AnchorReference &)
+{
+  return {};
+}
+}  // namespace bts
+
+// The generator panel hosted in Properties fits the narrowest column (296 - 8 - overlay
+// scroll bar): a wider minimum clips its right edge under the scroll viewport.
+static void mask_generator_min_width(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  QScrollArea scroll;
+  scroll.setFrameShape(QFrame::NoFrame);
+  scroll.setWidgetResizable(true);
+  scroll.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  auto *content = new QWidget;
+  auto *column = new QVBoxLayout(content);
+  column->setContentsMargins(8, 8, bts::theme::OverlayScrollPx, 8);
+  auto *panel = new bts::MaskGeneratorPanel(content);
+  bts::PropertyGrid::mark_panel(panel);
+  column->addWidget(panel);
+  column->addStretch(1);
+  scroll.setWidget(content);
+  bts::PropertyGrid grid(&scroll, content);
+  scroll.resize(g::kMinPanelWidth, 600);
+  scroll.show();
+  app.processEvents();
+  const int limit = g::kMinPanelWidth - 8 - bts::theme::OverlayScrollPx;
+  bts::TextureSet set;
+  for (int generator = 1; generator < int(bts::mask_generator_names.size()); ++generator) {
+    bts::MaskEffect effect;
+    effect.generator = generator;
+    panel->synchronize(&set, &effect, 0);
+    app.processEvents();
+    std::printf("mask generator %d minimum width %d, width %d (limit %d)\n", generator,
+                panel->minimumSizeHint().width(), panel->width(), limit);
+    std::fflush(stdout);
+    assert(panel->minimumSizeHint().width() <= limit && "generator panel fits the narrowest column");
+    assert(content->width() == scroll.viewport()->width() && "Properties does not scroll sideways");
+  }
+}
+
 int main(int argc, char **argv)
 {
   QApplication app(argc, argv);
   bts::theme::apply(app);
+  layers_bar_edges(app);
+  mask_generator_min_width(app);
   dropdown_pixels(app);
   indicator_pixels(app);
   indicator_gallery(app);

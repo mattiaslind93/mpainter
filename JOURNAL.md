@@ -2,6 +2,11 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-02 UI round 3, fix round 20: Layers tab right edge, MaskGenerator minimum width (feat/ui-round2-clean-dark)
+
+- Layers tab: the Base Color / Main combos and Blend materials ended 4 px short at 328/360/392 and 52 px too wide at 720. Cause: the bar's margins were a fixed (4, 8) plus SidePadding's padding on both sides, but line_right has its own trailing (16, 16, 20, 24, 28, 28, 28, 80 px), which stops growing with the padding at the field cap. `theme::grid::bar_sides(width, page_left, page_right)` now gives the bar margins from `responsive()` (label_left and trailing); `MaterialLayeringUi` sets them from a resize hook on the Layers page, and the bar is no longer added to SidePadding. New check `layers_bar_edges` in theme_test.cc asserts combo and button end on line_right and start on label_left at 296..720. bt.sh: exit=0. Not verified in the running app.
+- MaskGenerator at 296: with Light direction (world) the panel's minimum width was 284 against a 278 px column, so 6 px were clipped. The three light fields now have an Ignored horizontal policy (minimum 56 px, stretch 1) and give the width back; the panel's minimum is 255. New check `mask_generator_min_width` hosts the panel in a PropertyGrid scroll area at 296 for every generator and asserts minimumSizeHint <= 278 and no sideways scrolling. The test stubs four TextureDocument anchor queries. bt.sh: exit=0. Not verified in the running app.
+
 ## 2026-12-02 UI round 3, fix round 19: marked panels capped at their unwrapped height (feat/ui-round2-clean-dark)
 
 - `hosted_panel_height_for_width` failed (field_min 248, width 284: panel 130 px tall, rows need 222). Cause was in the product: FilterPanel, AnchorPanel and MaskFillPanel are vertically Maximum, and Qt caps a Maximum widget at its sizeHint, the unwrapped height. `PropertyGrid::mark_panel` now switches a Maximum panel to Preferred so the column can give it its heightForWidth. The test was right and is unchanged. Verified by bt.sh both: theme-tests exit=0. Not verified in the running app.

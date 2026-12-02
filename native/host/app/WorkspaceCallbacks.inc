@@ -4586,12 +4586,6 @@ if (use_workspace) {
       throw std::logic_error("Layers has no owned box layout");
     material_layering_ui = std::make_unique<bts::MaterialLayeringUi>(
         *workspace, *layout, std::move(hooks));
-    if (auto *bar = workspace->layer_stack()->parentWidget()->findChild<QWidget *>(
-            "materialLayeringControls");
-        bar && workspace->layers_side_padding()) {
-      workspace->layers_side_padding()->add(bar->layout());
-      workspace->layers_side_padding()->apply();
-    }
   }
 
   {

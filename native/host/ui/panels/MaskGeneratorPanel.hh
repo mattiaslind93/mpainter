@@ -159,7 +159,11 @@ class MaskGeneratorPanel final : public QWidget {
       direction->addWidget(new QLabel(axes[c], light_));
       light_components_[c] = spin(
           (QString("generatorLight") + axes[c]).toLatin1().constData(), -1, 1, .1, 3);
-      direction->addWidget(light_components_[c]);
+      // The three fields give a few px at the narrowest column instead of widening the
+      // panel past it (the right edge was clipped by 6 px at 296).
+      light_components_[c]->setMinimumWidth(56);
+      light_components_[c]->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+      direction->addWidget(light_components_[c], 1);
       connect(light_components_[c], &QDoubleSpinBox::valueChanged, this, [this, c](double value) {
         auto e = effect_;
         e.light_direction[c] = float(value);
