@@ -652,21 +652,45 @@ class UiTourDemo final : public QObject {
       auto *settings = w->findChild<QScrollArea *>("textureSetSettingsScroll");
       if (page && settings && settings->widget()) {
         const QSize old = page->size();
-        int extra = 0;
+        auto *splitter = qobject_cast<QSplitter *>(page);
+        auto *list_panel = w->findChild<QWidget *>("textureSetPanel");
+        int need = 0;
         if (QLayout *layout = settings->widget()->layout()) {
           layout->activate();
-          const int need = std::max(layout->hasHeightForWidth() ?
-                                        layout->totalHeightForWidth(settings->viewport()->width()) :
-                                        layout->sizeHint().height(),
-                                    layout->minimumSize().height());
-          extra = std::max(0, need - settings->viewport()->height());
+          need = std::max(layout->hasHeightForWidth() ?
+                              layout->totalHeightForWidth(settings->viewport()->width()) :
+                              layout->sizeHint().height(),
+                          layout->minimumSize().height());
         }
-        save_quiet("texture-sets-full", [page, extra, old] {
-          page->resize(old.width(), old.height() + extra);
+        // The scroll area's own frame and scrollbar chrome around its viewport.
+        const int chrome = std::max(0, settings->height() - settings->viewport()->height());
+        const int list_height = list_panel ? std::max(list_panel->minimumHeight(), list_panel->height()) : 0;
+        const QList<int> old_sizes = splitter ? splitter->sizes() : QList<int>();
+        save_quiet("texture-sets-full", [page, splitter, list_height, need, chrome, old, old_sizes] {
+          int target = old.height();
+          if (splitter && splitter->count() >= 2 && need > 0) {
+            // Pane 0 stays at the fitted list height; pane 1 holds all settings content.
+            target = list_height + splitter->handleWidth() + need + chrome;
+            page->resize(old.width(), std::max(old.height(), target));
+            if (page->layout())
+              page->layout()->activate();
+            QList<int> sizes = splitter->sizes();
+            sizes[0] = list_height;
+            sizes[1] = need + chrome;
+            for (int i = 2; i < sizes.size(); ++i)
+              sizes[i] = 0;
+            splitter->setSizes(sizes);
+            page->resize(old.width(), list_height + splitter->handleWidth() + need + chrome);
+          }
+          else {
+            page->resize(old.width(), old.height() + need);
+          }
           if (page->layout())
             page->layout()->activate();
           const QPixmap picture = page->grab();
           page->resize(old);
+          if (splitter && !old_sizes.isEmpty())
+            splitter->setSizes(old_sizes);
           return picture;
         });
         settle(50);

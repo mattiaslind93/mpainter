@@ -2,6 +2,10 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-02 UI round 3, fix round 25: texture-sets-full tour grab (feat/ui-round2-clean-dark, uncommitted)
+
+- The Texture Sets list fit (C-P2-35) is unchanged. The tour shot now sizes the Texture Sets splitter so pane 0 stays at the fitted `textureSetPanel` height and pane 1 gets the full settings content (`UiTourDemo.hh`). The previous grab grew the page and left the 97 px list in the middle of a 1900 px empty frame, with Size/Displacement/AO missing. Not verified in a shot.
+
 ## 2026-12-02 UI round 3, fix round 24: Displacement field cap, hosted panel shots (feat/ui-round2-clean-dark, uncommitted)
 
 - C-P3-34: the Displacement form (QFormLayout, no row widget per field) now gets the AO-mixing cap. `theme::grid::cap_fields()` limits growing combos, spin boxes and line edits to `field_width` (at most 480); fixed-width columns (min == max, the 74 px precision columns) are skipped. `apply_settings_columns` calls it for any settingsLabel whose parent holds a QFormLayout. `form_fields_capped` in the theme test checks 296, 444, 720 and 1200 on a mimic form, not the real panel or shell. Not verified in the app.
