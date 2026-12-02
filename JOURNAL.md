@@ -2,6 +2,13 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-02 UI round 3, fix round 16: Texture Sets insets, Warp at 296, Alpha clear button (feat/ui-round2-clean-dark)
+
+- Texture Sets rows: the checkbox and "Main shader" sit on label_left / line_right. Cause: the theme's `QListWidget::item` has a 1 px border and 4 px padding, and the index widget is placed inside that, so the content was 5 px in on top of the row layout's margins. `QListWidget#textureSets::item` now has no padding or border. Not verified in the running app. 856e8fa
+- "Add or remove channels…" is Expanding and spans label_left..line_right (was left-aligned at its text width). Restore defaults and Bake mesh maps already spanned. Not verified in the running app. 72ef513
+- Warp at 296: `PropertySectionClip` is vertically Fixed and only reported the unwrapped sizeHint, so rows that QFormLayout wrapped (Split at U / V, Grid color) were drawn over the next row. It now answers hasHeightForWidth/heightForWidth like `DisclosureClip`. Not verified in the running app.
+- Alpha: the square beside "Shape" is the "×" clear button (24 px wide, 12 px side padding from the QPushButton rule left no room for the glyph). It is now a 28 px flat field with no padding. Not verified in the running app.
+
 ## 2026-12-02 UI round 3, fix round 12: control heights, Texture Sets right edge, clipping at 296 (feat/ui-round2-clean-dark)
 
 - Combos, line edits, spin boxes and buttons in the Layers top block and the Texture Sets tab are 28 px. Root cause: a stylesheet rule with min-height or max-height makes QStyleSheetStyle::setGeometry() call setMinimumHeight/setMaximumHeight at polish, so the theme's `min-height: 20px` replaced the minimum that `setFixedHeight(28)` had set and a Fixed-policy combo fell back to its 22 px size hint. The `[flatField]` rule now says min-height and max-height 26 px (+ 1 px border each side) and covers all five control types. Displacement fields, channel names, Settings and Main shader use `flat_field()`. 1188a03

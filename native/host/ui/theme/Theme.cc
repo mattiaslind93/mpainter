@@ -820,6 +820,7 @@ void apply(QApplication &app)
   /* The theme's min-height (20 px of content, plus padding and border) beat a
      control's own fixed height, so Save brush preset was 30 px and the toolbar
      fields 22 px clipped to 21, with no bottom border. These state their size. */
+  QPushButton#clearBrushAlpha { padding: 0; }
   QPushButton#saveBrushPresetButton { min-height: 26px; max-height: 26px; padding: 0 12px; }
   QWidget#contextToolbar QAbstractSpinBox { min-height: 0; }
   /* The toolbar's combos are 28 px fields like the number fields next to them:

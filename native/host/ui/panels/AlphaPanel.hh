@@ -44,7 +44,9 @@ class AlphaPanel final : public QWidget {
     auto *clear = new QPushButton("×", this);
     clear->setObjectName("clearBrushAlpha");
     clear->setToolTip("Clear to uniform color");
-    clear->setFixedWidth(24);
+    // A full 28 px square: at 24 px the QPushButton's 12 px side padding left the glyph no room.
+    bts::theme::grid::flat_field(clear);
+    clear->setFixedWidth(bts::theme::grid::kButtonSize);
     card->addWidget(clear);
     layout->addLayout(card);
     connect(clear, &QPushButton::clicked, this, [this] {
