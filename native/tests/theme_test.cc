@@ -263,18 +263,44 @@ static void responsive_metrics()
   assert(g::responsive(g::kMinPanelWidth + 32).padding == 4);
   assert(g::responsive(g::kMinPanelWidth + 128).padding == g::kPaddingMax);
   assert(g::responsive(2000).padding == g::kPaddingMax);
-  assert(g::responsive(2000).field_width == g::kFieldMax);
+  assert(g::responsive(2000).label_width == g::kLabelWidth + g::kLabelGrowMax);
+  assert(g::responsive(2000).field_width == g::kFieldMax && g::kFieldMax == 480);
+  // Symmetric padding: while the field has not reached its maximum, the right
+  // clearance is the left padding plus the scrollbar room (label_left + 4), give
+  // or take the 0-3 px that make no 4 px step and the 4 px a padding step holds.
+  for (int width = g::kMinPanelWidth; width <= 1400; ++width) {
+    const auto m = g::responsive(width);
+    const int symmetric = m.label_left + 4;
+    if (m.field_width < g::kFieldMax)
+      assert(m.trailing >= symmetric - 4 && m.trailing <= symmetric + 3);
+    else
+      assert(m.trailing >= symmetric - 4);
+  }
+  assert(g::responsive(g::kMinPanelWidth).trailing == 16);
+  // The field never shrinks, and while it grows it never sits still for more than
+  // 12 px (a padding step holds it for 8 px, the 4 px step quantum adds 3).
+  int still = 0;
+  for (int width = g::kMinPanelWidth + 1; width <= 680; ++width) {
+    const int grown = g::responsive(width).field_width - g::responsive(width - 1).field_width;
+    assert(grown >= 0);
+    still = grown == 0 ? still + 1 : 0;
+    assert(still <= 11);
+  }
   // A wide label widens the label column for every row.
   assert(g::responsive(g::kMinPanelWidth, 100).field_left == 12 + 100 + 4);
-  for (int width : {334, 450, 668})
-    std::printf("responsive %d: pad %d label_left %d field_left %d field %d trailing %d\n", width,
-                g::responsive(width).padding, g::responsive(width).label_left,
-                g::responsive(width).field_left, g::responsive(width).field_width,
-                g::responsive(width).trailing);
+  // Below the minimum the grid does not move (nothing new clips between the
+  // splitter's 280 px and 296 px).
+  for (int width = 0; width < g::kMinPanelWidth; ++width)
+    assert(g::responsive(width).line_right == g::responsive(g::kMinPanelWidth).line_right);
+  for (int width : {296, 360, 444, 592, 720})
+    std::printf("responsive %d: pad %d label_left %d label %d field_left %d field %d trailing %d\n",
+                width, g::responsive(width).padding, g::responsive(width).label_left,
+                g::responsive(width).label_width, g::responsive(width).field_left,
+                g::responsive(width).field_width, g::responsive(width).trailing);
 }
 
-// Two Properties-like rows in a scroll area under PropertyGrid: at 334 px the
-// columns are today's, at 668 px the field and the padding have grown, and the
+// Two Properties-like rows in a scroll area under PropertyGrid: at 296 px the
+// columns are today's, at 592 px the field and the padding have grown, and the
 // label edge and the field edge are one line down both rows.
 static void responsive_rows(QApplication &app)
 {
@@ -316,10 +342,10 @@ static void responsive_rows(QApplication &app)
   assert(place(labels[0]) == 12 && place(fields[0]) == 100 && fields[0]->width() == 148);
   const int narrow_field = fields[0]->width();
   const int narrow_label = place(labels[0]);
-  scroll.resize(668, 300);
+  scroll.resize(592, 300);
   app.processEvents();
   const auto wide = g::responsive(scroll.viewport()->width());
-  assert(scroll.viewport()->width() == 668 && wide.padding > 0);
+  assert(scroll.viewport()->width() == 592 && wide.padding > 0);
   assert(fields[0]->width() == wide.field_width && fields[0]->width() > narrow_field);
   assert(place(labels[0]) == wide.label_left && place(labels[0]) > narrow_label);
   assert(place(fields[0]) == wide.field_left);

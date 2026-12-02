@@ -205,21 +205,34 @@ static_assert(kLabelLeft % kGrid == 0 && kFieldLeft % kGrid == 0 && kFieldWidth 
               kButtonSize % kGrid == 0 && kButtonGap % kGrid == 0 && kControlH % kGrid == 0 &&
               kRowGap % kGrid == 0 && kSectionGap % kGrid == 0,
               "the property grid is a 4 px grid");
-// The grid when the panel is wider than its minimum. At kMinPanelWidth (the
-// Properties scroll viewport at the default 374 px inspector) every value is the
-// constant above. Wider, the side padding grows 4 px per kPaddingSpan of extra
-// width up to kPaddingMax, the label column 4 px per kLabelSpan up to
-// kLabelGrowMax, and the field takes three of every four extra pixels up to
-// kFieldMax; what is left over is trailing space after the button column.
-// Everything is a multiple of 4 and every member is non-decreasing in the width,
-// so a drag of the splitter never moves a column backwards. x is measured from
-// the panel's left edge, like kLabelLeft.
-inline constexpr int kMinPanelWidth = 334;
+// The grid when the panel is wider than its minimum. kMinPanelWidth is the
+// Properties scroll viewport at the default inspector (296 px; the 38 px rail is
+// not part of it). There every value is the constant above and 16 px stay clear
+// right of the button column (17 from its last pixel, x 279): the overlay
+// scrollbar's room, label_left + 4.
+// Wider, the extra width is shared out in this order, all in 4 px steps:
+//   a) side padding, +4 px per kPaddingSpan of extra width, up to kPaddingMax,
+//      on the left (label inset) and on the right (clearance) alike;
+//   b) the label column, +4 px per kLabelSpan from kLabelPhase on, up to
+//      kLabelGrowMax;
+//   c) everything else goes to the field, up to kFieldMax. Only beyond that does
+//      the spare width stay to the right of the button column.
+// So the right clearance is the left padding plus the scrollbar room at every
+// width: trailing = label_left + 4, give or take the 0-3 px that do not make a
+// 4 px step. A padding step costs 8 px of field and gains 4, so the field holds
+// its width for that one 4 px step instead of shrinking (the field never goes
+// backwards while the splitter is dragged); the right clearance is 4 px short
+// for those 4 px of width. Everything is a multiple of 4 and every member is
+// non-decreasing in the width. x is measured from the panel's left edge.
+inline constexpr int kMinPanelWidth = 296;
 inline constexpr int kPaddingSpan = 32;
 inline constexpr int kPaddingMax = 16;
 inline constexpr int kLabelSpan = 64;
+// Offset from the padding steps, so a label step (cost 4, gain 4) never lands on
+// a padding step (cost 8, gain 4).
+inline constexpr int kLabelPhase = 16;
 inline constexpr int kLabelGrowMax = 16;
-inline constexpr int kFieldMax = 360;
+inline constexpr int kFieldMax = 480;
 struct Responsive {
   int padding;        // growth of the label inset and of the right margin
   int label_left;     // x of the labels, kLabelLeft + padding
@@ -231,23 +244,42 @@ struct Responsive {
   int trailing;       // width - line_right
   int content_width;  // label edge to field edge: preview, Save, hints
 };
+namespace detail {
+constexpr int steps(int extra, int span, int cap_px)
+{
+  const int n = extra / span;
+  return kGrid * (n < cap_px / kGrid ? n : cap_px / kGrid);
+}
+// The field that is left when the padding on both sides and the label column
+// have taken their share of `extra` (a multiple of 4).
+constexpr int field_budget(int extra, int label_extra)
+{
+  const int f = kFieldWidth + extra - 2 * steps(extra, kPaddingSpan, kPaddingMax) -
+                steps(extra + kLabelPhase, kLabelSpan, kLabelGrowMax) - label_extra;
+  return f > kFieldWidth ? f : kFieldWidth;
+}
+}  // namespace detail
 // min_label_width is the widest label in the panel; a label wider than the
 // grid's column widens the column for every row alike.
 constexpr Responsive responsive(int available_width, int min_label_width = kLabelWidth)
 {
   const int width = available_width > kMinPanelWidth ? available_width : kMinPanelWidth;
   const int extra = width - kMinPanelWidth;
-  const int pad_steps = extra / kPaddingSpan;
-  const int label_steps = extra / kLabelSpan;
+  const int extra4 = extra - extra % kGrid;
+  const int base_label = (min_label_width > kLabelWidth ? min_label_width : kLabelWidth);
+  const int label_base = (base_label + kGrid - 1) / kGrid * kGrid;
+  // The field is the running maximum of the budget, which is what keeps it from
+  // shrinking at a padding step.
+  int field = kFieldWidth;
+  for (int e = 0; e <= extra4; e += kGrid) {
+    const int f = detail::field_budget(e, label_base - kLabelWidth);
+    field = f > field ? f : field;
+  }
   Responsive r{};
-  r.padding = kGrid * (pad_steps < kPaddingMax / kGrid ? pad_steps : kPaddingMax / kGrid);
-  const int base_label = min_label_width > kLabelWidth ? min_label_width : kLabelWidth;
-  const int label_grow =
-      kGrid * (label_steps < kLabelGrowMax / kGrid ? label_steps : kLabelGrowMax / kGrid);
+  r.padding = detail::steps(extra4, kPaddingSpan, kPaddingMax);
   r.label_left = kLabelLeft + r.padding;
-  r.label_width = (base_label + kGrid - 1) / kGrid * kGrid + label_grow;
+  r.label_width = label_base + detail::steps(extra4 + kLabelPhase, kLabelSpan, kLabelGrowMax);
   r.field_left = r.label_left + r.label_width + kButtonGap;
-  const int field = kFieldWidth + kGrid * (3 * extra / 16);
   r.field_width = field < kFieldMax ? field : kFieldMax;
   r.button_left = r.field_left + r.field_width + kButtonGap;
   r.line_right = r.button_left + kButtonSize;
