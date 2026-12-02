@@ -9,6 +9,9 @@
 #include "ProjectionPanel.hh"
 #include "AlphaPanel.hh"
 #include "MeshMapsPanel.hh"
+#include "DisplacementPanel.hh"
+#include "SettingsColumns.hh"
+#include <QSplitter>
 #include "SliderHitArea.hh"
 #include "FillGradient.hh"
 #include "LevelsRampEditor.hh"
@@ -966,6 +969,13 @@ static void hosted_rows_on_grid(QApplication &app)
   auto *angle = new QDoubleSpinBox(content);
   angle->setObjectName("brushCullingAngle");
   column->addWidget(bts::grid_row(content, "Max angle", angle, nullptr, g::kRowInset));
+  auto *follow = new QToolButton(content);
+  follow->setObjectName("brushFollowPath");
+  follow->setCheckable(true);
+  follow->setText("Off");
+  g::flat_field(follow);
+  follow->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  column->addWidget(bts::grid_row(content, "Follow Path", follow, nullptr, g::kRowInset));
   auto *stencil = new bts::StencilPanel(content);
   bts::PropertyGrid::mark_panel(stencil);
   column->addWidget(stencil);
@@ -999,12 +1009,23 @@ static void hosted_rows_on_grid(QApplication &app)
     assert(m.field_left > 0 && "the grid has been applied");
     for (auto *chip : chips) {
       assert(chip->height() == g::kControlH && "chips are 28 px tall");
-      assert(chip->width() <= chip->sizeHint().width() && "a chip is never wider than its text");
+      assert(chip->width() % g::kGrid == 0 && chip->width() < chip->sizeHint().width() + g::kGrid &&
+             "a chip is its text's width rounded up to the 4 px grid");
     }
     assert(left_of(chips.front()) == m.label_left && "chips start on label_left");
-    for (std::size_t i = 1; i < chips.size(); ++i)
+    for (std::size_t i = 1; i < chips.size(); ++i) {
       assert(left_of(chips[i]) - (left_of(chips[i - 1]) + chips[i - 1]->width()) == g::kButtonGap &&
              "chips are a fixed 4 px apart, leftover width is not spacing");
+      assert((left_of(chips[i]) - m.label_left) % g::kGrid == 0 && "chips start on the 4 px grid");
+    }
+    on_field(follow, m, "follow path");
+    for (QWidget *full : {static_cast<QWidget *>(stencil->findChild<QToolButton *>("stencilResource")),
+                          static_cast<QWidget *>(alpha->findChild<QPushButton *>("importBrushAlpha"))}) {
+      assert(full->height() == g::kControlH && "a full-width button is 28 px tall");
+      assert(left_of(full) == m.label_left && "a full-width button starts on label_left");
+      assert(left_of(full) + full->width() == m.field_left + m.field_width &&
+             "a full-width button ends on the field's right edge, not on line_right");
+    }
     on_field(angle, m, "cull angle");
     on_field(stencil->findChild<QComboBox *>("stencilTiling"), m, "stencil tiling");
     on_field(alpha->findChild<QDoubleSpinBox *>("alphaHardness"), m, "alpha hardness");
@@ -1082,6 +1103,169 @@ static void texture_set_list_fit()
   assert(fit::panel_height(header, list, 4, 2, 2, 100) == 2 + header + 4 + list + 2 + 4 + 100);
 }
 
+// C-P2-35, measured on the real viewport: a header and a themed list with two 36 px rows,
+// each holding a 28 px button with 4 px above and below, sized by the same fit the shell
+// runs. In the panel's coordinates the VIEWPORT must end at least 4 px below button 2's
+// bottom edge; the list widget's own height says nothing about that. Rows wider than the
+// viewport are what makes a horizontal scrollbar eat the viewport's bottom.
+static void texture_set_list_viewport(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  namespace fit = bts::theme::texture_set_fit;
+  QSplitter page(Qt::Vertical);
+  auto *panel = new QWidget;
+  auto *layout = new QVBoxLayout(panel);
+  layout->setContentsMargins(0, 0, 0, 0);
+  layout->setSpacing(0);
+  auto *header = new QWidget(panel);
+  header->setFixedHeight(33);
+  layout->addWidget(header);
+  auto *list = new QListWidget(panel);
+  list->setObjectName("textureSets");
+  list->setFrameShape(QFrame::NoFrame);
+  std::vector<QPushButton *> buttons;
+  for (int i = 0; i < 2; ++i) {
+    auto *item = new QListWidgetItem(list);
+    item->setSizeHint(QSize(600, g::kListRowH));
+    auto *row = new QWidget;
+    auto *row_layout = new QHBoxLayout(row);
+    row_layout->setContentsMargins(0, g::kButtonGap, 0, g::kButtonGap);
+    auto *button = new QPushButton("Main shader", row);
+    g::flat_field(button);
+    row_layout->addWidget(button);
+    list->setItemWidget(item, row);
+    buttons.push_back(button);
+  }
+  layout->addWidget(list, 1);
+  page.addWidget(panel);
+  page.addWidget(new QWidget);
+  fit::fit(list, panel, header, nullptr);
+  for (int width : {296, 444, 720}) {
+    page.resize(width, 700);
+    page.show();
+    app.processEvents();
+    fit::fit(list, panel, header, nullptr);
+    app.processEvents();
+    auto *viewport = list->viewport();
+    const int viewport_bottom = viewport->mapTo(panel, QPoint(0, viewport->height())).y();
+    for (auto *button : buttons) {
+      const int bottom = button->mapTo(panel, QPoint(0, button->height())).y();
+      std::printf("texture sets %d: button bottom %d, viewport bottom %d, panel %d\n", width,
+                  bottom, viewport_bottom, panel->height());
+      assert(button->height() == g::kControlH);
+      assert(viewport_bottom >= bottom + g::kButtonGap &&
+             "the list viewport holds the 28 px button and 4 px air below it");
+    }
+    assert(panel->height() >= viewport_bottom && "the panel is as tall as its list viewport");
+  }
+}
+
+// C-P2-44: the Texture Sets settings share one label line, one field line and one right edge:
+// the real Displacement and Mesh maps panels, a label + combo row (AO mixing), the Size row
+// and the full-width buttons, laid out by the shell's own column pass at every width.
+static void settings_columns(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  QScrollArea scroll;
+  scroll.setFrameShape(QFrame::NoFrame);
+  scroll.setWidgetResizable(true);
+  scroll.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  auto *scope_root = new QWidget;
+  auto *scope_layout = new QVBoxLayout(scope_root);
+  scope_layout->setContentsMargins(0, 0, 0, 0);
+  auto *settings = new QWidget(scope_root);
+  auto *tile = new QWidget(scope_root);
+  auto *tile_layout = new QVBoxLayout(tile);
+  tile->hide();
+  auto *layout = new QVBoxLayout(settings);
+  layout->setContentsMargins(10, 10, 10, 10);
+  layout->setSpacing(8);
+  auto *size_row = new QWidget(settings);
+  size_row->setObjectName("textureSetSizeRow");
+  auto *size_layout = new QHBoxLayout(size_row);
+  size_layout->setContentsMargins(0, 0, 0, 0);
+  size_layout->setSpacing(g::kButtonGap);
+  auto *width_combo = new QComboBox(size_row);
+  width_combo->addItem("1024");
+  auto *link = new QToolButton(size_row);
+  link->setText("Link");
+  auto *height_combo = new QComboBox(size_row);
+  height_combo->addItem("1024");
+  for (QWidget *w : {static_cast<QWidget *>(width_combo), static_cast<QWidget *>(height_combo),
+                     static_cast<QWidget *>(link)})
+    g::flat_field(w);
+  size_layout->addWidget(width_combo, 1);
+  size_layout->addWidget(link);
+  size_layout->addWidget(height_combo, 1);
+  layout->addWidget(size_row);
+  auto *configure = new QToolButton(settings);
+  configure->setObjectName("configureChannelsButton");
+  configure->setText("Add or remove channels…");
+  configure->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  g::flat_field(configure);
+  layout->addWidget(configure);
+  auto *displacement = new bts::DisplacementPanel(settings);
+  layout->addWidget(displacement);
+  auto *ao_row = new QWidget(settings);
+  auto *ao_layout = new QHBoxLayout(ao_row);
+  ao_layout->setContentsMargins(0, 0, 0, 0);
+  ao_layout->setSpacing(g::kButtonGap);
+  auto *ao_label = new QLabel("AO mixing", ao_row);
+  ao_label->setProperty("settingsLabel", true);
+  ao_layout->addWidget(ao_label);
+  auto *ao_combo = new QComboBox(ao_row);
+  ao_combo->addItems({"Replace", "Multiply"});
+  g::flat_field(ao_combo);
+  ao_combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+  ao_layout->addWidget(ao_combo, 1);
+  layout->addWidget(ao_row);
+  auto *mesh_maps = new bts::MeshMapsPanel(settings);
+  layout->addWidget(mesh_maps, 1);
+  mesh_maps->synchronize(nullptr);
+  scope_layout->addWidget(settings);
+  scroll.setWidget(scope_root);
+  scroll.resize(g::kMinPanelWidth, 1400);
+  scroll.show();
+  app.processEvents();
+  const auto left_of = [&](QWidget *w) { return w->mapTo(scope_root, QPoint(0, 0)).x(); };
+  for (int width : {296, 328, 360, 392, 424, 444, 592, 720, 296, 1200}) {
+    scroll.resize(width, 1400);
+    app.processEvents();
+    bts::apply_settings_columns(&scroll, scope_root, settings, tile_layout, layout);
+    app.processEvents();
+    const auto m = g::responsive(scroll.width());
+    const int right = m.field_left + m.field_width;
+    const auto edge = [&](QWidget *w, const char *what, bool field) {
+      const int x = left_of(w);
+      std::printf("settings %d: %s x %d..%d (label_left %d field %d..%d)\n", width, what, x,
+                  x + w->width(), m.label_left, m.field_left, right);
+      std::fflush(stdout);
+      assert(x ==(field ? m.field_left : m.label_left) && "starts on its line");
+      assert(x + w->width() == right && "ends on the field's right edge");
+      assert(w->width() <= (field ? g::kFieldMax : g::kFieldMax + m.label_width + g::kButtonGap));
+    };
+    edge(size_row, "size row", false);
+    edge(configure, "add or remove channels", false);
+    edge(displacement->findChild<QPushButton *>("displacementRestoreDefaults"),
+         "restore defaults", false);
+    edge(mesh_maps->findChild<QPushButton *>("bakeMeshMaps"), "bake mesh maps", false);
+    edge(ao_combo, "ao mixing", true);
+    for (const char *name : {"displacementSource", "displacementStrength", "displacementMidlevel",
+                             "displacementSubdivisionMode", "displacementSubdivisionCount",
+                             "displacementMaxLength"})
+      edge(displacement->findChild<QWidget *>(name), name, true);
+    for (auto *label : {ao_label}) {
+      assert(left_of(label) == m.label_left && "labels start on label_left");
+      assert(label->width() == m.label_width);
+    }
+    for (auto *label : displacement->findChildren<QLabel *>())
+      if (label->property("settingsLabel").toBool()) {
+        assert(left_of(label) == m.label_left && "form labels start on label_left");
+        assert(label->width() == m.label_width && "a long label is elided, not widened");
+      }
+  }
+}
+
 // C-P3-34: a form of label+field rows (the Displacement panel) hangs on the same field
 // column as AO mixing. After cap_fields() every growing field is at most kFieldMax wide
 // and ends on the field's right edge, not on line_right; a fixed 74 px column is left alone.
@@ -1146,6 +1330,8 @@ int main(int argc, char **argv)
   bts::theme::apply(app);
   form_fields_capped(app);
   texture_set_list_fit();
+  texture_set_list_viewport(app);
+  settings_columns(app);
   hosted_rows_on_grid(app);
   mesh_maps_columns(app);
   layers_bar_edges(app);

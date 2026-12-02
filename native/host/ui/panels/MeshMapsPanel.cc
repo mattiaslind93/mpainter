@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "MeshMapsPanel.hh"
 #include "Glyph.hh"
+#include "OverlayScroll.hh"
 #include "Theme.hh"
 #include <QEvent>
 #include <QFontMetrics>
@@ -48,6 +49,9 @@ MeshMapsPanel::MeshMapsPanel(QWidget *parent) : QWidget(parent)
   maps_->header()->setSectionResizeMode(QHeaderView::Fixed);
   maps_->setColumnWidth(2, bts::theme::grid::kButtonSize);
   maps_->viewport()->installEventFilter(this);
+  // The tree's own scrollbar took 8 px of the viewport and moved the × off the button
+  // column's centre (C-P3-38); the overlay bar floats over the rows instead.
+  bts::overlay_scrollbar(maps_);
   layout->addWidget(maps_);
   connect(maps_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *item, int) {
     if (item->data(0, Qt::UserRole + 1).toBool() && inspect)

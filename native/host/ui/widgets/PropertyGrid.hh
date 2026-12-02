@@ -83,10 +83,13 @@ inline QHBoxLayout *chip_row(QWidget *line)
 // Adds a chip before the trailing stretch, or at `index` when given.
 inline void add_chip(QHBoxLayout *layout, QWidget *chip, int index = -1)
 {
-  chip->setFixedHeight(theme::grid::kControlH);
-  // Maximum: as wide as its text and never wider, and it may shrink when the column is
-  // narrow, so a row of chips does not set the panel's minimum width.
-  chip->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+  namespace g = theme::grid;
+  chip->setFixedHeight(g::kControlH);
+  // As wide as its text, rounded up to the 4 px grid, so every chip starts on a multiple
+  // of 4 (C-P3-36); the 4 px gap keeps the next one there.
+  chip->ensurePolished();
+  chip->setFixedWidth((chip->sizeHint().width() + g::kGrid - 1) / g::kGrid * g::kGrid);
+  chip->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
   layout->insertWidget(index >= 0 ? index : layout->count() - 1, chip);
 }
 // The side padding of theme::grid::responsive() for any container. It stores each

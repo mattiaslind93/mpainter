@@ -2,6 +2,17 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-02 UI round 3, fix round 26: list viewport, Follow Path, full-width buttons, one settings column (feat/ui-round2-clean-dark, uncommitted)
+
+- C-P2-35: `texture_set_fit::fit()` (`TextureSetListFit.hh`, called by the shell) sizes the list so its viewport holds the rows, not the widget. It turns the horizontal scrollbar off, measures `list->height() - viewport()->height()` once the list is visible and grows by what is missing, and a viewport Resize hook repeats it if the viewport still clips. Second cause found in the test: the panel's fixed height used `header->sizeHint()`, which is shorter than the fixed 33 px heading, so the list was pushed past the panel's bottom edge. The panel now takes the larger of the heading's hint and its minimum height. `texture_set_list_viewport` builds a heading, a themed list and two 28 px buttons, runs the same fit at 296/444/720 and asserts viewport bottom >= button 2 bottom + 4 in panel coordinates. The list is a mimic (the shell's `EmptyList` is not reachable), the fit is the shell's.
+- C-P2-42: Follow Path is `flat_field` (28 px, radius 6); `align_property_rows` and PropertyGrid put it on the field line. Test checks a flat QToolButton in a grid row; the shell's own button is not built in the test.
+- C-P2-43: Stencil button, Import alpha (both `propertyContent`, label_left to field right), Add or remove channels, Restore defaults, Bake mesh maps and the Texture Sets Size row (now its own `textureSetSizeRow` widget) are capped at `content_width` by `bts::apply_settings_columns`. Stencil is one 28 px line "Stencil: name" (elided, tooltip has the whole name; C-P3-37).
+- C-P2-44: the settings column pass moved from the shell lambda to `ui/widgets/SettingsColumns.hh` and uses `responsive(pane)` only, no wider label column. Long labels are elided with a tooltip (`fit_settings_label`) and never move the field line. A label+combo row is capped at `content_width` too: with all items at their maximum the box layout shared the spare width out and pushed the combo right of field_left (the test showed 120 instead of 100). `settings_columns` uses the real DisplacementPanel and MeshMapsPanel, a label+combo row, the Size row and the buttons, at 296..1200. The theme test target now compiles DisplacementPanel.cc and OverlayScroll.cc.
+- C-P2-46: "Size Space: Object" has the row inset as left margin.
+- C-P3-36: chips are fixed to their text width rounded up to 4 px (40/44/48/48/36). They no longer shrink in a narrow column; not checked at 296 in the app. C-P3-38: mesh maps tree uses the overlay scrollbar so the viewport is the full column and the x sits in the button column (not measured in the app). C-P3-24/27/28 not done.
+- Tour: `follow-path` shot of the Follow Path row, saved after `props-all-open`. Not run.
+- bt.sh both: theme-tests exit=0. No app run, nothing committed.
+
 ## 2026-12-02 UI round 3, fix round 25: texture-sets-full tour grab (feat/ui-round2-clean-dark, uncommitted)
 
 - The Texture Sets list fit (C-P2-35) is unchanged. The tour shot now sizes the Texture Sets splitter so pane 0 stays at the fitted `textureSetPanel` height and pane 1 gets the full settings content (`UiTourDemo.hh`). The previous grab grew the page and left the 97 px list in the middle of a 1900 px empty frame, with Size/Displacement/AO missing. Not verified in a shot.

@@ -71,31 +71,9 @@ texture_layout->addWidget(uv_tiles_);
 // Synchronous: the splitter (textureSetsPage) applies its first size right after this, so a
 // 0-timer fit came too late and the list was squeezed to 67 px (C-P2-35). The timer only
 // repeats the fit once fonts and styles have settled.
+// The fit sizes the list's viewport, not the widget (TextureSetListFit.hh).
 const auto fit_set_now = [this, texture_panel, set_header] {
-  namespace fit = bts::theme::texture_set_fit;
-  std::vector<int> hints;
-  const int shown = std::min(texture_sets_->count(), fit::kMaxRows);
-  for (int i = 0; i < shown; ++i)
-    hints.push_back(texture_sets_->sizeHintForRow(i));
-  const int list = fit::list_height(hints, texture_sets_->frameWidth());
-  texture_sets_->setFixedHeight(list);
-  const QMargins margins = texture_panel->layout()->contentsMargins();
-  const int panel = fit::panel_height(set_header->sizeHint().height(),
-                                      list,
-                                      texture_panel->layout()->spacing(),
-                                      margins.top(),
-                                      margins.bottom(),
-                                      uv_tiles_->isHidden() ? 0 : uv_tiles_->maximumHeight());
-  // Fixed, so the splitter cannot give the panel less than heading + whole rows.
-  texture_panel->setFixedHeight(panel);
-  if (auto *page = qobject_cast<QSplitter *>(texture_panel->parentWidget())) {
-    QList<int> sizes = page->sizes();
-    if (sizes.size() == 2 && sizes[0] != panel) {
-      sizes[1] = std::max(0, sizes[0] + sizes[1] - panel);
-      sizes[0] = panel;
-      page->setSizes(sizes);
-    }
-  }
+  bts::theme::texture_set_fit::fit(texture_sets_, texture_panel, set_header, uv_tiles_);
 };
 const auto fit_set_list = [texture_panel, fit_set_now] {
   fit_set_now();
@@ -110,4 +88,10 @@ fit_set_list();
 // Heading and rows on the panel's columns, from the pane width (and the list's own
 // viewport, which shrinks when its scrollbar appears). No timers.
 new bts::ResizeHook(texture_panel, [this] { apply_texture_set_columns(); });
-new bts::ResizeHook(texture_sets_->viewport(), [this] { apply_texture_set_columns(); });
+new bts::ResizeHook(texture_sets_->viewport(), [this, fit_set_now] {
+  apply_texture_set_columns();
+  // Once the list is laid out its viewport may still be short of whole rows; measure it
+  // and grow the list by what is missing (C-P2-35). No loop: the fit makes it fit.
+  if (bts::theme::texture_set_fit::viewport_clips_rows(texture_sets_))
+    fit_set_now();
+});

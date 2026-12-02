@@ -49,7 +49,12 @@ connect(resolution, &QComboBox::currentIndexChanged, this, [this](int index) {
   if (index >= 0 && resolution_->isEnabled() && callbacks_.texture_resolution_changed)
     callbacks_.texture_resolution_changed(resolution_->itemData(index).toInt());
 });
-auto *dimensions = new QHBoxLayout;
+// The Size row ends on the field's right edge, not on line_right: its own widget, capped
+// by apply_settings_columns (C-P2-43).
+auto *size_row = new QWidget(settings);
+size_row->setObjectName("textureSetSizeRow");
+auto *dimensions = new QHBoxLayout(size_row);
+dimensions->setContentsMargins(0, 0, 0, 0);
 dimensions->setSpacing(bts::theme::grid::kButtonGap);
 resolution_lock_ = new QToolButton(settings);
 resolution_lock_->setObjectName("textureSetSizeLock");
@@ -69,7 +74,7 @@ for (QComboBox *size : {static_cast<QComboBox *>(resolution),
 dimensions->addWidget(resolution, 1);
 dimensions->addWidget(resolution_lock_);
 dimensions->addWidget(resolution_height_, 1);
-settings_layout->addLayout(dimensions);
+settings_layout->addWidget(size_row);
 connect(resolution_lock_, &QToolButton::toggled, this, [this](bool linked) {
   if (callbacks_.texture_size_linked)
     callbacks_.texture_size_linked(linked);
@@ -373,51 +378,10 @@ for (auto *button : scope_root->findChildren<QPushButton *>())
   bts::theme::grid::flat_field(button);
 for (auto *edit : user_names_)
   bts::theme::grid::flat_field(edit);
+// Standard responsive(pane) metrics for every row: label_left, field_left and the field's
+// right edge are the same for all of them (C-P2-44). The columns live in SettingsColumns.hh.
 const auto apply_settings_columns = [settings_scroll, scope_root, settings, tile_layout, settings_layout] {
-  namespace g = bts::theme::grid;
-  const int pane = settings_scroll->width();
-  auto *viewport = settings_scroll->viewport();
-  if (pane <= 0 || viewport->width() <= 0)
-    return;
-  int widest = g::kLabelWidth;
-  const auto labels = settings->findChildren<QLabel *>();
-  for (auto *label : labels)
-    if (label->property("settingsLabel").toBool())
-      widest = std::max(widest, label->sizeHint().width());
-  const auto m = g::responsive(pane);
-  const auto wide = g::responsive(pane, widest);
-  const int x0 = viewport->mapTo(settings_scroll, QPoint(0, 0)).x();
-  const int left = std::max(0, m.label_left - x0);
-  // The right line is a width cap on the content, not a margin worked out from the
-  // viewport's width: QScrollArea sizes a height-for-width content to the viewport
-  // with or without the scrollbar's room depending on the pass, so a margin
-  // measured from the viewport put the right edge 8 px past line_right at 444 px
-  // (C-P2-34). The cap holds the edge on line_right whatever the scrollbar does;
-  // a viewport narrower than the line simply gives the content less.
-  scope_root->setMaximumWidth(std::max(left, m.line_right - x0));
-  for (auto *layout : {tile_layout, settings_layout}) {
-    const QMargins now = layout->contentsMargins();
-    if (now.left() != left || now.right() != 0)
-      layout->setContentsMargins(left, now.top(), 0, now.bottom());
-  }
-  for (auto *label : labels) {
-    if (!label->property("settingsLabel").toBool())
-      continue;
-    if (label->width() != wide.label_width)
-      label->setFixedWidth(wide.label_width);
-    // The choice beside a label starts on field_left and ends on the field's right
-    // edge, at most kFieldMax wide, like the Properties fields (C-P3-34). The 28 px
-    // button column and the right margin stay empty past it.
-    if (auto *row_widget = label->parentWidget()) {
-      if (auto *choice = row_widget->findChild<QComboBox *>(QString(), Qt::FindDirectChildrenOnly))
-        choice->setMaximumWidth(wide.field_width);
-      // A form of several label+field rows (Displacement) has no row widget per
-      // field: every growing combo and spin box in it takes the same cap. Fixed-width
-      // columns (min == max) keep their width.
-      if (qobject_cast<QFormLayout *>(row_widget->layout()))
-        g::cap_fields(row_widget, wide.field_width);
-    }
-  }
+  bts::apply_settings_columns(settings_scroll, scope_root, settings, tile_layout, settings_layout);
 };
 new bts::ResizeHook(settings_scroll->viewport(), apply_settings_columns);
 texture_page->addWidget(settings_scroll);

@@ -57,6 +57,9 @@ class AlphaPanel final : public QWidget {
     auto *import = new QPushButton("Import alpha…", this);
     import->setObjectName("importBrushAlpha");
     bts::theme::grid::flat_field(import);
+    // From label_left to the field's right edge, like Save brush preset (C-P2-43).
+    import->setProperty("propertyContent", true);
+    import->setFixedWidth(bts::theme::grid::kContentWidth);
     layout->addWidget(import);
     connect(import, &QPushButton::clicked, this, [this] {
       if (import_requested)

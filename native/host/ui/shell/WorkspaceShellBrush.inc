@@ -228,6 +228,9 @@ follow_layout->addWidget(new QLabel("Follow Path", follow_line));
 brush_follow_path_ = new QToolButton(follow_line);
 brush_follow_path_->setObjectName("brushFollowPath");
 brush_follow_path_->setCheckable(true);
+// The flat 28 px field like the rows around it; align_property_rows puts it on field_left
+// and PropertyGrid ends it on the field's right edge (C-P2-42).
+bts::theme::grid::flat_field(brush_follow_path_);
 brush_follow_path_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 follow_layout->addWidget(brush_follow_path_);
 jitter_section->add(follow_line);
@@ -375,7 +378,10 @@ brush_cull_slider_ = new QSlider(Qt::Horizontal, brush_controls_);
 brush_cull_slider_->setObjectName("brushCullingAngleSlider");
 brush_cull_slider_->setRange(0, 1800);
 alignment_section->add(brush_cull_slider_);
-alignment_section->add(new QLabel("Size Space: Object", brush_controls_));
+// A bare label: its text starts on label_left like the labels of the rows (C-P2-46).
+auto *size_space = new QLabel("Size Space: Object", brush_controls_);
+size_space->setContentsMargins(bts::theme::grid::kRowInset, 0, 0, 0);
+alignment_section->add(size_space);
 const auto projection_changed = [this] {
   if (callbacks_.brush_projection_changed)
     callbacks_.brush_projection_changed(

@@ -41,6 +41,7 @@
 #include "ResizeHook.hh"
 #include "LayersBar.hh"
 #include "PropertyGrid.hh"
+#include "SettingsColumns.hh"
 #include "PropertySection.hh"
 #include "Glyph.hh"
 #include "ToolbarCombo.hh"

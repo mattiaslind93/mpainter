@@ -604,6 +604,14 @@ class UiTourDemo final : public QObject {
       settle(450);  // the fold animation is 220 ms
       auto *scroll = get<QScrollArea>("propertiesScroll");
       save_quiet("props-all-open", [scroll] { return grab_inner(scroll); });
+      // The Follow Path row (label and its 28 px field) at the current inspector width.
+      if (auto *follow = w->findChild<QToolButton *>("brushFollowPath");
+          follow && follow->parentWidget() && follow->isVisible()) {
+        QWidget *line = follow->parentWidget();
+        save_quiet(line, "follow-path");
+      }
+      else
+        panel_missing("follow-path", "brushFollowPath is not visible");
       for (auto *heading : opened)
         heading->setChecked(true);
       settle(450);
