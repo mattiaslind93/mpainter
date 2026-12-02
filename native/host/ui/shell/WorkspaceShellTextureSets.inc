@@ -68,22 +68,38 @@ texture_layout->addWidget(uv_tiles_);
 // The list is as tall as its whole rows (36 px each: the 28 px shader button and 4 px
 // above and below), at most six, then it scrolls. So no row is ever cut by the
 // list's edge, and the settings under it get the rest of the column (C-P2-35).
-const auto fit_set_list = [this, texture_panel, set_header] {
-  QTimer::singleShot(0, texture_panel, [this, texture_panel, set_header] {
-    const int rows = std::clamp(texture_sets_->count(), 1, 6);
-    const int list =
-        rows * bts::theme::grid::kListRowH + 2 * texture_sets_->frameWidth();
-    texture_sets_->setFixedHeight(list);
-    int panel = set_header->sizeHint().height() + list;
-    if (!uv_tiles_->isHidden())
-      panel += uv_tiles_->maximumHeight() + texture_panel->layout()->spacing();
-    const QMargins margins = texture_panel->layout()->contentsMargins();
-    // Fixed, not just capped: the splitter under it (textureSetsPage) otherwise gives the
-    // panel less than its whole rows (it ended 6 px short, so the second shader button lost
-    // its bottom edge and corner radius, C-P2-35).
-    texture_panel->setFixedHeight(panel + texture_panel->layout()->spacing() + margins.top() +
-                                  margins.bottom());
-  });
+// Synchronous: the splitter (textureSetsPage) applies its first size right after this, so a
+// 0-timer fit came too late and the list was squeezed to 67 px (C-P2-35). The timer only
+// repeats the fit once fonts and styles have settled.
+const auto fit_set_now = [this, texture_panel, set_header] {
+  namespace fit = bts::theme::texture_set_fit;
+  std::vector<int> hints;
+  const int shown = std::min(texture_sets_->count(), fit::kMaxRows);
+  for (int i = 0; i < shown; ++i)
+    hints.push_back(texture_sets_->sizeHintForRow(i));
+  const int list = fit::list_height(hints, texture_sets_->frameWidth());
+  texture_sets_->setFixedHeight(list);
+  const QMargins margins = texture_panel->layout()->contentsMargins();
+  const int panel = fit::panel_height(set_header->sizeHint().height(),
+                                      list,
+                                      texture_panel->layout()->spacing(),
+                                      margins.top(),
+                                      margins.bottom(),
+                                      uv_tiles_->isHidden() ? 0 : uv_tiles_->maximumHeight());
+  // Fixed, so the splitter cannot give the panel less than heading + whole rows.
+  texture_panel->setFixedHeight(panel);
+  if (auto *page = qobject_cast<QSplitter *>(texture_panel->parentWidget())) {
+    QList<int> sizes = page->sizes();
+    if (sizes.size() == 2 && sizes[0] != panel) {
+      sizes[1] = std::max(0, sizes[0] + sizes[1] - panel);
+      sizes[0] = panel;
+      page->setSizes(sizes);
+    }
+  }
+};
+const auto fit_set_list = [texture_panel, fit_set_now] {
+  fit_set_now();
+  QTimer::singleShot(0, texture_panel, fit_set_now);
 };
 for (QAbstractItemModel *model : {texture_sets_->model(), uv_tiles_->model()}) {
   connect(model, &QAbstractItemModel::rowsInserted, texture_panel, fit_set_list);

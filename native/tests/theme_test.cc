@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Theme.hh"
+#include "TextureSetListFit.hh"
 #include "PropertyGrid.hh"
 #include "LayersBar.hh"
 #include "LayerRowLayout.hh"
@@ -1063,10 +1064,29 @@ static void mesh_maps_columns(QApplication &app)
   }
 }
 
+// C-P2-35: two shader rows are at least 72 px plus the frame, and the second row's 28 px button
+// (it starts at y 74 in the panel) fits inside the panel height.
+static void texture_set_list_fit()
+{
+  namespace fit = bts::theme::texture_set_fit;
+  const int frame = 1;
+  assert(fit::list_height({0, 0}, frame) >= 72 + 2 * frame);
+  assert(fit::list_height({20, 20}, frame) >= 72 + 2 * frame);
+  assert(fit::list_height({50, 10}, frame) == 50 + bts::theme::grid::kListRowH + 2 * frame);
+  assert(fit::list_height({}, frame) == bts::theme::grid::kListRowH + 2 * frame);
+  assert(fit::list_height(std::vector<int>(9, 0), 0) == 6 * bts::theme::grid::kListRowH);
+  const int header = 33;
+  const int list = fit::list_height({0, 0}, frame);
+  const int panel = fit::panel_height(header, list, 0, 0, 0);
+  assert(panel >= 74 + bts::theme::grid::kControlH);
+  assert(fit::panel_height(header, list, 4, 2, 2, 100) == 2 + header + 4 + list + 2 + 4 + 100);
+}
+
 int main(int argc, char **argv)
 {
   QApplication app(argc, argv);
   bts::theme::apply(app);
+  texture_set_list_fit();
   hosted_rows_on_grid(app);
   mesh_maps_columns(app);
   layers_bar_edges(app);

@@ -417,7 +417,8 @@ new bts::ResizeHook(settings_scroll->viewport(), apply_settings_columns);
 texture_page->addWidget(settings_scroll);
 texture_page->setStretchFactor(0, 0);
 texture_page->setStretchFactor(1, 1);
-texture_page->setSizes({120, 600});
+// The first pane is the fitted Texture Sets panel (fixed height), not a hardcoded 120.
+texture_page->setSizes({std::max(120, texture_panel->minimumHeight()), 600});
 
 // Properties is a tab beside Layers and Texture Sets, and the tab that opens
 // first, instead of a second panel competing for the same column.
