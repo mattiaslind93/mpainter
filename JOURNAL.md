@@ -9,6 +9,7 @@ What shipped, newest first. One dated entry per session that changed something r
 - The side padding stops at +12 (label_left 12, 16, 20, 24). 5ecd102
 - "Displacement && Tessellation" no longer draws a mnemonic underscore. dedade4
 - A combo popup opens at the same place on every open. e29fca3
+- Finding on the tall-list case: Qt's showPopup puts a popup as tall as the screen at the screen top (y 0), and PopoverPolish clamps to the same rectangle, so the product asks for y 0 each time; the offscreen platform leaves the first native window at y 2. theme_test keeps exact equality for the short list and allows 2 px in y for the tall one. `BTS_POPOVER_TRACE=1` prints the Move/Resize/Show/Polish events of each open.
 
 ## 2026-12-01 UI round 2: clean-design dark, Turquoise accent (feat/ui-round2-clean-dark)
 
