@@ -386,11 +386,17 @@ const auto apply_settings_columns = [settings_scroll, settings, tile_layout, set
   const auto wide = g::responsive(pane, widest);
   const int x0 = viewport->mapTo(settings_scroll, QPoint(0, 0)).x();
   const int left = std::max(0, m.label_left - x0);
-  const int right = std::max(0, x0 + viewport->width() - m.line_right);
+  // The right line is a width cap on the content, not a margin worked out from the
+  // viewport's width: QScrollArea sizes a height-for-width content to the viewport
+  // with or without the scrollbar's room depending on the pass, so a margin
+  // measured from the viewport put the right edge 8 px past line_right at 444 px
+  // (C-P2-34). The cap holds the edge on line_right whatever the scrollbar does;
+  // a viewport narrower than the line simply gives the content less.
+  scope_root->setMaximumWidth(std::max(left, m.line_right - x0));
   for (auto *layout : {tile_layout, settings_layout}) {
     const QMargins now = layout->contentsMargins();
-    if (now.left() != left || now.right() != right)
-      layout->setContentsMargins(left, now.top(), right, now.bottom());
+    if (now.left() != left || now.right() != 0)
+      layout->setContentsMargins(left, now.top(), 0, now.bottom());
   }
   for (auto *label : labels)
     if (label->property("settingsLabel").toBool() && label->width() != wide.label_width)
