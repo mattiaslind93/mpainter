@@ -16,6 +16,7 @@
 #include <QMenu>
 #include <QPropertyAnimation>
 #include <QGuiApplication>
+#include <QScreen>
 #include <QMouseEvent>
 #include <QTabletEvent>
 #include <QPointer>
@@ -368,7 +369,35 @@ class PopoverPolish final : public QObject {
     widget->setWindowOpacity(0.0);
     widget->setProperty("popoverArmed", true);
     widget->setProperty("popoverGeometry", widget->geometry());
+    // What QComboBox::showPopup placed: the same code path, so the same rectangle,
+    // on every open of one list. The first open of a tall list was moved 2 px down
+    // after show (scroller arrows and the frame margin land once the popup is
+    // polished), the later ones were not (C-P3-30).
+    widget->setProperty("popoverShown", widget->geometry());
     defer_start(widget, fade, 3);
+  }
+  // A combo popup that Qt only nudged after show() (same size, other position) goes
+  // back to where showPopup put it, then is kept on its screen; so a list opens at
+  // the same place every time instead of 2 px lower the first time.
+  static void settle_combo(QWidget *widget)
+  {
+    if (!widget->inherits("QComboBoxPrivateContainer"))
+      return;
+    QRect target = widget->geometry();
+    const QRect shown = widget->property("popoverShown").toRect();
+    if (shown.isValid() && shown.size() == target.size())
+      target.moveTopLeft(shown.topLeft());
+    if (const QScreen *screen = widget->screen()) {
+      const QRect area = screen->availableGeometry();
+      if (target.height() > area.height())
+        target.setHeight(area.height());
+      if (target.width() > area.width())
+        target.setWidth(area.width());
+      target.moveLeft(qBound(area.left(), target.left(), area.right() + 1 - target.width()));
+      target.moveTop(qBound(area.top(), target.top(), area.bottom() + 1 - target.height()));
+    }
+    if (target != widget->geometry())
+      widget->setGeometry(target);
   }
   // Starts the fade on a later event-loop turn. Qt may still move or resize a
   // popup after show() (scroller arrows, scrollTo, screen clamping), so each
@@ -387,6 +416,7 @@ class PopoverPolish final : public QObject {
           widget->ensurePolished();
           if (auto *layout = widget->layout())
             layout->activate();
+          settle_combo(widget);
           const QRect seen = widget->property("popoverGeometry").toRect();
           if (widget->geometry() != seen && turns_left > 0) {
             widget->setProperty("popoverGeometry", widget->geometry());

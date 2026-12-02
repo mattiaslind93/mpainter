@@ -616,9 +616,11 @@ static void popover_fade(QApplication &app)
     combo.hidePopup();
     return;
   }
-  // A popup as tall as the screen is clamped by the platform differently on
-  // each open, so the 40-item list only has to be stable within one open.
-  sample_two_opens(app, combo, dir, "first", "second", csv);
+  // The 40-item list is as tall as the screen. It opens in the same place every
+  // time: the rectangle of the first visible sample is the same on the first and
+  // the second open (C-P3-30; the first open used to end 2 px lower).
+  const PopoverOpens tall = sample_two_opens(app, combo, dir, "first", "second", csv);
+  assert(tall.first_geometry == tall.second_geometry);
   const PopoverOpens opens = sample_two_opens(app, short_combo, dir, "short_first", "short_second",
                                               csv);
   assert(opens.first_geometry == opens.second_geometry);
