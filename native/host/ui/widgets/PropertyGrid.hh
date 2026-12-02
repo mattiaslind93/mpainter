@@ -133,10 +133,11 @@ class PropertyGrid final : public QObject {
     namespace g = theme::grid;
     const int widest = widest_label();
     const g::Responsive m = g::responsive(available, widest);
-    if (applied_ && m.padding == last_.padding && m.label_width == last_.label_width &&
-        m.field_width == last_.field_width)
+    if (applied_ && available == last_available_ && m.padding == last_.padding &&
+        m.label_width == last_.label_width && m.field_width == last_.field_width)
       return;
     applied_ = true;
+    last_available_ = available;
     last_ = m;
     panel_->setUpdatesEnabled(false);
     side_.set_padding(m.padding);
@@ -148,14 +149,27 @@ class PropertyGrid final : public QObject {
       if (line->property("propertyPanel").toBool()) {
         // A whole panel (Levels, Filter, ...): its controls span the content block,
         // label edge to the end of the button column, like the rows around it.
-        if (auto *inner = line->layout();
-            inner && !line->property("propertyPanelInset").toBool()) {
+        if (auto *inner = line->layout()) {
+          if (!line->property("propertyPanelInset").toBool()) {
+            const QMargins own = inner->contentsMargins();
+            line->setProperty("propertyPanelBaseRight", own.right());
+            inner->setContentsMargins(own.left() + g::kRowInset, own.top(), own.right(),
+                                      own.bottom());
+            line->setProperty("propertyPanelInset", true);
+          }
+          // The panel gets the whole column width. A maximum width made the parent
+          // lay it out narrower than the width it measured heightForWidth at, so the
+          // rows that wrapped at the narrower width overlapped (Warp at 296 px).
+          // The right edge on line_right is a layout margin instead.
+          const int column = available - base_margins_.left() - base_margins_.right() -
+                             2 * m.padding;
+          const int cap = m.line_right - base_margins_.left() - m.padding;
           const QMargins own = inner->contentsMargins();
-          inner->setContentsMargins(own.left() + g::kRowInset, own.top(), own.right(),
+          inner->setContentsMargins(own.left(), own.top(),
+                                    line->property("propertyPanelBaseRight").toInt() +
+                                        std::max(0, column - cap),
                                     own.bottom());
-          line->setProperty("propertyPanelInset", true);
         }
-        line->setMaximumWidth(m.line_right - base_margins_.left() - m.padding);
         continue;
       }
       if (line->property("propertyHint").toBool()) {
@@ -214,5 +228,6 @@ class PropertyGrid final : public QObject {
   SidePadding side_{nullptr};
   theme::grid::Responsive last_{};
   bool applied_ = false;
+  int last_available_ = -1;
 };
 }  // namespace bts

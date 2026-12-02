@@ -2,6 +2,10 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-02 UI round 3, fix round 18: Warp rows overlap at 296 (feat/ui-round2-clean-dark)
+
+- Warp at 296, second cause: `PropertyGrid::apply_width` capped every marked panel with `setMaximumWidth(line_right - base.left - padding)` (272 at 296 px). The column is 278 wide (296 - 8 - OverlayScrollPx), so the parent measured heightForWidth at 278 but laid the panel out at 272, where more rows wrap; every ancestor was given the shorter height and the rows overlapped. The panel now gets the whole column width and the right edge on line_right is a right layout margin (column - cap, 6 px at 296), so measurement and geometry use the same width. `BTS_UI_TOUR_WARP_CHAIN` also prints `hpol`, `maxW` and `hintW` per widget. New check `hosted_panel_height_for_width` in theme_test.cc. Not built, not run, not verified in the running app.
+
 ## 2026-12-02 UI round 3, fix round 16: Texture Sets insets, Warp at 296, Alpha clear button (feat/ui-round2-clean-dark)
 
 - Texture Sets rows: the checkbox and "Main shader" sit on label_left / line_right. Cause: the theme's `QListWidget::item` has a 1 px border and 4 px padding, and the index widget is placed inside that, so the content was 5 px in on top of the row layout's margins. `QListWidget#textureSets::item` now has no padding or border. Not verified in the running app. 856e8fa

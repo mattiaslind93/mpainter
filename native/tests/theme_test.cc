@@ -11,6 +11,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QFormLayout>
 #include <QFrame>
 #include <QMouseEvent>
 #include <QScreen>
@@ -384,6 +385,50 @@ static void responsive_rows(QApplication &app)
   scroll.resize(g::kMinPanelWidth, 300);
   app.processEvents();
   assert(place(labels[1]) == 12 && place(fields[1]) == 100 && fields[1]->width() == 148);
+}
+
+// A marked panel with wrapping rows gets the width its parent measured its height at, so the
+// height it is given always covers its rows. A maximum width on the panel made the column
+// measure heightForWidth at the full column width and lay the panel out narrower; rows that
+// wrap only at the narrower width then overlapped (Warp at 296 px).
+static void hosted_panel_height_for_width(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  for (const int field_min : {200, 216, 232, 248, 264}) {
+    QScrollArea scroll;
+    scroll.setFrameShape(QFrame::NoFrame);
+    scroll.setWidgetResizable(true);
+    scroll.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll.setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto *panel = new QWidget;
+    auto *column = new QVBoxLayout(panel);
+    column->setContentsMargins(8, 8, bts::theme::OverlayScrollPx, 8);
+    auto *hosted = new QWidget(panel);
+    hosted->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+    auto *form = new QFormLayout(hosted);
+    form->setContentsMargins(0, 0, 0, 0);
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    for (int i = 0; i < 4; ++i) {
+      auto *field = new QSpinBox(hosted);
+      field->setMinimumWidth(field_min);
+      form->addRow(new QLabel("Row", hosted), field);
+    }
+    bts::PropertyGrid::mark_panel(hosted);
+    column->addWidget(hosted);
+    column->addStretch(1);
+    scroll.setWidget(panel);
+    bts::PropertyGrid grid(&scroll, panel);
+    scroll.show();
+    for (int width = g::kMinPanelWidth - 12; width <= g::kMinPanelWidth + 140; ++width) {
+      scroll.resize(width, 600);
+      app.processEvents();
+      const int needed = hosted->layout()->minimumHeightForWidth(hosted->width());
+      assert(hosted->height() >= needed && "hosted panel is tall enough for its wrapped rows");
+      assert(hosted->width() == panel->width() - 8 - bts::theme::OverlayScrollPx -
+                                    2 * g::responsive(scroll.viewport()->width()).padding &&
+             "hosted panel gets the whole column width");
+    }
+  }
 }
 
 // SidePadding: a container keeps its own margins at the minimum width and gains
@@ -769,6 +814,7 @@ int main(int argc, char **argv)
   indicator_gallery(app);
   responsive_metrics();
   responsive_rows(app);
+  hosted_panel_height_for_width(app);
   side_padding_rows(app);
   layer_row_columns();
   flat_field_heights(app);

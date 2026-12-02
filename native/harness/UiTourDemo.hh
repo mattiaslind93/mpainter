@@ -410,7 +410,8 @@ class UiTourDemo final : public QObject {
       const QRect g = up->geometry();
       std::fprintf(stderr,
                    "WARP_CHAIN %s '%s' geo=%d,%d %dx%d vpol=%s widgetHfw=%d widgetHfwAtW=%d "
-                   "layoutHfw=%d layoutHfwAtW=%d layoutHint=%d min=%d max=%d visible=%d\n",
+                   "layoutHfw=%d layoutHfwAtW=%d layoutHint=%d min=%d max=%d visible=%d "
+                   "hpol=%s maxW=%d hintW=%d\n",
                    up->metaObject()->className(),
                    qPrintable(up->objectName()),
                    g.x(),
@@ -425,7 +426,10 @@ class UiTourDemo final : public QObject {
                    layout ? layout->sizeHint().height() : -1,
                    up->minimumSize().height(),
                    up->maximumSize().height(),
-                   int(up->isVisible()));
+                   int(up->isVisible()),
+                   policy(up->sizePolicy().horizontalPolicy()),
+                   up->maximumWidth(),
+                   up->sizeHint().width());
     }
     QFormLayout *form = nullptr;
     if (QLayout *outer = panel->layout())
