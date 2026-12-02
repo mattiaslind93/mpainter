@@ -335,7 +335,7 @@ legitimate values. Anything else is a mistake.
   Properties viewport at the default inspector) it is label 12, field 100-247,
   button 252-279, with 16 px clear to the right. Wider, `theme::grid::responsive()`
   shares the extra width out in 4 px steps: side padding first (+4 px per 32 px,
-  up to +16 px, on the left and on the right alike, so the right clearance is
+  up to +12 px, on the left and on the right alike (label_left 12, 16, 20, 24), so the right clearance is
   the left padding plus 4 at every width), then the label column (up to +16 px),
   then the field (up to 480 px); only beyond that does spare width stay to the
   right. The field never shrinks while dragging. Every column is a multiple of 4

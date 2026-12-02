@@ -261,7 +261,11 @@ static void responsive_metrics()
   // Padding grows 4 px per 32 px, and stops at the cap.
   assert(g::responsive(g::kMinPanelWidth + 31).padding == 0);
   assert(g::responsive(g::kMinPanelWidth + 32).padding == 4);
+  assert(g::responsive(g::kMinPanelWidth + 96).padding == g::kPaddingMax);
   assert(g::responsive(g::kMinPanelWidth + 128).padding == g::kPaddingMax);
+  // The cap is +12: label_left runs 12, 16, 20, 24 and no further.
+  assert(g::kPaddingMax == 12 && g::responsive(2000).label_left == 24);
+  assert(g::responsive(g::kMinPanelWidth + 64).label_left == 20);
   assert(g::responsive(2000).padding == g::kPaddingMax);
   assert(g::responsive(2000).label_width == g::kLabelWidth + g::kLabelGrowMax);
   assert(g::responsive(2000).field_width == g::kFieldMax && g::kFieldMax == 480);
@@ -400,8 +404,8 @@ static void side_padding_rows(QApplication &app)
   const int pad = g::responsive(592).padding;
   assert(pad == g::kPaddingMax);
   assert(layout->contentsMargins().left() == 14 + pad && layout->contentsMargins().right() == 14 + pad);
-  assert(layout->contentsMargins().left() == 30);
-  assert(right->mapTo(&pane, QPoint(0, 0)).x() + right->width() == 592 - 30);
+  assert(layout->contentsMargins().left() == 26);
+  assert(right->mapTo(&pane, QPoint(0, 0)).x() + right->width() == 592 - 26);
   pane.resize(g::kMinPanelWidth, 100);
   app.processEvents();
   assert(layout->contentsMargins().left() == 14 && layout->contentsMargins().right() == 14);

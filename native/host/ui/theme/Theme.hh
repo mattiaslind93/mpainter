@@ -226,7 +226,8 @@ static_assert(kLabelLeft % kGrid == 0 && kFieldLeft % kGrid == 0 && kFieldWidth 
 // non-decreasing in the width. x is measured from the panel's left edge.
 inline constexpr int kMinPanelWidth = 296;
 inline constexpr int kPaddingSpan = 32;
-inline constexpr int kPaddingMax = 16;
+// +12 keeps label_left on the spacing scale: 12, 16, 20, 24 (C-P3-25).
+inline constexpr int kPaddingMax = 12;
 inline constexpr int kLabelSpan = 64;
 // Offset from the padding steps, so a label step (cost 4, gain 4) never lands on
 // a padding step (cost 8, gain 4).
