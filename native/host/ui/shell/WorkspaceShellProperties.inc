@@ -87,6 +87,7 @@ material_layout->addWidget(content_section_);
 material_layout->addWidget(blending_section_);
 material_layout->addWidget(projection_section_);
 levels_panel_ = new LevelsPanel(material);
+bts::PropertyGrid::mark_panel(levels_panel_);
 levels_panel_->edit_started = [this] {
   if (callbacks_.property_edit_started)
     callbacks_.property_edit_started("Levels");
@@ -132,6 +133,7 @@ projection_section_->add(projection_modes);
 projection_modes->hide();
 fill_panel_ = new FillPanel(material);
 mask_fill_panel_ = new MaskFillPanel(material);
+bts::PropertyGrid::mark_panel(mask_fill_panel_);
 mask_fill_panel_->hide();
 content_section_->add(mask_fill_panel_);
 mask_fill_panel_->changed = [this](const MaskEffect &effect) {
@@ -159,6 +161,7 @@ mask_fill_panel_->color_space_changed = [this](const QString &space) {
     callbacks_.fill_color_space_changed(space);
 };
 imported_effect_panel_ = new ImportedEffectPanel(material);
+bts::PropertyGrid::mark_panel(imported_effect_panel_);
 imported_effect_panel_->hide();
 content_section_->add(imported_effect_panel_);
 imported_effect_panel_->content_changed = [this](const LevelsEffect &effect) {
@@ -174,6 +177,7 @@ imported_effect_panel_->child_selected = [this](const QUuid &id) {
     callbacks_.effect_selected(QUuid(layers_->currentItem()->data(Qt::UserRole).toString()), id);
 };
 mask_generator_panel_ = new MaskGeneratorPanel(material);
+bts::PropertyGrid::mark_panel(mask_generator_panel_);
 mask_generator_panel_->hide();
 content_section_->add(mask_generator_panel_);
 mask_generator_panel_->changed = [this](const MaskEffect &effect) {
@@ -206,6 +210,7 @@ mask_generator_panel_->bake_requested = [this] {
     callbacks_.bake_mesh_maps();
 };
 compare_mask_panel_ = new CompareMaskPanel(material);
+bts::PropertyGrid::mark_panel(compare_mask_panel_);
 compare_mask_panel_->histogram_requested = [this](const TextureSet &set,
                                                   const HistogramRequest &request) {
   return callbacks_.histogram_requested ? callbacks_.histogram_requested(set, request) : 0;
@@ -220,6 +225,7 @@ compare_mask_panel_->changed = [this](const MaskEffect &effect) {
     callbacks_.mask_effect_changed(effect);
 };
 color_selection_panel_ = new ColorSelectionPanel(material);
+bts::PropertyGrid::mark_panel(color_selection_panel_);
 color_selection_panel_->hide();
 content_section_->add(color_selection_panel_);
 color_selection_panel_->changed = [this](const MaskEffect &effect) {
@@ -261,6 +267,7 @@ connect(paint_effect_blend_, &QComboBox::currentIndexChanged, this, [paint_mix](
     paint_mix();
 });
 filter_panel_ = new FilterPanel(material);
+bts::PropertyGrid::mark_panel(filter_panel_);
 filter_panel_->edit_started = [this] {
   if (callbacks_.property_edit_started)
     callbacks_.property_edit_started("Filter");
@@ -277,6 +284,7 @@ filter_panel_->changed =
         callbacks_.filter_changed(filter, channel, opacity, blending);
     };
 anchor_panel_ = new AnchorPanel(material);
+bts::PropertyGrid::mark_panel(anchor_panel_);
 anchor_panel_->hide();
 content_section_->add(anchor_panel_);
 anchor_panel_->renamed = [this](QUuid id, const QString &name) {
@@ -293,6 +301,7 @@ linear_properties->setWordWrap(true);
 linear_properties->hide();
 content_section_->add(linear_properties);
 auto *folder_properties = new FolderPropertiesPanel(material);
+bts::PropertyGrid::mark_panel(folder_properties);
 folder_properties->hide();
 content_section_->add(folder_properties);
 folder_properties->visibility_changed = [this](QUuid id, bool value) {
@@ -443,4 +452,5 @@ connect(mask_value_, &QDoubleSpinBox::valueChanged, this, [this](double value) {
 material_layout->addWidget(mask_value_row_);
 mask_value_row_->hide();
 polygon_controls_ = make_polygon_controls(1, material);
+bts::PropertyGrid::mark_panel(polygon_controls_);
 material_layout->addWidget(polygon_controls_);

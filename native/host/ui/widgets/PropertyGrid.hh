@@ -19,6 +19,14 @@
 namespace bts {
 class PropertyGrid final : public QObject {
  public:
+  // Marks a whole panel widget (a layout of its own, such as LevelsPanel) so it
+  // follows the content block: inset to the label edge, ending where the
+  // dividers end. Call before the first apply()/refresh().
+  static void mark_panel(QWidget *panel)
+  {
+    if (panel)
+      panel->setProperty("propertyPanel", true);
+  }
   // `panel` is the scroll area's widget; its layout's side margins carry the
   // padding, starting from the margins it has now.
   PropertyGrid(QScrollArea *scroll, QWidget *panel)
@@ -61,6 +69,19 @@ class PropertyGrid final : public QObject {
     for (auto *line : panel_->findChildren<QWidget *>()) {
       if (line->property("propertyContent").toBool()) {
         line->setFixedWidth(m.content_width);
+        continue;
+      }
+      if (line->property("propertyPanel").toBool()) {
+        // A whole panel (Levels, Filter, ...): its controls span the content block,
+        // label edge to the end of the button column, like the rows around it.
+        if (auto *inner = line->layout();
+            inner && !line->property("propertyPanelInset").toBool()) {
+          const QMargins own = inner->contentsMargins();
+          inner->setContentsMargins(own.left() + g::kRowInset, own.top(), own.right(),
+                                    own.bottom());
+          line->setProperty("propertyPanelInset", true);
+        }
+        line->setMaximumWidth(m.line_right - base_margins_.left() - m.padding);
         continue;
       }
       if (line->property("propertyHint").toBool()) {

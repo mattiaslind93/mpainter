@@ -266,6 +266,7 @@ for (int i = 0; i < 4; ++i) {
   });
 }
 projection_panel_ = new ProjectionPanel(brush_controls_);
+bts::PropertyGrid::mark_panel(projection_panel_);
 projection_section_brush->add(projection_panel_);
 projection_panel_->changed = [this](const ProjectionMaterial &source) {
   if (callbacks_.projection_material_changed)
@@ -276,6 +277,7 @@ projection_panel_->resource_selected = [this](bool weave) {
     callbacks_.projection_resource_selected(weave);
 };
 stencil_panel_ = new StencilPanel(brush_controls_);
+bts::PropertyGrid::mark_panel(stencil_panel_);
 stencil_section->add(stencil_panel_);
 stencil_panel_->changed = [this](const BrushStencil &settings) {
   if (callbacks_.stencil_changed)
@@ -380,6 +382,7 @@ connect(brush_cull_slider_, &QSlider::valueChanged, this, [this](int value) {
   brush_cull_angle_->setValue(value / 10.);
 });
 alpha_panel_ = new AlphaPanel(brush_controls_);
+bts::PropertyGrid::mark_panel(alpha_panel_);
 alpha_section->add(alpha_panel_);
 alpha_panel_->dynamic_changed = [this](const DynamicStrokeParameters &value) {
   if (callbacks_.dynamic_stroke_changed)

@@ -101,10 +101,9 @@ const auto make_polygon_controls = [&](int which, QWidget *parent) {
   auto *buttons = new QWidget(panel);
   auto *buttons_layout = row(buttons, 0);
   buttons_layout->setSpacing(bts::theme::grid::kButtonGap);
-  // The Properties copy starts on the label line; the toolbar copy sits in a
-  // tight segment and takes no inset.
-  if (which != 0)
-    buttons_layout->setContentsMargins(bts::theme::grid::kRowInset, 0, 0, 0);
+  // The Properties copy is marked as a property panel (PropertyGrid::mark_panel),
+  // which insets it to the label line; the toolbar copy sits in a tight segment
+  // and takes no inset.
   for (int mode = 0; mode < 5; ++mode) {
     auto *button = new QToolButton(buttons);
     button->setText(QStringList{"△", "□", "◇", "▦", "A"}[mode]);

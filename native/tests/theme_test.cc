@@ -331,6 +331,15 @@ static void responsive_rows(QApplication &app)
     line->setProperty("propertyGrid", true);
     column->addWidget(line);
   }
+  // A whole panel with its own layout (LevelsPanel and the like), marked so it
+  // follows the content block.
+  auto *hosted = new QWidget(panel);
+  auto *hosted_layout = new QVBoxLayout(hosted);
+  hosted_layout->setContentsMargins(0, 0, 0, 0);
+  auto *hosted_field = new QSpinBox(hosted);
+  hosted_layout->addWidget(hosted_field);
+  bts::PropertyGrid::mark_panel(hosted);
+  column->addWidget(hosted);
   column->addStretch(1);
   scroll.setWidget(panel);
   bts::PropertyGrid grid(&scroll, panel);
@@ -340,6 +349,7 @@ static void responsive_rows(QApplication &app)
   app.processEvents();
   assert(scroll.viewport()->width() == g::kMinPanelWidth);
   assert(place(labels[0]) == 12 && place(fields[0]) == 100 && fields[0]->width() == 148);
+  assert(place(hosted_field) == 12 && place(hosted_field) + hosted_field->width() == 280);
   const int narrow_field = fields[0]->width();
   const int narrow_label = place(labels[0]);
   scroll.resize(592, 300);
@@ -349,6 +359,8 @@ static void responsive_rows(QApplication &app)
   assert(fields[0]->width() == wide.field_width && fields[0]->width() > narrow_field);
   assert(place(labels[0]) == wide.label_left && place(labels[0]) > narrow_label);
   assert(place(fields[0]) == wide.field_left);
+  assert(place(hosted_field) == wide.label_left &&
+         place(hosted_field) + hosted_field->width() == wide.line_right);
   for (int i = 1; i < 2; ++i) {
     assert(place(labels[i]) == place(labels[0]));
     assert(place(fields[i]) == place(fields[0]) && fields[i]->width() == fields[0]->width());
