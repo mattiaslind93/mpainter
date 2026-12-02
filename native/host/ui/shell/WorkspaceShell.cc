@@ -129,12 +129,10 @@ class TextureSetNameDelegate final : public InlineNameDelegate {
   explicit TextureSetNameDelegate(QListWidget *list) : InlineNameDelegate(list), list_(list) {}
   QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
   {
+    // Every row is one 28 px control with 4 px above and below, so the list can
+    // size itself to whole rows (C-P2-35).
     auto size = InlineNameDelegate::sizeHint(option, index);
-    if (auto *row = list_->indexWidget(index)) {
-      row->ensurePolished();
-      size.setHeight(std::max(size.height(),
-                              row->sizeHint().expandedTo(row->minimumSizeHint()).height() + 2));
-    }
+    size.setHeight(theme::grid::kListRowH);
     return size;
   }
 
@@ -2339,6 +2337,28 @@ void WorkspaceShell::set_reference_image_path(const QString &path)
                 "Show %1 in the 2D view instead of the UV layout and pick colors from it")
                 .arg(file));
   }
+}
+
+void WorkspaceShell::apply_texture_set_columns()
+{
+  namespace g = theme::grid;
+  auto *panel = texture_sets_ ? texture_sets_->parentWidget() : nullptr;
+  if (!panel || panel->width() <= 0)
+    return;
+  const auto m = g::responsive(panel->width());
+  if (auto *head = panel->findChild<QWidget *>("dockHeader", Qt::FindDirectChildrenOnly))
+    if (auto *layout = head->layout())
+      layout->setContentsMargins(m.label_left, 0, std::max(0, panel->width() - m.line_right), 0);
+  auto *viewport = texture_sets_->viewport();
+  const int x0 = viewport->mapTo(panel, QPoint(0, 0)).x();
+  const QMargins next(std::max(0, m.label_left - x0),
+                      g::kButtonGap,
+                      std::max(0, x0 + viewport->width() - m.line_right),
+                      g::kButtonGap);
+  for (int i = 0; i < texture_sets_->count(); ++i)
+    if (auto *row = texture_sets_->itemWidget(texture_sets_->item(i)))
+      if (auto *layout = row->layout(); layout && layout->contentsMargins() != next)
+        layout->setContentsMargins(next);
 }
 
 void WorkspaceShell::set_texture_sets(const QStringList &names, int selected_index)

@@ -194,6 +194,8 @@ inline constexpr int kFieldLeft = 100;
 inline constexpr int kFieldWidth = 148;
 inline constexpr int kButtonSize = 28;
 inline constexpr int kButtonGap = 4;
+// A list row that holds a 28 px control: the control plus kButtonGap above and below.
+inline constexpr int kListRowH = kControlH + 2 * kButtonGap;
 inline constexpr int kRowGap = 8;
 inline constexpr int kSectionGap = 16;
 inline constexpr int kPreviewRadius = 8;

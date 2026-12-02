@@ -19,7 +19,6 @@ set_header->layout()->addWidget(set_settings);
 texture_layout->addWidget(set_header);
 texture_sets_ = new EmptyList("No texture sets", texture_panel);
 texture_sets_->setObjectName("textureSets");
-texture_sets_->setMinimumHeight(64);
 texture_sets_->setToolTip("Uncheck a Texture Set to hide and unload it; check to reload");
 connect(texture_sets_, &QListWidget::itemChanged, this, [this](QListWidgetItem *item) {
   if (item->data(Qt::CheckStateRole).isValid() && callbacks_.residency_changed)
@@ -65,13 +64,14 @@ connect(uv_tiles_, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *item
 uv_tiles_->setMaximumHeight(100);
 uv_tiles_->hide();
 texture_layout->addWidget(uv_tiles_);
-// The list is as tall as its rows (28 px each, at most 240 px) so the settings
-// under it get the rest of the column instead of an empty list taking 400 px.
+// The list is as tall as its whole rows (36 px each: the 28 px shader button and 4 px
+// above and below), at most six, then it scrolls. So no row is ever cut by the
+// list's edge, and the settings under it get the rest of the column (C-P2-35).
 const auto fit_set_list = [this, texture_panel, set_header] {
   QTimer::singleShot(0, texture_panel, [this, texture_panel, set_header] {
-    const int rows = std::max(1, texture_sets_->count());
-    const int row_height = std::max(28, texture_sets_->sizeHintForRow(0));
-    const int list = std::min(240, rows * row_height + 8);
+    const int rows = std::clamp(texture_sets_->count(), 1, 6);
+    const int list =
+        rows * bts::theme::grid::kListRowH + 2 * texture_sets_->frameWidth();
     texture_sets_->setFixedHeight(list);
     int panel = set_header->sizeHint().height() + list;
     if (!uv_tiles_->isHidden())
@@ -87,3 +87,7 @@ for (QAbstractItemModel *model : {texture_sets_->model(), uv_tiles_->model()}) {
   connect(model, &QAbstractItemModel::modelReset, texture_panel, fit_set_list);
 }
 fit_set_list();
+// Heading and rows on the panel's columns, from the pane width (and the list's own
+// viewport, which shrinks when its scrollbar appears). No timers.
+new bts::ResizeHook(texture_panel, [this] { apply_texture_set_columns(); });
+new bts::ResizeHook(texture_sets_->viewport(), [this] { apply_texture_set_columns(); });

@@ -3,6 +3,7 @@
 #include "InlineNameDelegate.hh"
 #include "TextureSetRowSelection.hh"
 #include "ShaderController.hh"
+#include "Theme.hh"
 #include "MaterialLayeringAuthoring.hh"
 #include "ColorPicker.hh"
 #include "OpenPbrPanel.hh"
@@ -449,7 +450,8 @@ void ShaderController::rows()
       row = new QWidget(list);
       row->setAutoFillBackground(true);
       auto *line = new QHBoxLayout(row);
-      line->setContentsMargins(4, 0, 4, 0);
+      // The side margins follow the pane's columns: WorkspaceShell::apply_texture_set_columns.
+      line->setContentsMargins(4, theme::grid::kButtonGap, 4, theme::grid::kButtonGap);
       auto *loaded = new QCheckBox(row);
       loaded->setObjectName("textureSetLoaded");
       loaded->setToolTip("Uncheck to hide and unload; check to reload");
@@ -463,6 +465,7 @@ void ShaderController::rows()
       auto *shader = new QPushButton(row);
       shader->setObjectName("textureSetShader");
       shader->setFlat(true);
+      shader->setFixedHeight(theme::grid::kControlH);
       line->addWidget(label, 1);
       line->addWidget(shader);
       list->setItemWidget(item, row);
@@ -489,13 +492,13 @@ void ShaderController::rows()
       }
     };
     row->findChild<QPushButton *>("textureSetShader")->setText(instance.name);
-    // QListWidget does not derive item height from its persistent row widget.
-    // Include the themed button/checkbox minimums (also at non-default DPI).
-    row->ensurePolished();
-    item->setSizeHint(QSize(0, row->sizeHint().expandedTo(row->minimumSizeHint()).height() + 2));
+    // QListWidget does not derive item height from its persistent row widget: a
+    // whole row is the 28 px button plus 4 px above and below.
+    item->setSizeHint(QSize(0, theme::grid::kListRowH));
     item->setData(Qt::UserRole + 30, instance.name);
     item->setData(Qt::UserRole + 31, ShaderInstances::key(instance.id));
   }
+  shell_->apply_texture_set_columns();
 }
 void ShaderController::menu(int row)
 {

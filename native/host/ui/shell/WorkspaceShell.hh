@@ -396,6 +396,11 @@ class WorkspaceShell final : public QMainWindow {
   {
     return texture_sets_;
   }
+  // The Texture Sets top block on the panel's columns: the heading and each row's
+  // content start at label_left, the Settings and shader buttons end at line_right
+  // (theme::grid::responsive of the pane width). Resize hooks call it; so does the
+  // row builder when it adds a row widget. The selection bars stay edge to edge.
+  void apply_texture_set_columns();
   QTabWidget *layer_settings_tabs() const
   {
     return layer_settings_tabs_;

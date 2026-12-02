@@ -727,6 +727,9 @@ void apply(QApplication &app)
     border-radius: @Radius@; padding: 0 8px;
   }
   QComboBox[flatField="true"]:focus { border-color: @Accent@; }
+  /* "Main shader" in a Texture Sets row: 28 px, not the QPushButton rule's 20 px of
+     content plus padding and frame (C-P2-35). */
+  QPushButton#textureSetShader { min-height: 0; padding: 0 12px; }
   QToolButton[flatField="true"], QPushButton[flatField="true"] {
     min-height: 0; background: @Input@; color: @Text@; border: 1px solid @Border@;
     border-radius: @Radius@; padding: 0 8px;
