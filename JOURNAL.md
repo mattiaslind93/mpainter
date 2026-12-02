@@ -2,6 +2,15 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-02 UI round 3, fix round 27c: Bump label is "Bump map" (feat/ui-round2-clean-dark, uncommitted, NOT built or tested)
+
+- The Bump-to-normal row label is now "Bump map", tooltip "Bump to normal" unchanged. Measured by Mattias in the probe font in r27b: "Bump → normal" 92 px, "Bump→normal" 86 px (over 84, assert failed), "Bump map" 62 px, "To normal" 57 px, "Bump" 34 px.
+- `theme_test.cc` now copies the font of a shown DisplacementPanel `settingsLabel` onto the probe before measuring, prints the candidates and flushes stdout before the asserts. The shipped-name assert list is Normal mix, AO mixing, Bump map, UV padding (each <= 84 px, no "…"). Not built or run; Mattias runs bt.sh.
+
+## 2026-12-02 UI round 3, fix round 27b: Bump label wording (superseded by 27c)
+
+- Tried "Bump→normal" (no spaces); 86 px, too wide.
+
 ## 2026-12-02 UI round 3, fix round 27: short labels, hint height, full-width Alpha stroke (feat/ui-round2-clean-dark, uncommitted)
 
 - C-P2-47: Displacement labels are short and fit the 84 px column: Source, Scale, Midlevel, Subdivision, Count (Max length unchanged). The full wording is the label's tooltip. Shell rows: "Bump → normal", "Normal mix" (tooltip "Normal mixing"), AO mixing and UV padding unchanged (AO mixing got a tooltip). The theme test asserts no "…" and `horizontalAdvance <= kLabelWidth` for every DisplacementPanel label at 296..1200. Bump → normal, Normal mix, AO mixing and UV padding in the shell are not measured by a test.

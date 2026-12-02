@@ -1227,6 +1227,30 @@ static void settings_columns(QApplication &app)
   scroll.resize(g::kMinPanelWidth, 1400);
   scroll.show();
   app.processEvents();
+  {
+    auto *probe = new QLabel(settings);
+    probe->setProperty("settingsLabel", true);
+    probe->hide();
+    // Use the font of a label the shown panel really has, not the probe's default font.
+    for (auto *label : displacement->findChildren<QLabel *>())
+      if (label->property("settingsLabel").toBool()) {
+        probe->setFont(label->font());
+        break;
+      }
+    for (const char *candidate : {"Bump → normal", "Bump→normal", "Bump map", "To normal", "Bump"}) {
+      std::printf("bump candidate '%s': %d px\n", candidate,
+                  probe->fontMetrics().horizontalAdvance(QString::fromUtf8(candidate)));
+    }
+    std::fflush(stdout);
+    // The short names the shell ships in its settings rows (WorkspaceShellChannels.inc).
+    for (const char *shipped : {"Normal mix", "AO mixing", "Bump map", "UV padding"}) {
+      const QString text = QString::fromUtf8(shipped);
+      assert(!text.contains(QChar(0x2026)) && "a shell settings label is not elided");
+      assert(probe->fontMetrics().horizontalAdvance(text) <= g::kLabelWidth &&
+             "a shell settings label fits the 84 px label column");
+    }
+    std::fflush(stdout);
+  }
   const auto left_of = [&](QWidget *w) { return w->mapTo(scope_root, QPoint(0, 0)).x(); };
   for (int width : {296, 328, 360, 392, 424, 444, 592, 720, 296, 1200}) {
     scroll.resize(width, 1400);

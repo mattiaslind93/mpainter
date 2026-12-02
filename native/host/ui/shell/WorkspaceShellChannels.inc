@@ -299,7 +299,7 @@ connect(ao_mixing_, &QComboBox::currentIndexChanged, this, [this](int) {
 auto *bump_method_row = new QWidget(settings);
 auto *bump_method_layout = row(bump_method_row, 0);
 // Short enough for the 84 px label column; the full wording is the tooltip (C-P2-47).
-auto *bump_method_label = new QLabel("Bump → normal", bump_method_row);
+auto *bump_method_label = new QLabel("Bump map", bump_method_row);
 bump_method_label->setToolTip("Bump to normal");
 bump_method_label->setProperty("settingsLabel", true);
 bump_method_layout->addWidget(bump_method_label);
