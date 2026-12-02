@@ -371,6 +371,42 @@ static void responsive_rows(QApplication &app)
   assert(place(labels[1]) == 12 && place(fields[1]) == 100 && fields[1]->width() == 148);
 }
 
+// SidePadding: a container keeps its own margins at the minimum width and gains
+// the grid padding on both sides when the pane is wider; a right-aligned control
+// follows the padded edge.
+static void side_padding_rows(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  QWidget pane;
+  auto *outer = new QVBoxLayout(&pane);
+  outer->setContentsMargins(0, 0, 0, 0);
+  auto *box = new QWidget(&pane);
+  auto *layout = new QHBoxLayout(box);
+  layout->setContentsMargins(14, 0, 14, 0);
+  auto *right = new QPushButton("x", box);
+  right->setFixedWidth(40);
+  layout->addStretch(1);
+  layout->addWidget(right);
+  outer->addWidget(box);
+  bts::SidePadding padding(&pane);
+  padding.add(layout);
+  pane.resize(g::kMinPanelWidth, 100);
+  pane.show();
+  app.processEvents();
+  assert(layout->contentsMargins().left() == 14 && layout->contentsMargins().right() == 14);
+  assert(right->mapTo(&pane, QPoint(0, 0)).x() + right->width() == g::kMinPanelWidth - 14);
+  pane.resize(592, 100);
+  app.processEvents();
+  const int pad = g::responsive(592).padding;
+  assert(pad == g::kPaddingMax);
+  assert(layout->contentsMargins().left() == 14 + pad && layout->contentsMargins().right() == 14 + pad);
+  assert(layout->contentsMargins().left() == 30);
+  assert(right->mapTo(&pane, QPoint(0, 0)).x() + right->width() == 592 - 30);
+  pane.resize(g::kMinPanelWidth, 100);
+  app.processEvents();
+  assert(layout->contentsMargins().left() == 14 && layout->contentsMargins().right() == 14);
+}
+
 // Popups open through one fade (PopoverPolish): opacity 0 on the first sample,
 // rising without a step back to 1 inside ~110 ms, the popup's geometry the same
 // in every sample, Qt's own effects off, one animation object, and the same
@@ -564,6 +600,7 @@ int main(int argc, char **argv)
   indicator_gallery(app);
   responsive_metrics();
   responsive_rows(app);
+  side_padding_rows(app);
   popover_fade(app);
   assert(!app.styleSheet().contains('@'));
   assert(app.palette().color(QPalette::Accent) == QColor(bts::theme::Accent));
