@@ -101,8 +101,14 @@ class PropertyGrid final : public QObject {
   // dividers end. Call before the first apply()/refresh().
   static void mark_panel(QWidget *panel)
   {
-    if (panel)
-      panel->setProperty("propertyPanel", true);
+    if (!panel)
+      return;
+    panel->setProperty("propertyPanel", true);
+    // A Maximum vertical policy caps the panel at its sizeHint height, which is the
+    // unwrapped height; rows that wrap at a narrow width then overflow the panel.
+    // Preferred lets the parent give it its heightForWidth.
+    if (panel->sizePolicy().verticalPolicy() == QSizePolicy::Maximum)
+      panel->setSizePolicy(panel->sizePolicy().horizontalPolicy(), QSizePolicy::Preferred);
   }
   // `panel` is the scroll area's widget; its layout's side margins carry the
   // padding, starting from the margins it has now.

@@ -2,6 +2,10 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-02 UI round 3, fix round 19: marked panels capped at their unwrapped height (feat/ui-round2-clean-dark)
+
+- `hosted_panel_height_for_width` failed (field_min 248, width 284: panel 130 px tall, rows need 222). Cause was in the product: FilterPanel, AnchorPanel and MaskFillPanel are vertically Maximum, and Qt caps a Maximum widget at its sizeHint, the unwrapped height. `PropertyGrid::mark_panel` now switches a Maximum panel to Preferred so the column can give it its heightForWidth. The test was right and is unchanged. Verified by bt.sh both: theme-tests exit=0. Not verified in the running app.
+
 ## 2026-12-02 UI round 3, fix round 18: Warp rows overlap at 296 (feat/ui-round2-clean-dark)
 
 - Warp at 296, second cause: `PropertyGrid::apply_width` capped every marked panel with `setMaximumWidth(line_right - base.left - padding)` (272 at 296 px). The column is 278 wide (296 - 8 - OverlayScrollPx), so the parent measured heightForWidth at 278 but laid the panel out at 272, where more rows wrap; every ancestor was given the shorter height and the rows overlapped. The panel now gets the whole column width and the right edge on line_right is a right layout margin (column - cap, 6 px at 296), so measurement and geometry use the same width. `BTS_UI_TOUR_WARP_CHAIN` also prints `hpol`, `maxW` and `hintW` per widget. New check `hosted_panel_height_for_width` in theme_test.cc. Not built, not run, not verified in the running app.
