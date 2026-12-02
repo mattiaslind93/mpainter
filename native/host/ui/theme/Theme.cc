@@ -53,6 +53,24 @@ class OptionStyle final : public QProxyStyle {
       // closed field's 8 px padding puts it (C-P3-45b).
       auto row = *menu;
       constexpr int TextShift = 1;
+      // Rows are painted on the item view's viewport inside the rounded popup window. Clip to
+      // the popup's rounded rect, inside its hairline, so a selected first or last row follows
+      // the curve and leaves the corner pixels transparent.
+      painter->save();
+      if (const auto *viewport = dynamic_cast<const QWidget *>(painter->device())) {
+        if (const QWidget *popup = viewport->window(); popup && popup != viewport) {
+          const QPoint origin = viewport->mapTo(popup, QPoint(0, 0));
+          const QRectF popupRect(QPointF(-origin.x(), -origin.y()), QSizeF(popup->size()));
+          QPainterPath clip;
+          clip.addRoundedRect(popupRect.adjusted(1, 1, -1, -1), RadiusPx - 1, RadiusPx - 1);
+          painter->setRenderHint(QPainter::Antialiasing);
+          painter->setClipPath(clip, Qt::IntersectClip);
+        }
+      }
+      struct Restore {
+        QPainter *p;
+        ~Restore() { p->restore(); }
+      } restore{painter};
       if (menu->state & State_Selected) {
         painter->fillRect(menu->rect, QColor(SelectionMuted));
         row.state &= ~State_Selected;
@@ -105,6 +123,25 @@ class OptionStyle final : public QProxyStyle {
                      QPainter *painter,
                      const QWidget *widget = nullptr) const override
   {
+    if ((element == PE_PanelMenu || element == PE_FrameMenu) && widget &&
+        widget->inherits("QComboBoxPrivateContainer"))
+    {
+      // The combo list keeps its field fill and the field radius. The container window is
+      // translucent (PopoverPolish) and the item view paints nothing, so the corners are
+      // cleared here and show the desktop through.
+      painter->save();
+      painter->setRenderHint(QPainter::Antialiasing);
+      painter->setCompositionMode(QPainter::CompositionMode_Source);
+      painter->fillRect(option->rect, Qt::transparent);
+      painter->setCompositionMode(QPainter::CompositionMode_SourceOver);
+      painter->setPen(QPen(QColor(Border), 1));
+      painter->setBrush(QColor(Input));
+      painter->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5),
+                               RadiusPx,
+                               RadiusPx);
+      painter->restore();
+      return;
+    }
     if ((element == PE_PanelMenu || element == PE_FrameMenu) && qobject_cast<const QMenu *>(widget))
     {
       // Paper with a hairline and popover corners. The window is translucent
@@ -328,7 +365,7 @@ class PopoverPolish final : public QObject {
     if (!menu && !combo && !tip && !marked)
       return false;
     if (type == QEvent::Polish) {
-      if ((menu || tip) && !widget->testAttribute(Qt::WA_TranslucentBackground) &&
+      if ((menu || tip || combo) && !widget->testAttribute(Qt::WA_TranslucentBackground) &&
           !widget->testAttribute(Qt::WA_WState_Created))
         widget->setAttribute(Qt::WA_TranslucentBackground);
       if (!tip)
@@ -936,7 +973,7 @@ void apply(QApplication &app)
     width: 24px; margin-right: 3px; border: none; background: transparent; }
   QComboBox::down-arrow { image: url("CHEVRON_NORMAL"); width: 12px; height: 8px; }
   QComboBox::down-arrow:disabled { image: url("CHEVRON_DISABLED"); }
-  QComboBox QAbstractItemView { background: @Input@; border-radius: @Radius@; }
+  QComboBox QAbstractItemView { background: transparent; border: none; }
   QWidget#toolRail QToolButton, QWidget#utilityRail QToolButton { background: transparent; }
   QWidget#toolRail QToolButton:hover, QWidget#utilityRail QToolButton:hover { background: @Raised@; border-color: @Raised@; }
   QWidget#toolRail QToolButton:checked, QWidget#utilityRail QToolButton:checked { background: @Selection@; border-color: @Selection@; }

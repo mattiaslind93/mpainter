@@ -987,6 +987,60 @@ static void combo_popup_selection(QApplication &app)
   combo.hidePopup();
 }
 
+// The combo list is a translucent rounded panel: the four corner pixels of the popup window
+// are fully transparent, the body is not.
+static QImage render_on(const QImage &argb, const QColor &background)
+{
+  QImage out(argb.size(), QImage::Format_ARGB32_Premultiplied);
+  out.fill(background);
+  QPainter painter(&out);
+  painter.drawImage(0, 0, argb);
+  return out;
+}
+
+static void popup_corner_alpha(QApplication &app)
+{
+  const QString dir = qEnvironmentVariable("BTS_POPUP_CORNER_DIR");
+  if (!dir.isEmpty())
+    QDir().mkpath(dir);
+  for (const int width : {296, 444, 720}) {
+    QWidget host;
+    auto *layout = new QVBoxLayout(&host);
+    auto &combo = *new QComboBox(&host);
+    combo.addItems({"Normal", "Overlay", "Multiply", "Screen", "Add", "Subtract"});
+    layout->addWidget(&combo);
+    host.resize(width, 100);
+    host.show();
+    app.processEvents();
+    combo.showPopup();
+    wait_ms(bts::theme::PopoverInMs + 150);
+    QWidget *popup = combo.view()->window();
+    assert(popup->windowOpacity() == 1.0 && "popup fade has finished");
+    QImage image(popup->size(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    popup->render(&image);
+    const int w = image.width(), h = image.height();
+    const QPoint corners[4] = {{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}};
+    const char *names[4] = {"TL", "TR", "BL", "BR"};
+    for (int i = 0; i < 4; ++i)
+      qInfo("popup corner width=%d %s alpha=%d color=%s",
+            width, names[i], qAlpha(image.pixel(corners[i])),
+            qPrintable(image.pixelColor(corners[i]).name(QColor::HexArgb)));
+    for (int i = 0; i < 4; ++i)
+      assert(qAlpha(image.pixel(corners[i])) == 0 && "popup corner pixels are transparent");
+    assert(qAlpha(image.pixel(w / 2, h / 2)) == 255 && "popup body is opaque");
+    assert(qAlpha(image.pixel(w / 2, 0)) == 255 && "popup top edge hairline is opaque");
+    if (!dir.isEmpty()) {
+      const QString stem = QString("%1/p15w%2-popup").arg(dir).arg(width);
+      image.save(stem + "-argb.png");
+      render_on(image, QColor("#FBF8E9")).save(stem + "-on-light.png");
+      render_on(image, QColor("#1F2124")).save(stem + "-on-dark.png");
+    }
+    combo.hidePopup();
+    app.processEvents();
+  }
+}
+
 // The compact Import control (WorkspaceShellShelf.inc + WorkspaceMenus.inc) is icon plus chevron:
 // after the 90 px label is cleared nothing but the icon and the chevron is painted.
 static void menu_button_without_label(QApplication &app)
@@ -1711,6 +1765,7 @@ int main(int argc, char **argv)
   flat_spin_pixels(app);
   menu_button_pixels(app);
   combo_popup_selection(app);
+  popup_corner_alpha(app);
   menu_button_without_label(app);
   disabled_combo_text(app);
   popover_fade(app);
