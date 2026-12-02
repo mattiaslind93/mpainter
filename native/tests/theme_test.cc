@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Theme.hh"
 #include "PropertyGrid.hh"
+#include "LayerRowLayout.hh"
 #include "SliderHitArea.hh"
 #include "FillGradient.hh"
 #include "LevelsRampEditor.hh"
@@ -19,6 +20,7 @@
 #include <QTimer>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 #include <vector>
 #include <QCheckBox>
 #include <QComboBox>
@@ -411,6 +413,34 @@ static void side_padding_rows(QApplication &app)
   assert(layout->contentsMargins().left() == 14 && layout->contentsMargins().right() == 14);
 }
 
+// Layers rows: the selection bar spans the list, the content sits on the column.
+// The list's viewport is 9 px in from the pane (8 px margin, 1 px frame). From
+// the minimum width on, the eye moves with label_left and the blend / opacity block
+// with line_right, by exactly the amount the columns move; at 296 nothing moves.
+static void layer_row_columns()
+{
+  namespace g = bts::theme::grid;
+  constexpr int list_x = 9;
+  const auto place = [&](int pane) {
+    bts::layer_row_inset() = bts::layer_row_insets(pane);
+    const QRect row(0, 0, pane - 2 * list_x, 44);
+    return std::pair{list_x + bts::layer_eye_rect(row).left(),
+                     list_x + bts::layer_controls_rect(row).right()};
+  };
+  assert(bts::layer_row_insets(g::kMinPanelWidth).left == 0 &&
+         bts::layer_row_insets(g::kMinPanelWidth).right == 0);
+  const auto base = place(g::kMinPanelWidth);
+  for (int pane : {296, 328, 360, 444, 592, 720}) {
+    const auto m = g::responsive(pane);
+    const auto at = place(pane);
+    assert(at.first - base.first == m.label_left - g::kLabelLeft);
+    assert(at.second - base.second == m.line_right - g::responsive(g::kMinPanelWidth).line_right);
+    std::printf("layer row %d: eye %d controls right %d (label_left %d line_right %d)\n", pane,
+                at.first, at.second, m.label_left, m.line_right);
+  }
+  bts::layer_row_inset() = {};
+}
+
 // Popups open through one fade (PopoverPolish): opacity 0 on the first sample,
 // rising without a step back to 1 inside ~110 ms, the popup's geometry the same
 // in every sample, Qt's own effects off, one animation object, and the same
@@ -605,6 +635,7 @@ int main(int argc, char **argv)
   responsive_metrics();
   responsive_rows(app);
   side_padding_rows(app);
+  layer_row_columns();
   popover_fade(app);
   assert(!app.styleSheet().contains('@'));
   assert(app.palette().color(QPalette::Accent) == QColor(bts::theme::Accent));

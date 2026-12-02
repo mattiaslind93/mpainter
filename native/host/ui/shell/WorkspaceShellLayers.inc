@@ -313,6 +313,17 @@ if (auto *button = findChild<QToolButton *>("deleteLayer"))
       layer_list->delete_requested();
   });
 layers_ = layer_list;
+// Row content follows the panel's columns (label_left .. line_right) while the
+// selection bar stays edge to edge: the list's width sets the row insets, and the
+// rows repaint when they change (C-P2-31). No timers.
+new bts::ResizeHook(layer_list->viewport(), [layers, layer_list] {
+  const auto next = bts::layer_row_insets(layers->width());
+  auto &inset = bts::layer_row_inset();
+  if (next.left == inset.left && next.right == inset.right)
+    return;
+  inset = next;
+  layer_list->viewport()->update();
+});
 new ImageDropFilter(
     layer_list,
     [this](const QStringList &paths) {

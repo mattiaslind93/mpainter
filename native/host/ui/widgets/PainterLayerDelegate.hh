@@ -77,7 +77,8 @@ class PainterLayerDelegate final : public InlineNameDelegate {
       painter->restore();
       return;
     }
-    int x = style.rect.left() + 26 + indent;
+    const QRect content = layer_content_rect(style.rect);
+    int x = content.left() + 26 + indent;
     if (index.data(Qt::UserRole + 3).toBool()) {
       painter->drawText(QRect(x - 5, y - 10, 14, 20),
                         Qt::AlignCenter,
@@ -238,9 +239,10 @@ class PainterLayerDelegate final : public InlineNameDelegate {
         target_selected(id, true);
       return true;
     }
-    if (index.data(Qt::UserRole + 3).toBool() && point.x() > option.rect.left() + 22 &&
-        point.x() < std::min(option.rect.right() - layer_controls_width,
-                             option.rect.left() + 76 + index.data(Qt::UserRole + 2).toInt() * 20))
+    const QRect content = layer_content_rect(option.rect);
+    if (index.data(Qt::UserRole + 3).toBool() && point.x() > content.left() + 22 &&
+        point.x() < std::min(content.right() - layer_controls_width,
+                             content.left() + 76 + index.data(Qt::UserRole + 2).toInt() * 20))
     {
       if (folder_toggled)
         folder_toggled(id);

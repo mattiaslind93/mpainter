@@ -37,6 +37,7 @@
 #include "LayerStackList.hh"
 #include "BugReportDialog.hh"
 #include "ImageDropFilter.hh"
+#include "ResizeHook.hh"
 #include "PropertyGrid.hh"
 #include "PropertySection.hh"
 #include "Glyph.hh"
