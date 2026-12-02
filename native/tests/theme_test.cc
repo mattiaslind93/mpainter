@@ -18,6 +18,7 @@
 #include <QTextStream>
 #include <QTimer>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 #include <QCheckBox>
 #include <QComboBox>
@@ -395,7 +396,8 @@ static void write_frames(QComboBox &combo, const std::vector<PopoverSample> &sam
   }
   csv.flush();
 }
-static void check_ramp(const std::vector<PopoverSample> &samples, const char *tag)
+static qint64 check_ramp(const std::vector<PopoverSample> &samples, const char *tag,
+                         QRect *visible_geometry = nullptr)
 {
   assert(samples.size() > 10);
   assert(samples.front().opacity == 0.0);
@@ -422,6 +424,51 @@ static void check_ramp(const std::vector<PopoverSample> &samples, const char *ta
          (long long)(reached - start));
   assert(start <= 60);
   assert(reached - start <= 150);
+  if (visible_geometry)
+    *visible_geometry = *visible;
+  return reached - start;
+}
+struct PopoverOpens {
+  QRect first_geometry;
+  QRect second_geometry;
+  qint64 first_ramp;
+  qint64 second_ramp;
+};
+static PopoverOpens sample_two_opens(QApplication &app, QComboBox &combo, const QString &dir,
+                                     const QString &first_tag, const QString &second_tag,
+                                     QTextStream &csv)
+{
+  PopoverOpens result;
+  const auto first = sample_popup(combo, 260);
+  QWidget *popup = combo.view()->window();
+  if (!dir.isEmpty())
+    write_frames(combo, first, dir, first_tag, csv);
+  result.first_ramp = check_ramp(first, qPrintable(first_tag), &result.first_geometry);
+  assert(popup->findChildren<QPropertyAnimation *>(QString(), Qt::FindDirectChildrenOnly).size() ==
+         1);
+  assert(popup->findChild<QPropertyAnimation *>("popoverFade", Qt::FindDirectChildrenOnly));
+  // Open, close, open at 20 ms: each open starts from 0, never from where the
+  // last one stopped, and the close leaves the window at 0 for the next mapping.
+  combo.hidePopup();
+  app.processEvents();
+  assert(popup->windowOpacity() == 0.0);
+  for (int cycle = 0; cycle < 3; ++cycle) {
+    combo.showPopup();
+    assert(popup->windowOpacity() == 0.0);
+    wait_ms(20);
+    combo.hidePopup();
+    assert(popup->windowOpacity() == 0.0);
+    wait_ms(20);
+  }
+  const auto second = sample_popup(combo, 260);
+  if (!dir.isEmpty())
+    write_frames(combo, second, dir, second_tag, csv);
+  result.second_ramp = check_ramp(second, qPrintable(second_tag), &result.second_geometry);
+  assert(popup->findChildren<QPropertyAnimation *>(QString(), Qt::FindDirectChildrenOnly).size() ==
+         1);
+  combo.hidePopup();
+  app.processEvents();
+  return result;
 }
 static void popover_fade(QApplication &app)
 {
@@ -436,6 +483,11 @@ static void popover_fade(QApplication &app)
     combo.addItem(QString("Item %1").arg(i));
   combo.setCurrentIndex(12);
   layout.addWidget(&combo);
+  QComboBox short_combo;
+  for (int i = 0; i < 6; ++i)
+    short_combo.addItem(QString("Choice %1").arg(i));
+  short_combo.setCurrentIndex(2);
+  layout.addWidget(&short_combo);
   dialog.resize(320, 100);
   dialog.show();
   app.processEvents();
@@ -456,36 +508,13 @@ static void popover_fade(QApplication &app)
     combo.hidePopup();
     return;
   }
-  QWidget *popup = nullptr;
-  const auto first = sample_popup(combo, 260);
-  popup = combo.view()->window();
-  if (!dir.isEmpty())
-    write_frames(combo, first, dir, "first", csv);
-  check_ramp(first, "first");
-  assert(popup->findChildren<QPropertyAnimation *>(QString(), Qt::FindDirectChildrenOnly).size() ==
-         1);
-  assert(popup->findChild<QPropertyAnimation *>("popoverFade", Qt::FindDirectChildrenOnly));
-  // Open, close, open at 20 ms: each open starts from 0, never from where the
-  // last one stopped, and the close leaves the window at 0 for the next mapping.
-  combo.hidePopup();
-  app.processEvents();
-  assert(popup->windowOpacity() == 0.0);
-  for (int cycle = 0; cycle < 3; ++cycle) {
-    combo.showPopup();
-    assert(popup->windowOpacity() == 0.0);
-    wait_ms(20);
-    combo.hidePopup();
-    assert(popup->windowOpacity() == 0.0);
-    wait_ms(20);
-  }
-  const auto second = sample_popup(combo, 260);
-  if (!dir.isEmpty())
-    write_frames(combo, second, dir, "second", csv);
-  check_ramp(second, "second");
-  assert(second.back().geometry == first.back().geometry);
-  assert(popup->findChildren<QPropertyAnimation *>(QString(), Qt::FindDirectChildrenOnly).size() ==
-         1);
-  combo.hidePopup();
+  // A popup as tall as the screen is clamped by the platform differently on
+  // each open, so the 40-item list only has to be stable within one open.
+  sample_two_opens(app, combo, dir, "first", "second", csv);
+  const PopoverOpens opens = sample_two_opens(app, short_combo, dir, "short_first", "short_second",
+                                              csv);
+  assert(opens.first_geometry == opens.second_geometry);
+  assert(std::llabs(opens.first_ramp - opens.second_ramp) <= 40);
 }
 
 int main(int argc, char **argv)
