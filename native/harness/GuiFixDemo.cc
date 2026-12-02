@@ -59,6 +59,7 @@
 #include "ScrollDemo.hh"
 #include "AlembicDemo.hh"
 #include "SignedDisplacementDemo.hh"
+#include "UiTourDemo.hh"
 #include "FillTextureDemo.hh"
 #include "FillChannelsDemo.hh"
 #include "PropertyPerformanceDemo.hh"
@@ -435,6 +436,10 @@ void start_gui_fix_demo(QWidget *workspace,
   }
   if (qEnvironmentVariableIsSet("BTS_BN_SMART_MASK")) {
     new SmartMaskWorkflowDemo(workspace, viewport, directory, mesh, std::move(state));
+    return;
+  }
+  if (qEnvironmentVariableIsSet("BTS_UI_TOUR_DEMO")) {
+    new UiTourDemo(workspace, viewport, directory, mesh, std::move(state));
     return;
   }
   if (qEnvironmentVariableIsSet("BTS_BK_FOLDER_MASK")) {

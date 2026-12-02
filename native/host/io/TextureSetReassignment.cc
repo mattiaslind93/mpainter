@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "DialogFade.hh"
 #include "TextureSetReassignment.hh"
 #include "TextureSetAssignment.hh"
 #include <QComboBox>
@@ -175,6 +176,7 @@ std::optional<std::vector<TextureSet>> choose_texture_set_assignment(
   });
   refresh();
   dialog.adjustSize();
+  DialogFade::attach(&dialog);
   dialog.exec();
   return result;
 }

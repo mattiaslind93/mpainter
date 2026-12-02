@@ -6,6 +6,10 @@
 // heading never stands over empty space — docs/design/ui.md §7.2.
 #include "Theme.hh"
 #include <QEasingCurve>
+#include <QIcon>
+#include <QStylePainter>
+#include <QStyleOptionToolButton>
+#include <QPainterPath>
 #include <QEvent>
 #include <QPointer>
 #include <QPropertyAnimation>
@@ -42,6 +46,17 @@ class PropertySectionClip final : public QWidget {
   {
     return {rows_->minimumSizeHint().width(), 0};
   }
+  // The rows can wrap (a QFormLayout puts fields under a label that leaves them no room), so
+  // their height depends on the width. With a fixed vertical policy the sizeHint alone is the
+  // unwrapped height and the wrapped rows overlapped (Warp at 296 px).
+  bool hasHeightForWidth() const override
+  {
+    return true;
+  }
+  int heightForWidth(int width) const override
+  {
+    return std::min(natural_height(width), maximumHeight());
+  }
 
  protected:
   void resizeEvent(QResizeEvent *event) override
@@ -61,11 +76,76 @@ class PropertySectionClip final : public QWidget {
  private:
   void place_rows()
   {
-    const int natural = rows_->hasHeightForWidth() ? rows_->heightForWidth(width()) :
-                                                     rows_->sizeHint().height();
-    rows_->setGeometry(0, 0, width(), std::max(natural, height()));
+    rows_->setGeometry(0, 0, width(), std::max(natural_height(width()), height()));
+  }
+  int natural_height(int width) const
+  {
+    return rows_->hasHeightForWidth() ? rows_->heightForWidth(width) : rows_->sizeHint().height();
   }
   QWidget *rows_;
+};
+
+// A section heading on the property grid: the title starts on the labels'
+// line (theme::grid::kLabelLeft) and the fold chevron sits in the button column,
+// centred where the pen-pressure buttons are. Qt's own arrow comes before the
+// text, and the panel's 8 px margin left no room for it left of x 12.
+class PropertySectionHeading final : public QToolButton {
+ public:
+  using QToolButton::QToolButton;
+  // The content column's width, label edge to field edge. The hairline and the
+  // chevron follow it when the panel is wider than its minimum.
+  void set_content_width(int width)
+  {
+    if (width == content_width_)
+      return;
+    content_width_ = width;
+    update();
+  }
+
+ protected:
+  void paintEvent(QPaintEvent *) override
+  {
+    namespace g = theme::grid;
+    QStylePainter painter(this);
+    QStyleOptionToolButton option;
+    initStyleOption(&option);
+    option.text.clear();
+    option.icon = QIcon();
+    option.arrowType = Qt::NoArrow;
+    painter.drawComplexControl(QStyle::CC_ToolButton, option);
+    const bool lit = underMouse() || isDown() || hasFocus();
+    const QColor ink(lit ? theme::Heading : theme::AccentText);
+    // The hairline under the heading is the bottom 1 px; centre above it.
+    const QRect band(0, 0, width(), height() - 1);
+    // The hairline spans the content column, label edge to the end of the
+    // button column (C-P2-23). x 0 here is the panel margin, kPanelInset.
+    const int line_left = g::kRowInset;
+    const int line_right = line_left + content_width_ + g::kButtonGap + g::kButtonSize;
+    painter.fillRect(QRect(line_left, height() - g::kBorder, line_right - line_left, g::kBorder),
+                     QColor(lit ? theme::LineStrong : theme::Border));
+    painter.setPen(ink);
+    painter.drawText(band.adjusted(g::kRowInset, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, text());
+    const double cx = std::min<double>(
+        g::kRowInset + content_width_ + g::kButtonGap + g::kButtonSize / 2.0,
+        width() - g::kButtonSize / 2.0);
+    const double cy = band.center().y() + .5;
+    QPainterPath chevron;
+    if (isChecked()) {  // folded: points right
+      chevron.moveTo(cx - 2.5, cy - 4);
+      chevron.lineTo(cx + 2.5, cy);
+      chevron.lineTo(cx - 2.5, cy + 4);
+    } else {  // open: points down
+      chevron.moveTo(cx - 4, cy - 2.5);
+      chevron.lineTo(cx + 4, cy - 2.5);
+      chevron.lineTo(cx, cy + 2.5);
+    }
+    chevron.closeSubpath();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.fillPath(chevron, ink);
+  }
+
+ private:
+  int content_width_ = theme::grid::kContentWidth;
 };
 
 class PropertySection final : public QWidget {
@@ -82,10 +162,12 @@ class PropertySection final : public QWidget {
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(theme::SpaceWide);
-    heading_ = new QToolButton(this);
+    // The property grid: 8 px from the heading to the first row and between
+    // rows (theme::grid::kRowGap); sections are kSectionGap apart.
+    layout->setSpacing(theme::grid::kRowGap);
+    heading_ = new PropertySectionHeading(this);
     heading_->setObjectName("propertySectionTitle");
-    heading_->setText(title.toUpper());
+    heading_->setText(title);
     heading_->setCheckable(true);
     heading_->setAutoRaise(true);
     heading_->setFocusPolicy(Qt::StrongFocus);
@@ -96,7 +178,7 @@ class PropertySection final : public QWidget {
     content_ = new PropertySectionClip(this);
     content_layout_ = new QVBoxLayout(content_->rows());
     content_layout_->setContentsMargins(0, 0, 0, 0);
-    content_layout_->setSpacing(theme::Space);
+    content_layout_->setSpacing(theme::grid::kRowGap);
     // Somewhere to put spare height. A column whose items have all reached
     // their maximum spreads what is left over as equal gaps between them, so
     // folding a section elsewhere changed the spacing of every row in here.
@@ -156,13 +238,18 @@ class PropertySection final : public QWidget {
   {
     return heading_->isChecked();
   }
+  // Called by PropertyGrid when the panel's width changes.
+  void set_content_width(int width)
+  {
+    heading_->set_content_width(width);
+  }
 
  private:
   // Restoring a remembered fold at startup must not animate; only a click does.
   void apply_fold(bool animate)
   {
     const bool folded = heading_->isChecked();
-    heading_->setArrowType(folded ? Qt::RightArrow : Qt::DownArrow);
+    heading_->update();
     // A click during a fold turns it around from where it is now.
     const int current = content_->isHidden() ? 0 : content_->height();
     fold_->stop();
@@ -232,7 +319,7 @@ class PropertySection final : public QWidget {
   static constexpr int FoldMilliseconds = 220;
   QPointer<QScrollArea> scroll_;
   int heading_y_ = 0;
-  QToolButton *heading_ = nullptr;
+  PropertySectionHeading *heading_ = nullptr;
   PropertySectionClip *content_ = nullptr;
   QVBoxLayout *content_layout_ = nullptr;
   QPropertyAnimation *fold_ = nullptr;

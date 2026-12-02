@@ -2,11 +2,13 @@
 #include "NumericLocale.hh"
 #pragma once
 #include "BrushStencil.hh"
+#include "PropertyGrid.hh"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QDragEnterEvent>
 #include <QDropEvent>
+#include <QFontMetrics>
 #include <QFormLayout>
 #include <QLabel>
 #include <QMenu>
@@ -26,19 +28,23 @@ class StencilPanel final : public QWidget {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(
         0, 0, 0, 0); /* The heading belongs to the PropertySection around this panel. */
-    auto *form = new QFormLayout;
     tiling_ = new QComboBox(this);
     tiling_->setObjectName("stencilTiling");
     tiling_->addItems({"No Tiling", "Horizontal Tiling", "Vertical Tiling", "H and V Tiling"});
-    form->addRow("Tiling mode", tiling_);
-    layout->addLayout(form);
+    // A grid row: 28 px, on field_left, ending on the field's right edge (C-P2-36).
+    layout->addWidget(bts::grid_row(this, "Tiling mode", tiling_));
     connect(tiling_, &QComboBox::currentIndexChanged, this, [this](int value) {
       settings_.tiling = value;
       publish();
     });
     resource_ = new QToolButton(this);
     resource_->setObjectName("stencilResource");
-    resource_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    // One line, 28 px, from label_left to the field's right edge (C-P2-43, C-P3-37):
+    // PropertyGrid sets the width from the content column; the text is clipped, not
+    // wrapped, and the tooltip carries the whole name.
+    bts::theme::grid::flat_field(resource_);
+    resource_->setProperty("propertyContent", true);
+    resource_->setFixedWidth(bts::theme::grid::kContentWidth);
     resource_->setPopupMode(QToolButton::InstantPopup);
     auto *menu = new QMenu(resource_);
     resource_->setMenu(menu);
@@ -129,10 +135,14 @@ class StencilPanel final : public QWidget {
     const QSignalBlocker a(tiling_), b(scale_), c(angle_), d(overlay_), e(offset_[0]),
         f(offset_[1]);
     tiling_->setCurrentIndex(settings.tiling);
-    resource_->setText(
-        settings.resource ?
-            QString("Stencil\n%1").arg(QString::fromStdString(settings.resource->name())) :
-            "Stencil\nNo Resource Selected");
+    const QString name = settings.resource ?
+                             QString::fromStdString(settings.resource->name()) :
+                             QStringLiteral("No Resource Selected");
+    resource_->setToolTip(QStringLiteral("Stencil: %1").arg(name));
+    resource_->setText(QFontMetrics(resource_->font())
+                           .elidedText(QStringLiteral("Stencil: %1").arg(name),
+                                       Qt::ElideRight,
+                                       bts::theme::grid::kContentWidth - 24));
     controls_->setVisible(bool(settings.resource));
     clear_->setEnabled(bool(settings.resource));
     scale_->setValue(settings.scale);

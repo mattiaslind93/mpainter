@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Theme.hh"
+#include "TextureSetListFit.hh"
+#include "SentenceCaseLabel.hh"
+#include "RailToolTips.hh"
 #include <QDateTime>
 #include "PainterLayerDelegate.hh"
 #include "NameListShortcuts.hh"
@@ -35,8 +38,13 @@
 #include "LayerStackList.hh"
 #include "BugReportDialog.hh"
 #include "ImageDropFilter.hh"
+#include "ResizeHook.hh"
+#include "LayersBar.hh"
+#include "PropertyGrid.hh"
+#include "SettingsColumns.hh"
 #include "PropertySection.hh"
 #include "Glyph.hh"
+#include "ToolbarCombo.hh"
 #include "ToolbarOverflow.hh"
 #include "ToggleToolButton.hh"
 #include <QProgressBar>
@@ -124,12 +132,10 @@ class TextureSetNameDelegate final : public InlineNameDelegate {
   explicit TextureSetNameDelegate(QListWidget *list) : InlineNameDelegate(list), list_(list) {}
   QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
   {
+    // Every row is one 28 px control with 4 px above and below, so the list can
+    // size itself to whole rows (C-P2-35).
     auto size = InlineNameDelegate::sizeHint(option, index);
-    if (auto *row = list_->indexWidget(index)) {
-      row->ensurePolished();
-      size.setHeight(std::max(size.height(),
-                              row->sizeHint().expandedTo(row->minimumSizeHint()).height() + 2));
-    }
+    size.setHeight(theme::grid::kListRowH);
     return size;
   }
 
@@ -149,6 +155,9 @@ constexpr int adjustment_checked_role = Qt::UserRole + 26;
 namespace {
 
 constexpr int rail_width = 38;
+// Button 28 px with 4 px each side; the left rail is this wide so the toolbar label sits 4 px
+// from the Paint button (C-P2-28).
+constexpr int left_rail_width = 36;
 constexpr int header_height = 34;
 constexpr int handle_width = 4;
 constexpr int inspector_width = 374;
@@ -223,8 +232,9 @@ class TangentBumpBar final : public QWidget {
 // column is measured across all of them together.
 void align_property_rows(const std::vector<QWidget *> &groups, int trailing_width)
 {
+  namespace g = bts::theme::grid;
   std::vector<QLabel *> labels;
-  int widest = 0;
+  int widest = g::kLabelWidth;
   for (auto *group : groups) {
     if (!group)
       continue;
@@ -237,16 +247,59 @@ void align_property_rows(const std::vector<QWidget *> &groups, int trailing_widt
         continue;
       labels.push_back(label);
       widest = std::max(widest, label->sizeHint().width());
-      if (layout->count() == 2 && trailing_width > 0)
-        layout->addSpacing(trailing_width);
+      // The pass runs once for the brush rows and again with the material rows
+      // added; a row it has already put on the grid is left as it is.
+      // Only the label-field(-button) shape goes on the grid; a row with more in
+      // it keeps its own layout.
+      auto *value = layout->itemAt(1)->widget();
+      if (line->property("propertyGrid").toBool() || !value || layout->count() > 3)
+        continue;
+      line->setProperty("propertyGrid", true);
+      // The grid (Theme.hh, theme::grid): label at 12, field 100-247, button
+      // 252-279, every control 28 px. Fixed widths and a stretch at the end, so
+      // the columns sit on the 4 px grid whatever width the panel has; the
+      // right margin is the stretch, which is what lets the button reach 279
+      // inside the overlay scrollbar's clearance.
+      layout->setContentsMargins(g::kRowInset, 0, 0, 0);
+      layout->setSpacing(g::kButtonGap);
+      // The minimum width; PropertyGrid (a Resize filter on the viewport) sets the
+      // field's real width from theme::grid::responsive().
+      value->setFixedWidth(g::kFieldWidth);
+      if (qobject_cast<QComboBox *>(value) || qobject_cast<QLineEdit *>(value))
+        value->setFixedHeight(g::kControlH);
+      if (auto *field = qobject_cast<QAbstractSpinBox *>(value)) {
+        field->setFixedHeight(g::kControlH);
+        field->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        // The step arrows were invisible but kept 12 px at the right, so the
+        // number ended 24 px from the edge instead of kControlPadX. Dragging and
+        // the keyboard still step the value.
+        field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        field->setProperty("propertyGrid", true);
+        field->style()->unpolish(field);
+        field->style()->polish(field);
+      }
+      // A widget, not a spacer: the layout puts its spacing before a widget but
+      // not before a spacer. 28 x 28, the button's own size, so a row without a
+      // button is exactly as tall as a row with one.
+      if (layout->count() == 2 && trailing_width > 0) {
+        auto *empty = new QWidget(line);
+        empty->setFixedSize(trailing_width, g::kControlH);
+        layout->addWidget(empty);
+      }
+      layout->addStretch(1);
       // Without this the column is stretched to the scroll viewport and the
       // spare height is shared out among the rows, so unfolding a section
       // changed the height and the spacing of every row on the panel.
       line->setSizePolicy(line->sizePolicy().horizontalPolicy(), QSizePolicy::Maximum);
     }
   }
-  for (auto *label : labels)
+  // A label longer than the grid's column would push its field off the grid;
+  // the column then grows for every row alike, so they still share one edge.
+  for (auto *label : labels) {
     label->setFixedWidth(widest);
+    // Lifted as much as the field's number, so both share one baseline.
+    label->setContentsMargins(0, 0, 0, 2 * g::cap_lift(label->font(), g::kControlH));
+  }
 }
 
 // "Name (shortcut)", the same shape for every tool button that has a shortcut.
@@ -327,7 +380,9 @@ QWidget *header(QWidget *parent, const QString &title, QToolButton **close = nul
   widget->setObjectName("dockHeader");
   widget->setFixedHeight(header_height);
   auto *layout = row(widget, 8);
-  auto *label = new QLabel(title.toUpper(), widget);
+  // Upper case is the logical title other code compares; it is drawn in
+  // sentence case.
+  auto *label = new SentenceCaseLabel(title.toUpper(), widget);
   label->setObjectName("dockTitle");
   layout->addWidget(label);
   layout->addStretch();
@@ -412,11 +467,16 @@ class ShelfCategoryDelegate final : public QStyledItemDelegate {
     const bool hovered = enabled && (option.state & QStyle::State_MouseOver);
     // A list row, not a chip: only the selected and hovered rows get a fill.
     const QRectF cell = QRectF(option.rect).adjusted(1.5, 0.5, -1.5, -0.5);
+    // Selected: the muted turquoise tint with a 1 px accent edge on the left,
+    // like every other selected row; the strong accent is for primary actions.
     if (selected || hovered) {
-      painter->setPen(selected ? QPen(QColor(bts::theme::Accent), 1.0) : Qt::NoPen);
-      painter->setBrush(selected ? QColor(bts::theme::Selection) : QColor(bts::theme::Raised));
+      painter->setPen(Qt::NoPen);
+      painter->setBrush(selected ? QColor(bts::theme::SelectionMuted) : QColor(bts::theme::Paper));
       painter->drawRoundedRect(cell, bts::theme::RadiusPx, bts::theme::RadiusPx);
     }
+    if (selected)
+      painter->fillRect(QRectF(cell.left(), cell.top() + 2, 1, cell.height() - 4),
+                        QColor(bts::theme::Accent));
 
     const QString text = index.data(Qt::DisplayRole).toString();
     const QColor fg = selected ? QColor(bts::theme::Heading) :
@@ -1282,6 +1342,7 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
         resolution_lock_->setEnabled(set && !set->disabled);
         resolution_lock_->setChecked(!set || set->size_linked);
         resolution_lock_->setText(!set || set->size_linked ? "Linked" : "Unlinked");
+        theme::grid::snap_button_width(resolution_lock_);
         resolution_height_->setEnabled(set && !set->disabled && !set->size_linked);
         refresh_texture_extent_choices(
             *resolution_height_, 128, set ? set->rows() : int(settings->resolution));
@@ -2200,7 +2261,10 @@ void WorkspaceShell::show_texture_set(const TextureSet *set,
     fill_panel_->set_enabled_channels(enabled);
   }
   fill_panel_->refresh_channel_visibility();
-  if (!filling && !painting)
+  // In paint mode the Material section already holds Metallic, Roughness and
+  // Bump; leaving the fill channel panel visible reserved 42 px of empty space
+  // between Alpha and Material (C-P2-18).
+  if (!filling)
     channel_panel->hide();
   for (int c = 0; c < 15; ++c) {
     const auto key = shown_texture_set_.toString() + shown_texture_layer_.toString() +
@@ -2277,6 +2341,28 @@ void WorkspaceShell::set_reference_image_path(const QString &path)
                 "Show %1 in the 2D view instead of the UV layout and pick colors from it")
                 .arg(file));
   }
+}
+
+void WorkspaceShell::apply_texture_set_columns()
+{
+  namespace g = theme::grid;
+  auto *panel = texture_sets_ ? texture_sets_->parentWidget() : nullptr;
+  if (!panel || panel->width() <= 0)
+    return;
+  const auto m = g::responsive(panel->width());
+  if (auto *head = panel->findChild<QWidget *>("dockHeader", Qt::FindDirectChildrenOnly))
+    if (auto *layout = head->layout())
+      layout->setContentsMargins(m.label_left, 0, std::max(0, panel->width() - m.line_right), 0);
+  auto *viewport = texture_sets_->viewport();
+  const int x0 = viewport->mapTo(panel, QPoint(0, 0)).x();
+  const QMargins next(std::max(0, m.label_left - x0),
+                      g::kButtonGap,
+                      std::max(0, x0 + viewport->width() - m.line_right),
+                      g::kButtonGap);
+  for (int i = 0; i < texture_sets_->count(); ++i)
+    if (auto *row = texture_sets_->itemWidget(texture_sets_->item(i)))
+      if (auto *layout = row->layout(); layout && layout->contentsMargins() != next)
+        layout->setContentsMargins(next);
 }
 
 void WorkspaceShell::set_texture_sets(const QStringList &names, int selected_index)

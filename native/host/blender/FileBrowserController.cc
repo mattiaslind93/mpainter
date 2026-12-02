@@ -340,6 +340,7 @@ class BrowserController : public QObject {
       list_->setResizeMode(QListView::Adjust);
       list_->setMovement(QListView::Static);
       list_->setIconSize({size, size});
+      list_->setSpacing(0);
       list_->setGridSize({size + 42, size + 46});
       list_->setWordWrap(true);
       list_->setTextElideMode(Qt::ElideMiddle);
@@ -351,7 +352,10 @@ class BrowserController : public QObject {
       list_->setResizeMode(QListView::Adjust);
       list_->setMovement(QListView::Static);
       list_->setIconSize({20, 20});
-      list_->setGridSize({240, 28});
+      // No fixed grid: each column is as wide as its longest name, so names
+      // are only shortened when one alone is wider than the list (C-P2-7).
+      list_->setGridSize({});
+      list_->setSpacing(4);
       list_->setWordWrap(false);
       list_->setTextElideMode(Qt::ElideMiddle);
     }

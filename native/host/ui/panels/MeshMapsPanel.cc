@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "MeshMapsPanel.hh"
 #include "Glyph.hh"
+#include "OverlayScroll.hh"
+#include "SettingsColumns.hh"
 #include "Theme.hh"
+#include <QEvent>
+#include <QFontMetrics>
 #include <QHeaderView>
 #include <algorithm>
 #include <cmath>
@@ -22,8 +26,8 @@ MeshMapsPanel::MeshMapsPanel(QWidget *parent) : QWidget(parent)
   setObjectName("meshMapsPanel");
   auto *layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 4, 0, 0);
-  layout->addWidget(new QLabel("MESH MAPS", this));
-  bake_ = new QPushButton("Bake Mesh Maps…", this);
+  layout->addWidget(bts::texture_set_heading("Mesh maps", this));
+  bake_ = new QPushButton("Bake mesh maps…", this);
   bake_->setObjectName("bakeMeshMaps");
   layout->addWidget(bake_);
   connect(bake_, &QPushButton::clicked, this, [this] {
@@ -37,15 +41,48 @@ MeshMapsPanel::MeshMapsPanel(QWidget *parent) : QWidget(parent)
   maps_->setRootIsDecorated(false);
   maps_->setIconSize({thumbnail_side, thumbnail_side});
   maps_->setMinimumHeight(160);
-  maps_->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-  maps_->header()->setSectionResizeMode(1, QHeaderView::Stretch);
-  maps_->header()->setSectionResizeMode(2, QHeaderView::Fixed);
-  maps_->setColumnWidth(2, bts::theme::RemoveColumnPx);
+  // No frame, so the viewport's edges are the panel's (label_left and line_right), and
+  // fit_columns() sets every column: ResizeToContents measured the 36 px thumbnail and
+  // cut every name to "Nor...", and the remove column followed the view's own width
+  // instead of the button column.
+  maps_->setStyleSheet("QTreeWidget { border: none; }");
+  maps_->header()->setStretchLastSection(false);
+  maps_->header()->setSectionResizeMode(QHeaderView::Fixed);
+  maps_->setColumnWidth(2, bts::theme::grid::kButtonSize);
+  maps_->viewport()->installEventFilter(this);
+  // The columns always add up to the viewport; a sideways scrollbar only ate rows (C-P3-41).
+  maps_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  // The tree's own scrollbar took 8 px of the viewport and moved the × off the button
+  // column's centre (C-P3-38); the overlay bar floats over the rows instead.
+  bts::overlay_scrollbar(maps_);
   layout->addWidget(maps_);
   connect(maps_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *item, int) {
     if (item->data(0, Qt::UserRole + 1).toBool() && inspect)
       inspect(item->data(0, Qt::UserRole).toInt());
   });
+}
+bool MeshMapsPanel::eventFilter(QObject *watched, QEvent *event)
+{
+  if (watched == maps_->viewport() && event->type() == QEvent::Resize)
+    fit_columns();
+  return QWidget::eventFilter(watched, event);
+}
+void MeshMapsPanel::fit_columns()
+{
+  namespace g = bts::theme::grid;
+  const int width = maps_->viewport()->width();
+  if (width <= 0)
+    return;
+  // Thumbnail, 4 px, the name, and the view's 3 px margin on both sides.
+  int names = 0;
+  const QFontMetrics metrics(maps_->font());
+  for (int i = 0; i < maps_->topLevelItemCount(); ++i)
+    names = std::max(names, metrics.horizontalAdvance(maps_->topLevelItem(i)->text(0)));
+  const int first = std::min(thumbnail_side + g::kButtonGap + names + 6 + g::kButtonGap,
+                             std::max(0, width - g::kButtonSize));
+  maps_->setColumnWidth(0, first);
+  maps_->setColumnWidth(2, g::kButtonSize);
+  maps_->setColumnWidth(1, std::max(0, width - first - g::kButtonSize));
 }
 void MeshMapsPanel::synchronize(const TextureSet *set)
 {
@@ -65,7 +102,7 @@ void MeshMapsPanel::synchronize(const TextureSet *set)
     const auto *map = set && set->mesh_maps[role] ? &*set->mesh_maps[role] : nullptr;
     auto *item = new QTreeWidgetItem(maps_,
                                      {QString::fromLatin1(mesh_map_names[role]),
-                                      map ? QString::fromStdString(map->name) : "Not assigned"});
+                                      map ? QString::fromStdString(map->name) : "None"});
     item->setData(0, Qt::UserRole, role);
     item->setData(0, Qt::UserRole + 1, bool(map));
     item->setToolTip(1,
@@ -73,7 +110,7 @@ void MeshMapsPanel::synchronize(const TextureSet *set)
                                .arg(item->text(1))
                                .arg(map->tiles.size())
                                .arg(set->tiles.size()) :
-                           item->text(1));
+                           QString("Not assigned"));
     item->setSizeHint(0, {0, 42});
     if (map && !map->tiles.empty() && map->tiles.begin()->second.pixels) {
       const auto &data = *map->tiles.begin()->second.pixels;
@@ -116,12 +153,13 @@ void MeshMapsPanel::synchronize(const TextureSet *set)
     // beside it. Keep it a small square that matches the row.
     button->setAutoRaise(true);
     button->setFocusPolicy(Qt::NoFocus);
-    button->setFixedSize(bts::theme::RemoveButtonPx, bts::theme::RemoveButtonPx);
+    button->setFixedSize(bts::theme::grid::kButtonSize, bts::theme::grid::kButtonSize);
     maps_->setItemWidget(item, 2, button);
     connect(button, &QToolButton::clicked, this, [this, role] {
       if (remove)
         remove(role);
     });
   }
+  fit_columns();
 }
 }  // namespace bts

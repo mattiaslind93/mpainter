@@ -16,7 +16,7 @@ scope_layout->setContentsMargins(0, 0, 0, 0);
 settings_tile_ = new QWidget(scope_root);
 auto *tile_layout = column(settings_tile_);
 tile_layout->setContentsMargins(10, 10, 10, 10);
-tile_layout->addWidget(new QLabel("Size", settings_tile_));
+tile_layout->addWidget(bts::texture_set_heading("Size", settings_tile_));
 tile_resolution_ = new TextureExtentComboBox(128, settings_tile_);
 tile_resolution_->setObjectName("uvTileResolution");
 tile_resolution_->insertItem(0, "1024 (Default)", 0);
@@ -36,7 +36,7 @@ connect(tile_resolution_, &QComboBox::currentIndexChanged, this, [this](int inde
 auto *settings_layout = column(settings);
 settings_layout->setContentsMargins(10, 10, 10, 10);
 settings_layout->setSpacing(8);
-auto *resolution_label = new QLabel("Size", settings);
+auto *resolution_label = bts::texture_set_heading("Size", settings);
 resolution_label->setEnabled(true);
 settings_layout->addWidget(resolution_label);
 auto *resolution = new TextureExtentComboBox(128, settings);
@@ -49,7 +49,13 @@ connect(resolution, &QComboBox::currentIndexChanged, this, [this](int index) {
   if (index >= 0 && resolution_->isEnabled() && callbacks_.texture_resolution_changed)
     callbacks_.texture_resolution_changed(resolution_->itemData(index).toInt());
 });
-auto *dimensions = new QHBoxLayout;
+// The Size row ends on the field's right edge, not on line_right: its own widget, capped
+// by apply_settings_columns (C-P2-43).
+auto *size_row = new QWidget(settings);
+size_row->setObjectName("textureSetSizeRow");
+auto *dimensions = new QHBoxLayout(size_row);
+dimensions->setContentsMargins(0, 0, 0, 0);
+dimensions->setSpacing(bts::theme::grid::kButtonGap);
 resolution_lock_ = new QToolButton(settings);
 resolution_lock_->setObjectName("textureSetSizeLock");
 resolution_lock_->setCheckable(true);
@@ -68,7 +74,7 @@ for (QComboBox *size : {static_cast<QComboBox *>(resolution),
 dimensions->addWidget(resolution, 1);
 dimensions->addWidget(resolution_lock_);
 dimensions->addWidget(resolution_height_, 1);
-settings_layout->addLayout(dimensions);
+settings_layout->addWidget(size_row);
 connect(resolution_lock_, &QToolButton::toggled, this, [this](bool linked) {
   if (callbacks_.texture_size_linked)
     callbacks_.texture_size_linked(linked);
@@ -78,9 +84,8 @@ connect(resolution_height_, &QComboBox::currentIndexChanged, this, [this](int in
     callbacks_.texture_height_changed(resolution_height_->itemData(index).toInt());
 });
 auto *channels_header = new QWidget(settings);
-auto *channels_header_layout = row(channels_header);
-channels_header_layout->addWidget(new QLabel("CHANNELS", channels_header));
-channels_header_layout->addStretch();
+auto *channels_header_layout = row(channels_header, 0);
+channels_header_layout->addWidget(bts::texture_set_heading("Channels", channels_header), 1);
 auto *configure_channels = new QAction("Add or remove channels…", channels_header);
 configure_channels->setObjectName("configureChannels");
 // On its own row: beside the heading it pushed the panel wider than the column.
@@ -96,7 +101,9 @@ auto *channel_menu = new QMenu(add_channel);
 add_channel->setMenu(channel_menu);
 channels_header_layout->addWidget(add_channel);
 settings_layout->addWidget(channels_header);
-settings_layout->addWidget(configure_button, 0, Qt::AlignLeft);
+// Spans label_left..line_right like every other single button in the settings.
+configure_button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+settings_layout->addWidget(configure_button);
 auto *channel_scroll = new QScrollArea(settings);
 channel_scroll->setWidgetResizable(true);
 channel_scroll->setFrameShape(QFrame::NoFrame);
@@ -114,14 +121,14 @@ for (int index = 0; index < 5; ++index) {
   auto *channel_row = new QWidget(channel_container);
   channel_rows_[index] = channel_row;
   channel_row->setFixedHeight(30);
-  auto *line = row(channel_row);
+  auto *line = row(channel_row, 0);
   line->addWidget(new QLabel(channel_names[index], channel_row), 1);
   auto *format = new QComboBox(channel_row);
   channel_formats_[index] = format;
   format->setObjectName(QString("channelPrecision%1").arg(index));
   for (auto name : channel_precision_names)
     format->addItem(name);
-  format->setFixedWidth(74);
+  format->setFixedWidth(76);  // 72 left 5 px between "sRGB8" and the chevron (C-P3-46)
   format->setEnabled(true);
   format->setToolTip(
       "Channel evaluation precision; original authoring values are retained. L formats evaluate luminance.");
@@ -150,7 +157,7 @@ connect(ao_add_action_, &QAction::triggered, this, [this] {
 });
 ao_channel_row_ = new QWidget(channel_container);
 ao_channel_row_->setFixedHeight(30);
-auto *ao_line = row(ao_channel_row_);
+auto *ao_line = row(ao_channel_row_, 0);
 ao_line->addWidget(new QLabel("Ambient occlusion", ao_channel_row_), 1);
 auto *ao_format = new QComboBox(ao_channel_row_);
 channel_formats_[5] = ao_format;
@@ -161,7 +168,7 @@ connect(ao_format, &QComboBox::currentIndexChanged, this, [this](int format) {
   if (callbacks_.channel_precision_changed)
     callbacks_.channel_precision_changed(5, format);
 });
-ao_format->setFixedWidth(74);
+ao_format->setFixedWidth(76);
 ao_line->addWidget(ao_format);
 auto *remove_ao = new QToolButton(ao_channel_row_);
 remove_ao->setText("−");
@@ -199,7 +206,7 @@ for (int slot = 0; slot < custom_channel_count; ++slot) {
   auto *line = new QWidget(channel_container);
   user_rows_[slot] = line;
   line->setFixedHeight(30);
-  auto *layout = row(line);
+  auto *layout = row(line, 0);
   user_names_[slot] = new QLineEdit(line);
   user_names_[slot]->setObjectName(QString("userChannelName%1").arg(slot));
   user_names_[slot]->setMaxLength(std::numeric_limits<int>::max());
@@ -212,7 +219,7 @@ for (int slot = 0; slot < custom_channel_count; ++slot) {
   user_formats_[slot]->setObjectName(QString("userChannelPrecision%1").arg(slot));
   for (auto name : channel_precision_names)
     user_formats_[slot]->addItem(name);
-  user_formats_[slot]->setFixedWidth(74);
+  user_formats_[slot]->setFixedWidth(76);
   layout->addWidget(user_formats_[slot]);
   connect(user_formats_[slot], &QComboBox::currentIndexChanged, this, [this, slot](int value) {
     if (callbacks_.user_precision_changed)
@@ -246,15 +253,18 @@ displacement_panel_->changed = [this](const auto &state) {
 };
 auto *normal_row = new QWidget(settings);
 normal_row->setObjectName("normalMixingRow");
-auto *normal_layout = row(normal_row);
-normal_layout->addWidget(new QLabel("Normal mixing", normal_row));
+auto *normal_layout = row(normal_row, 0);
+auto *normal_label = new QLabel("Normal mix", normal_row);
+normal_label->setToolTip("Normal mixing");
+normal_label->setProperty("settingsLabel", true);
+normal_layout->addWidget(normal_label);
 normal_mixing_ = new QComboBox(normal_row);
 normal_mixing_->setObjectName("normalMixing");
 normal_mixing_->setToolTip(
     "How the tangent Normal map combines with the normal derived from grayscale Bump.");
 normal_mixing_->addItem("Replace", 1);
 normal_mixing_->addItem("Combine", 0);
-normal_layout->addWidget(normal_mixing_);
+normal_layout->addWidget(normal_mixing_, 1);
 settings_layout->addWidget(normal_row);
 normal_row->hide();
 connect(normal_mixing_, &QComboBox::currentIndexChanged, this, [this](int) {
@@ -262,41 +272,61 @@ connect(normal_mixing_, &QComboBox::currentIndexChanged, this, [this](int) {
     callbacks_.normal_mixing_changed(normal_mixing_->currentData().toInt());
 });
 auto *ao_mixing_row = new QWidget(settings);
-auto *ao_mixing_layout = row(ao_mixing_row);
-ao_mixing_layout->addWidget(new QLabel("Ambient occlusion mixing", ao_mixing_row));
+auto *ao_mixing_layout = row(ao_mixing_row, 0);
+// Short labels and combos that never shrink below their longest choice: at
+// 1440 x 932 the long labels squeezed "Smooth (Sobel)" to "Smooth (Sobe"
+// (C-P3-13). The full wording is in each row's tooltip.
+const auto settings_choice = [](QWidget *row_widget, QComboBox *combo, const QString &tip) {
+  row_widget->setToolTip(tip);
+  combo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+  combo->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+};
+auto *ao_mixing_label = new QLabel("AO mixing", ao_mixing_row);
+ao_mixing_label->setToolTip("Ambient occlusion mixing");
+ao_mixing_label->setProperty("settingsLabel", true);
+ao_mixing_layout->addWidget(ao_mixing_label);
 ao_mixing_ = new QComboBox(ao_mixing_row);
 ao_mixing_->setObjectName("ambientOcclusionMixing");
 ao_mixing_->addItem("Replace", 1);
 ao_mixing_->addItem("Multiply", 0);
-ao_mixing_layout->addWidget(ao_mixing_);
+ao_mixing_layout->addWidget(ao_mixing_, 1);
+settings_choice(ao_mixing_row, ao_mixing_, "Ambient occlusion mixing");
 settings_layout->addWidget(ao_mixing_row);
 connect(ao_mixing_, &QComboBox::currentIndexChanged, this, [this](int) {
   if (callbacks_.ao_mixing_changed)
     callbacks_.ao_mixing_changed(ao_mixing_->currentData().toInt());
 });
 auto *bump_method_row = new QWidget(settings);
-auto *bump_method_layout = row(bump_method_row);
-bump_method_layout->addWidget(new QLabel("Bump to normal method", bump_method_row));
+auto *bump_method_layout = row(bump_method_row, 0);
+// Short enough for the 84 px label column; the full wording is the tooltip (C-P2-47).
+auto *bump_method_label = new QLabel("Bump normal", bump_method_row);
+bump_method_label->setToolTip("Bump to normal");
+bump_method_label->setProperty("settingsLabel", true);
+bump_method_layout->addWidget(bump_method_label);
 bump_method_ = new QComboBox(bump_method_row);
 bump_method_->setObjectName("heightNormalMethod");
 bump_method_->setToolTip(
     "Converts grayscale Bump into a normal for shading. Displacement is separate and moves the surface.");
 bump_method_->addItem("Smooth (Sobel)", 0);
 bump_method_->addItem("Sharp", 1);
-bump_method_layout->addWidget(bump_method_);
+bump_method_layout->addWidget(bump_method_, 1);
+settings_choice(bump_method_row, bump_method_, "Bump to normal method");
 settings_layout->addWidget(bump_method_row);
 connect(bump_method_, &QComboBox::currentIndexChanged, this, [this](int) {
   if (callbacks_.bump_method_changed)
     callbacks_.bump_method_changed(bump_method_->currentData().toInt());
 });
 auto *padding_row = new QWidget(settings);
-auto *padding_layout = row(padding_row);
-padding_layout->addWidget(new QLabel("UV padding", padding_row));
+auto *padding_layout = row(padding_row, 0);
+auto *padding_label = new QLabel("UV padding", padding_row);
+padding_label->setProperty("settingsLabel", true);
+padding_layout->addWidget(padding_label);
 padding_control_ = new QComboBox(padding_row);
 padding_control_->setObjectName("uvPaddingMode");
 padding_control_->addItems({"2D Space Neighbor", "3D Space Neighbor"});
 padding_control_->setCurrentIndex(1);
-padding_layout->addWidget(padding_control_);
+padding_layout->addWidget(padding_control_, 1);
+settings_choice(padding_row, padding_control_, "UV padding");
 settings_layout->addWidget(padding_row);
 connect(padding_control_, &QComboBox::currentIndexChanged, this, [this](int index) {
   if (callbacks_.padding_changed)
@@ -333,10 +363,35 @@ for (auto *choice : scope_root->findChildren<QComboBox *>()) {
   choice->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   choice->setMinimumContentsLength(6);
 }
+// One left line (label_left) and one right line (line_right) for every row of the
+// settings: Size, Channels, the channel rows, Displacement, AO mixing, Bump to
+// normal, UV padding, Mesh maps (C-P2-34). The rows have no margins of their own;
+// the two layouts' side margins put the column where theme::grid::responsive() has
+// it for the pane's width, whatever the viewport loses to a scrollbar. Every combo
+// and button is the flat 28 px field; label+combo rows share one field column, as
+// far in as the widest label needs (settingsLabel).
+for (auto *combo : scope_root->findChildren<QComboBox *>())
+  bts::theme::grid::flat_field(combo);
+for (auto *button : scope_root->findChildren<QToolButton *>()) {
+  bts::theme::grid::flat_field(button);
+  if (button->objectName().startsWith("remove") || button->objectName() == "addChannel")
+    button->setFixedWidth(bts::theme::grid::kButtonSize);
+}
+for (auto *button : scope_root->findChildren<QPushButton *>())
+  bts::theme::grid::flat_field(button);
+for (auto *edit : user_names_)
+  bts::theme::grid::flat_field(edit);
+// Standard responsive(pane) metrics for every row: label_left, field_left and the field's
+// right edge are the same for all of them (C-P2-44). The columns live in SettingsColumns.hh.
+const auto apply_settings_columns = [settings_scroll, scope_root, settings, tile_layout, settings_layout] {
+  bts::apply_settings_columns(settings_scroll, scope_root, settings, tile_layout, settings_layout);
+};
+new bts::ResizeHook(settings_scroll->viewport(), apply_settings_columns);
 texture_page->addWidget(settings_scroll);
 texture_page->setStretchFactor(0, 0);
 texture_page->setStretchFactor(1, 1);
-texture_page->setSizes({120, 600});
+// The first pane is the fitted Texture Sets panel (fixed height), not a hardcoded 120.
+texture_page->setSizes({std::max(120, texture_panel->minimumHeight()), 600});
 
 // Properties is a tab beside Layers and Texture Sets, and the tab that opens
 // first, instead of a second panel competing for the same column.

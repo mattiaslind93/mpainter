@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "DialogFade.hh"
 #include "Theme.hh"
 #include "NumericLocale.hh"
 #include "Preferences.hh"
@@ -158,8 +159,15 @@ class ElidedPathEdit final : public QLineEdit {
   QString path_;
   void apply_elide()
   {
+    // The home folder reads as ~ and the middle is elided, so both the start
+    // and the folder name stay visible (C-P3-7). The tooltip has the full path.
     const int width = std::max(0, contentsRect().width() - 4);
-    const auto shown = fontMetrics().elidedText(path_, Qt::ElideLeft, width);
+    QString display = QDir::toNativeSeparators(path_);
+    const QString home = QDir::toNativeSeparators(QDir::homePath());
+    if (!home.isEmpty() && display.startsWith(home) &&
+        (display.size() == home.size() || display[home.size()] == QDir::separator()))
+      display = "~" + display.mid(home.size());
+    const auto shown = fontMetrics().elidedText(display, Qt::ElideMiddle, width);
     if (QLineEdit::text() != shown)
       QLineEdit::setText(shown);
   }
@@ -176,6 +184,9 @@ void show_preferences(QWidget *parent,
   dialog.setObjectName("shelfPreferencesDialog");
   dialog.setWindowTitle("Preferences");
   dialog.resize(600, 340);
+  // Wrapped help text reports a tiny minimum, so the layout alone let the
+  // Material libraries and Viewport help be cut. Every tab fits at this size.
+  dialog.setMinimumSize(560, 340);
   auto *layout = new QVBoxLayout(&dialog);
   auto *tabs = new QTabWidget(&dialog);
   tabs->setObjectName("preferencesSections");
@@ -329,6 +340,7 @@ void show_preferences(QWidget *parent,
   });
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+  DialogFade::attach(&dialog);
   if (dialog.exec() == QDialog::Accepted) {
     QStringList paths;
     for (int row = 0; row < libraries->count(); ++row)

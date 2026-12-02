@@ -10,6 +10,11 @@ auto *toolbar = new QWidget(center);
 toolbar->setObjectName("contextToolbar");
 toolbar->setFixedHeight(36);
 auto *toolbar_layout = row(toolbar);
+// The left rail is 4 + 28 + 4 px, so the first label sits 4 px from the rail's button with no
+// margin of its own here (C-P2-28).
+toolbar_layout->setContentsMargins(0, 0, bts::theme::Space, 0);
+// 4 px between a button and the next label, everywhere in the row (C-P2-28).
+toolbar_layout->setSpacing(bts::theme::grid::kButtonGap);
 // The toolbar takes the column's width and never widens it; what does not fit moves, in
 // priority order, behind the "more" button at the end of the row (ToolbarOverflow.hh).
 toolbar->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
@@ -91,8 +96,14 @@ connect(warp_geometry_toggle_, &QToolButton::toggled, this, [this](bool enabled)
 const auto make_polygon_controls = [&](int which, QWidget *parent) {
   auto *panel = new QWidget(parent);
   QBoxLayout *layout = which == 0 ? static_cast<QBoxLayout *>(row(panel)) : column(panel);
+  if (which != 0)
+    layout->setSpacing(bts::theme::grid::kRowGap);
   auto *buttons = new QWidget(panel);
   auto *buttons_layout = row(buttons, 0);
+  buttons_layout->setSpacing(bts::theme::grid::kButtonGap);
+  // The Properties copy is marked as a property panel (PropertyGrid::mark_panel),
+  // which insets it to the label line; the toolbar copy sits in a tight segment
+  // and takes no inset.
   for (int mode = 0; mode < 5; ++mode) {
     auto *button = new QToolButton(buttons);
     button->setText(QStringList{"△", "□", "◇", "▦", "A"}[mode]);
@@ -104,6 +115,7 @@ const auto make_polygon_controls = [&](int which, QWidget *parent) {
     button->setObjectName(QString("polygonMode%1_%2").arg(which).arg(mode));
     button->setCheckable(true);
     button->setChecked(mode == 4);
+    button->setFixedSize(bts::theme::grid::kButtonSize, bts::theme::grid::kButtonSize);
     polygon_modes_[which][mode] = button;
     buttons_layout->addWidget(button);
     connect(button, &QToolButton::clicked, this, [this, which, mode] {
@@ -111,6 +123,9 @@ const auto make_polygon_controls = [&](int which, QWidget *parent) {
         callbacks_.polygon_fill_changed(mode, polygon_values_[which]->value());
     });
   }
+  // Without the stretch the row is as wide as the column and the layout shares
+  // the spare width out between the fixed-size buttons as extra spacing.
+  buttons_layout->addStretch(1);
   layout->addWidget(buttons);
   auto *value_line = new QWidget(panel);
   auto *value_layout = row(value_line, 0);
@@ -166,10 +181,23 @@ const auto brush_segment = [&](QWidget *segment, int priority) {
 // The field adds its frame and padding; a pen-pressure button adds its own width and one gap.
 auto fit_group = [](QWidget *group, const QString &label, const QWidget *button) {
   const QFontMetrics metrics = group->fontMetrics();
-  const int field = metrics.horizontalAdvance("100.0 %") + 2 * theme::SpaceLoose +
-                    theme::SpaceSection;
-  const int extra = button ? button->width() + theme::Space : 0;
+  const int field = metrics.horizontalAdvance("100.00 %") + 2 * theme::grid::kControlPadX + 2;
+  const int extra = button ? button->width() + theme::grid::kButtonGap : 0;
   group->setMinimumWidth(metrics.horizontalAdvance(label) + field + extra + 2 * theme::Space);
+};
+// The property grid's 28 px field, right-aligned with 8 px inside, so the
+// toolbar's numbers sit on the same lines as the ones in Properties (C-P2-15,
+// C-P2-17, C-P2-19).
+const auto style_field = [](QDoubleSpinBox *field) {
+  namespace g = theme::grid;
+  field->setFixedHeight(g::kControlH);
+  field->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+  field->setButtonSymbols(QAbstractSpinBox::NoButtons);
+  field->setProperty("propertyGrid", true);
+};
+const auto style_label = [](QLabel *label) {
+  namespace g = theme::grid;
+  label->setContentsMargins(0, 0, 0, 2 * g::cap_lift(label->font(), g::kControlH));
 };
 for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
   if (QString::fromLatin1(name) == "Size") {
@@ -177,18 +205,19 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     auto *layout = column(group);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
-    line_layout->addWidget(new QLabel("Size", line));
+    auto *toolbar_size_label = new QLabel("Size", line);
+    style_label(toolbar_size_label);
+    line_layout->addWidget(toolbar_size_label);
     toolbar_size_ = new bts::NumericSpinBox(line);
     toolbar_size_->setRange(.1, 100);
     toolbar_size_->setDecimals(1);
     toolbar_size_->setValue(10);
     toolbar_size_->setKeyboardTracking(false);
     toolbar_size_->setObjectName("toolbarBrushSize");
-    toolbar_size_->setFixedHeight(theme::ControlPx);
+    style_field(toolbar_size_);
     line_layout->addWidget(toolbar_size_);
     layout->addWidget(line);
     toolbar_pressure_[0] = tool(line, Glyph::Brush, "Use pen pressure for Size", true);
-    toolbar_pressure_[0]->setFixedSize(theme::ControlPx, theme::ControlPx);
     fit_group(group, "Size", toolbar_pressure_[0]);
     toolbar_pressure_[0]->setCheckable(true);
     toolbar_pressure_[0]->setObjectName("toolbarPressureSize");
@@ -218,18 +247,19 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     auto *layout = column(group);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
-    line_layout->addWidget(new QLabel("Flow", line));
+    auto *toolbar_flow_label = new QLabel("Flow", line);
+    style_label(toolbar_flow_label);
+    line_layout->addWidget(toolbar_flow_label);
     toolbar_flow_ = new bts::NumericSpinBox(line);
     toolbar_flow_->setRange(0, 100);
     toolbar_flow_->setDecimals(1);
     toolbar_flow_->setValue(100);
     toolbar_flow_->setKeyboardTracking(false);
     toolbar_flow_->setObjectName("toolbarBrushFlow");
-    toolbar_flow_->setFixedHeight(theme::ControlPx);
+    style_field(toolbar_flow_);
     line_layout->addWidget(toolbar_flow_);
     layout->addWidget(line);
     toolbar_pressure_[1] = tool(line, Glyph::Brush, "Use pen pressure for Flow", true);
-    toolbar_pressure_[1]->setFixedSize(theme::ControlPx, theme::ControlPx);
     fit_group(group, "Flow", toolbar_pressure_[1]);
     toolbar_pressure_[1]->setCheckable(true);
     toolbar_pressure_[1]->setObjectName("toolbarPressureFlow");
@@ -258,14 +288,16 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     fit_group(group, "Opacity", nullptr);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
-    line_layout->addWidget(new QLabel("Opacity", line));
+    auto *toolbar_opacity_label = new QLabel("Opacity", line);
+    style_label(toolbar_opacity_label);
+    line_layout->addWidget(toolbar_opacity_label);
     toolbar_opacity_ = new bts::NumericSpinBox(line);
     toolbar_opacity_->setRange(0, 100);
     toolbar_opacity_->setDecimals(1);
     toolbar_opacity_->setValue(100);
     toolbar_opacity_->setKeyboardTracking(false);
     toolbar_opacity_->setObjectName("toolbarStrokeOpacity");
-    toolbar_opacity_->setFixedHeight(theme::ControlPx);
+    style_field(toolbar_opacity_);
     line_layout->addWidget(toolbar_opacity_);
     layout->addWidget(line);
     toolbar_opacity_slider_ = new QSlider(Qt::Horizontal, group);
@@ -288,14 +320,16 @@ for (const char *name : {"Size", "Flow", "Opacity", "Spacing"}) {
     fit_group(group, "Spacing", nullptr);
     auto *line = new QWidget(group);
     auto *line_layout = row(line, 0);
-    line_layout->addWidget(new QLabel("Spacing", line));
+    auto *toolbar_spacing_label = new QLabel("Spacing", line);
+    style_label(toolbar_spacing_label);
+    line_layout->addWidget(toolbar_spacing_label);
     toolbar_spacing_ = new bts::NumericSpinBox(line);
     toolbar_spacing_->setRange(1, 500);
     toolbar_spacing_->setDecimals(1);
     toolbar_spacing_->setValue(20);
     toolbar_spacing_->setKeyboardTracking(false);
     toolbar_spacing_->setObjectName("toolbarBrushSpacing");
-    toolbar_spacing_->setFixedHeight(theme::ControlPx);
+    style_field(toolbar_spacing_);
     line_layout->addWidget(toolbar_spacing_);
     layout->addWidget(line);
     toolbar_spacing_slider_ = new QSlider(Qt::Horizontal, group);
@@ -325,13 +359,15 @@ auto *lazy_layout = column(lazy_controls_);
 fit_group(lazy_controls_, "Distance", nullptr);
 auto *lazy_line = new QWidget(lazy_controls_);
 auto *lazy_row = row(lazy_line, 0);
-lazy_row->addWidget(new QLabel("Distance", lazy_line));
+auto *distance_label = new QLabel("Distance", lazy_line);
+lazy_row->addWidget(distance_label);
+style_label(distance_label);
 lazy_distance_ = new bts::NumericSpinBox(lazy_line);
 lazy_distance_->setObjectName("lazyMouseDistance");
 lazy_distance_->setRange(.1, 100);
 lazy_distance_->setDecimals(1);
 lazy_distance_->setValue(8);
-lazy_distance_->setFixedHeight(theme::ControlPx);
+style_field(lazy_distance_);
 lazy_distance_->setKeyboardTracking(false);
 lazy_distance_->setToolTip("Radius as a percentage of view height");
 lazy_row->addWidget(lazy_distance_);
@@ -359,6 +395,15 @@ lazy_action_->setObjectName("toggleLazyMouse");
 lazy_action_->setShortcut(QKeySequence(Qt::Key_D));
 addAction(lazy_action_);
 connect(lazy_action_, &QAction::triggered, lazy_toggle_, &QToolButton::click);
+// The field is the slider, as in Properties: a separate track under a 28 px
+// field will not fit in the 36 px toolbar (C-P2-17).
+for (auto *field : {toolbar_size_, toolbar_flow_, toolbar_opacity_, toolbar_spacing_, lazy_distance_})
+  if (auto *numeric = dynamic_cast<bts::NumericSpinBox *>(field))
+    numeric->set_track(true);
+for (auto *track : {toolbar_size_slider_, toolbar_flow_slider_, toolbar_opacity_slider_,
+                    toolbar_spacing_slider_, lazy_slider_})
+  if (track)
+    track->hide();
 toolbar_overflow->add_stretch();
 // A quiet line at the end of the toolbar. It carries no space of its own until
 // a newer release has been confirmed, so nothing is shown when nothing is new.
@@ -374,7 +419,7 @@ update_get->setText("Get");
 update_get->setAutoRaise(true);
 update_get->setToolTip("Open the download page for this release");
 update_layout->addWidget(update_get);
-toolbar_overflow->add(update_notice_, 7);
+toolbar_overflow->add(update_notice_, 8);
 update_notice_->hide();
 connect(update_get, &QToolButton::clicked, this, [this] {
   if (update_page_.isValid())
@@ -493,20 +538,24 @@ addAction(symmetry_shortcut);
 connect(symmetry_shortcut, &QAction::triggered, symmetry_toggle_, &QToolButton::click);
 set_symmetry(SymmetrySettings{});
 // The view controls are three segments of the same priority, so they leave one at a time.
-auto *navigation_segment = toolbar_segment(6);
+// The layout combo leaves the row after the other view controls and before Bake, and Trackball
+// leaves before it, so "3D only" stays visible when only one of them fits (C-P2-27).
+auto *trackball_segment = toolbar_segment(7);
 trackball_toggle_ = new QCheckBox("Trackball", toolbar);
 trackball_toggle_->setObjectName("trackballNavigation");
 trackball_toggle_->setToolTip(
     "Free orbit with roll (Alt + left drag). Shift retains turntable snap.");
-navigation_segment->addWidget(trackball_toggle_);
+trackball_segment->addWidget(trackball_toggle_);
+auto *navigation_segment = toolbar_segment(6);
 connect(trackball_toggle_, &QCheckBox::toggled, this, [this](bool enabled) {
   if (callbacks_.trackball_changed)
     callbacks_.trackball_changed(enabled);
 });
-view_layout_control_ = new QComboBox(toolbar);
+view_layout_control_ = new bts::ToolbarCombo(toolbar);
 view_layout_control_->setObjectName("viewLayoutControl");
 view_layout_control_->setAccessibleName("Viewport layout");
 view_layout_control_->addItems({"3D only", "2D only", "3D/2D", "2D/3D"});
+view_layout_control_->setFixedHeight(bts::theme::grid::kControlH);
 view_layout_control_->setMinimumWidth(72);
 view_layout_control_->setMaximumWidth(80);
 view_layout_control_->setEnabled(bool(callbacks_.view_layout_changed));
@@ -529,15 +578,17 @@ open_reference_image_button_ = new QPushButton("Open Image…", toolbar);
 open_reference_image_button_->setObjectName("openReferenceImageButton");
 open_reference_image_button_->setAccessibleName("Open reference image");
 open_reference_image_button_->setToolTip("Open a reference image for the 2D view");
+open_reference_image_button_->setFixedHeight(bts::theme::grid::kControlH);
 reference_segment->addWidget(open_reference_image_button_);
 connect(open_reference_image_button_, &QPushButton::clicked, this, [this] {
   if (callbacks_.open_reference_image_requested)
     callbacks_.open_reference_image_requested();
 });
 auto *projection_segment = toolbar_segment(6);
-projection_control_ = new QComboBox(toolbar);
+projection_control_ = new bts::ToolbarCombo(toolbar);
 projection_control_->setObjectName("projectionControl");
 projection_control_->setMaximumWidth(128);
+projection_control_->setFixedHeight(bts::theme::grid::kControlH);
 projection_control_->setAccessibleName("Camera projection");
 // Short labels so the combo stays readable in the overflow popup (P3-h).
 projection_control_->addItems({"Perspective", "Orthographic"});
@@ -546,19 +597,20 @@ projection_control_->setToolTip(callbacks_.projection_changed ?
                                     "F5: Perspective view  F6: Orthographic view" :
                                     "Camera projection is unavailable.");
 projection_segment->addWidget(projection_control_);
-display_control_ = new QComboBox(toolbar);
+display_control_ = new bts::ToolbarCombo(toolbar);
 display_control_->setObjectName("displayTransform");
 display_control_->setAccessibleName("Display transform");
 display_control_->setToolTip(
     "Display transform; authored texture values stay in the working space");
 display_control_->setMaximumWidth(88);
+display_control_->setFixedHeight(bts::theme::grid::kControlH);
 projection_segment->addWidget(display_control_);
 auto *toolbar_bake = new QToolButton(toolbar);
 toolbar_bake->setObjectName("toolbarBakeMeshMaps");
 toolbar_bake->setText("Bake mesh maps…");
 toolbar_bake->setToolTip("Bake mesh maps for this project");
 toolbar_bake->setEnabled(false);
-toolbar_segment(7)->addWidget(toolbar_bake);
+toolbar_segment(8)->addWidget(toolbar_bake);
 connect(toolbar_bake, &QToolButton::clicked, this, [this] {
   if (callbacks_.bake_mesh_maps)
     callbacks_.bake_mesh_maps();

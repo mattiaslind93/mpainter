@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "DialogFade.hh"
 #include "ResourceAvailability.hh"
 #include "Recovery.hh"
 #include <QDateTime>
@@ -154,6 +155,7 @@ QString choose_recovery(QWidget *parent, const RecoveryStore &store)
   list->setTextElideMode(Qt::ElideMiddle);
   list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   list->setWordWrap(false);
+  list->setMinimumHeight(3 * 40 + 4);  // three snapshot rows at the smallest size
   layout->addWidget(list, 1);
   for (const auto &entry : store.entries()) {
     const auto name = entry.source.isEmpty() ? QString("Untitled") :
@@ -185,6 +187,7 @@ QString choose_recovery(QWidget *parent, const RecoveryStore &store)
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
   layout->addWidget(buttons);
+  DialogFade::attach(&dialog);
   return dialog.exec() == QDialog::Accepted ? list->currentItem()->data(Qt::UserRole).toString() :
                                               QString();
 }

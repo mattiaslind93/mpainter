@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "Disclosure.hh"
 #include "Theme.hh"
 #include "TextureExtentChoices.hh"
 #include "BakeSourceControls.hh"
@@ -95,7 +96,7 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   const auto section = [&](QGroupBox *content, const QString &label, const char *name, bool open) {
     auto *header = new QToolButton(details);
     header->setObjectName(name);
-    header->setText(label.toUpper());
+    header->setText(label);
     header->setCheckable(true);
     header->setChecked(open);
     header->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
@@ -106,12 +107,8 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
     content->setTitle({});
     content->setStyleSheet("QGroupBox{border:0;margin:0;padding:4px 0;}");
     layout->addWidget(header);
-    layout->addWidget(content);
-    content->setVisible(open);
-    connect(header, &QToolButton::toggled, content, [content, header](bool on) {
-      content->setVisible(on);
-      header->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
-    });
+    // Folds over 220 ms like the Properties sections (Reduce motion honoured).
+    layout->addWidget(make_disclosure(header, content, details));
     return header;
   };
 
@@ -232,7 +229,7 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   dimensions->addWidget(height_);
   form->addRow("Output size", dimensions);
   locked_ = check("autoBakeSizeLocked", "Link dimensions", form);
-  ignore_backface_ = check("bakeIgnoreBackface", "Ignore Backface", form);
+  ignore_backface_ = check("bakeIgnoreBackface", "Ignore backface", form);
   ignore_backface_->setToolTip(
       "Reject backfaces on marked objects; an empty suffix in Advanced setup applies to all objects");
   connect(ignore_backface_, &QCheckBox::toggled, this, [this] { emit_recipe(); });
@@ -380,7 +377,7 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
     emit_recipe();
   });
   connect(height_, &QComboBox::currentIndexChanged, this, [this] { emit_recipe(); });
-  section(common, "Common Parameters", "bakingCommonSection", true);
+  section(common, "Common parameters", "bakingCommonSection", true);
   auto *cage_group = new QGroupBox(details);
   auto *cage_form = new QFormLayout(cage_group);
   cage_ = check("skewUseCage", "Use custom cage", cage_form);
@@ -428,9 +425,11 @@ SkewPanel::SkewPanel(QWidget *parent) : QWidget(parent)
   qf->addRow("AO / thickness rays", rays_);
   samples_ = new QComboBox(quality);
   samples_->setObjectName("bakeMapSampling");
-  for (int n : {1, 2, 4, 8})
-    samples_->addItem(QString::number(n) + " ×", n);
-  qf->addRow("Anti-aliasing", samples_);
+  // The same words as the Bake mesh maps dialog (C-P2-8).
+  samples_->addItem("1x1 (None)", 1);
+  for (int n : {2, 4, 8})
+    samples_->addItem(QString("%1x%1").arg(n), n);
+  qf->addRow("Subsampling", samples_);
   diffusion_ = new QCheckBox("Dilation diffusion", quality);
   diffusion_->setObjectName("bakeMapDiffusion");
   qf->addRow(diffusion_);

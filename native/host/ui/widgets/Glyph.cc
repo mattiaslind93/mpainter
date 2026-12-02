@@ -24,8 +24,32 @@ QIcon icon(Glyph glyph)
                   Qt::SolidLine,
                   Qt::RoundCap,
                   Qt::RoundJoin));
+    if (glyph == Glyph::Warning && mode == QIcon::Normal)
+      p.setPen(QPen(QColor(bts::theme::Warning), 1.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.setBrush(Qt::NoBrush);
     switch (glyph) {
+      case Glyph::Back:
+        p.drawLine(QPointF(3, 8), QPointF(13, 8));
+        p.drawPolyline(QPolygonF({{7, 4}, {3, 8}, {7, 12}}));
+        break;
+      case Glyph::Forward:
+        p.drawLine(QPointF(3, 8), QPointF(13, 8));
+        p.drawPolyline(QPolygonF({{9, 4}, {13, 8}, {9, 12}}));
+        break;
+      case Glyph::Up:
+        p.drawLine(QPointF(8, 3), QPointF(8, 13));
+        p.drawPolyline(QPolygonF({{4, 7}, {8, 3}, {12, 7}}));
+        break;
+      case Glyph::NewFolder:
+        p.drawPolyline(QPolygonF({{9, 13}, {2, 13}, {2, 4}, {7, 4}, {9, 6}, {14, 6}, {14, 9}}));
+        p.drawLine(QPointF(12.5, 10), QPointF(12.5, 15));
+        p.drawLine(QPointF(10, 12.5), QPointF(15, 12.5));
+        break;
+      case Glyph::Warning:
+        p.drawPolygon(QPolygonF({{8, 2}, {14.5, 13.5}, {1.5, 13.5}}));
+        p.drawLine(QPointF(8, 6.5), QPointF(8, 9.5));
+        p.drawPoint(QPointF(8, 11.6));
+        break;
       case Glyph::Symmetry: {
         const QColor tint = p.pen().color();
         p.drawLine(QPointF(8, 1.5), QPointF(8, 14.5));

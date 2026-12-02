@@ -7,8 +7,8 @@ a test or a diagnostic; they are the harness's interface and are not product set
 The restructure plan (phase 4) moves this register to `native/harness/` once the harness
 leaves the release build.
 
-- Variables: 380
-- Read only outside `native/host` (harness and tests): 286
+- Variables: 390
+- Read only outside `native/host` (harness and tests): 294
 
 | Variable | Read in | Files |
 |---|---|---|
@@ -115,6 +115,7 @@ leaves the release build.
 | `BTS_DISPLAY_POST_DEMO` | native/harness | `GuiFixDemo.cc` |
 | `BTS_DROPDOWN_SCREENSHOT` | native/tests | `theme_test.cc` |
 | `BTS_EDGE_LENGTH_DEMO` | native/harness | `GuiFixDemo.cc` |
+| `BTS_EEVEE_CONVERGENCE_DEMO` | native/harness | `GuiFixDemo.cc` |
 | `BTS_ENVIRONMENT` | native/harness, native/host, native/tests | `LargeMeshBudgetDemo.hh`, `ManyUdimProjectDemo.hh`, `NativeMaterialCaptureDemo.hh`, `NativeMaterialHostQueueDemo.cc` and 15 more |
 | `BTS_ESC_CANCEL_TEST` | native/harness | `ViewportHeadlessDemo.cc` |
 | `BTS_EXPORT_DEPTH_DEMO` | native/harness | `DerivedExportDemo.cc` |
@@ -168,6 +169,7 @@ leaves the release build.
 | `BTS_IDLE_DEMO_DIR` | native/harness, native/host | `ViewportIdleDemo.cc`, `PythonConsole.cc` |
 | `BTS_IMAGE_SEQUENCE_DEMO` | native/harness | `GuiFixDemo.cc`, `SessionDemoActions.inc` |
 | `BTS_INSPECTION_DEMO` | native/harness | `GuiFixDemo.cc`, `SessionDemoActions.inc` |
+| `BTS_ISOLATED_SETTINGS` | native/host | `main.cc` |
 | `BTS_JPEG_EXPORT_DEMO` | native/harness | `DerivedExportDemo.cc` |
 | `BTS_LARGE_MESH_TEST` | native/harness | `LargeMeshBudgetDemo.hh`, `ViewportHeadlessDemo.cc` |
 | `BTS_LAYER_API_DEMO` | native/harness, native/host | `LayerApiDemo.cc`, `PythonConsole.cc` |
@@ -297,6 +299,8 @@ leaves the release build.
 | `BTS_POLYHAVEN_DEMO` | native/harness | `GuiFixDemo.cc`, `HarnessDispatch.hh`, `NativeMaterialProjectionProofActions.inc` |
 | `BTS_POLYHAVEN_DETAIL` | native/harness | `PolyHavenDemo.hh` |
 | `BTS_POLYHAVEN_MATERIAL` | native/host | `PolyHavenPreparation.hh` |
+| `BTS_POPOVER_FRAMES_DIR` | native/tests | `theme_test.cc` |
+| `BTS_POPOVER_TRACE` | native/host, native/tests | `Theme.cc`, `theme_test.cc` |
 | `BTS_PRECOMPOSE_WORKSPACE_DEMO` | native/harness | `GuiFixDemo.cc` |
 | `BTS_PRIVATE_XVFB_PID` | native/harness, native/host | `PainterWorkflowDemo.hh`, `Res8kDemo.hh`, `UserSessionGuard.hh` |
 | `BTS_PROPERTY_PERFORMANCE` | native/harness, native/host | `GuiFixDemo.cc`, `SessionDemoActions.inc`, `PropertyLatency.hh` |
@@ -375,6 +379,12 @@ leaves the release build.
 | `BTS_TRACE_GPU_CPU_READ` | native/host | `PaintPixels.cc` |
 | `BTS_TRACKBALL_DEMO` | native/harness | `SessionCaptureDemos.inc` |
 | `BTS_TRACKBALL_RELOAD` | native/harness | `SessionCaptureDemos.inc` |
+| `BTS_UI_TOUR_DEMO` | native/harness | `GuiFixDemo.cc` |
+| `BTS_UI_TOUR_DIALOGS` | native/harness | `UiTourDemo.hh` |
+| `BTS_UI_TOUR_INSPECTOR_WIDTH` | native/harness | `UiTourDemo.hh` |
+| `BTS_UI_TOUR_PANELS` | native/harness | `UiTourDemo.hh` |
+| `BTS_UI_TOUR_WARP_CHAIN` | native/harness | `UiTourDemo.hh` |
+| `BTS_UI_TOUR_WINDOW_SHOT` | native/harness | `UiTourDemo.hh` |
 | `BTS_UNLOAD_REGRESSION` | native/harness | `ViewportHeadlessDemo.cc` |
 | `BTS_USD_DISPLACE_DEMO` | native/harness | `DerivedExportDemo.cc` |
 | `BTS_USD_EXPORT_DEMO` | native/harness | `DerivedExportDemo.cc` |

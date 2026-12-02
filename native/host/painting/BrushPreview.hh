@@ -4,6 +4,7 @@
 #include "BrushSettings.hh"
 #include <QImage>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPointer>
 #include <QTimer>
 #include <QWidget>
@@ -59,6 +60,13 @@ class BrushPreview final : public QWidget {
   {
     QPainter painter(this);
     painter.fillRect(rect(), QColor(bts::theme::Surface));
+    // The stroke is cut to a rounded tile the width of the panel's content
+    // column (theme::grid::kPreviewRadius), so it never reaches past it.
+    QPainterPath tile;
+    tile.addRoundedRect(QRectF(rect()), bts::theme::grid::kPreviewRadius,
+                        bts::theme::grid::kPreviewRadius);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setClipPath(tile);
     if (image_.isNull())
       return;
     // The renderer's fixed-size result is resampled once to the widget's

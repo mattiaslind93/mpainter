@@ -2,9 +2,14 @@
 #include "NumericLocale.hh"
 #pragma once
 #include "Theme.hh"
+#include "PropertyGrid.hh"
+#include "ResizeHook.hh"
 #include "BrushSettings.hh"
 #include "Performance.hh"
 #include <QCheckBox>
+#include <QColor>
+#include <algorithm>
+#include <cmath>
 #include <QComboBox>
 #include <QSpinBox>
 #include <QSlider>
@@ -44,7 +49,9 @@ class AlphaPanel final : public QWidget {
     auto *clear = new QPushButton("×", this);
     clear->setObjectName("clearBrushAlpha");
     clear->setToolTip("Clear to uniform color");
-    clear->setFixedWidth(24);
+    // A full 28 px square: at 24 px the QPushButton's 12 px side padding left the glyph no room.
+    bts::theme::grid::flat_field(clear);
+    clear->setFixedWidth(bts::theme::grid::kButtonSize);
     card->addWidget(clear);
     layout->addLayout(card);
     connect(clear, &QPushButton::clicked, this, [this] {
@@ -53,6 +60,10 @@ class AlphaPanel final : public QWidget {
     });
     auto *import = new QPushButton("Import alpha…", this);
     import->setObjectName("importBrushAlpha");
+    bts::theme::grid::flat_field(import);
+    // From label_left to the field's right edge, like Save brush preset (C-P2-43).
+    import->setProperty("propertyContent", true);
+    import->setFixedWidth(bts::theme::grid::kContentWidth);
     layout->addWidget(import);
     connect(import, &QPushButton::clicked, this, [this] {
       if (import_requested)
@@ -129,37 +140,44 @@ class AlphaPanel final : public QWidget {
     connect(dynamic_width_, &QDoubleSpinBox::valueChanged, this, dynamic_update);
     connect(dynamic_cycle_slider_, &QSlider::valueChanged, dynamic_cycle_, &QSpinBox::setValue);
     connect(dynamic_cycle_, &QSpinBox::valueChanged, dynamic_cycle_slider_, &QSlider::setValue);
-    uniform_row_ = new QWidget(this);
-    auto *u = new QHBoxLayout(uniform_row_);
-    u->setContentsMargins(0, 0, 0, 0);
-    u->addWidget(new QLabel("Grayscale", this));
     uniform_ = new bts::NumericSpinBox(this);
     uniform_->setObjectName("alphaUniform");
     uniform_->setRange(0, 1);
     uniform_->setDecimals(3);
     uniform_->setSingleStep(.05);
     uniform_->setKeyboardTracking(false);
-    u->addWidget(uniform_);
+    // Grid rows: 28 px, on field_left, ending on the field's right edge (C-P2-39).
+    uniform_row_ = bts::grid_row(this, "Grayscale", uniform_);
     layout->addWidget(uniform_row_);
-    hardness_row_ = new QWidget(this);
-    auto *h = new QHBoxLayout(hardness_row_);
-    h->setContentsMargins(0, 0, 0, 0);
-    h->addWidget(new QLabel("Hardness", this));
     hardness_ = new bts::NumericSpinBox(this);
     hardness_->setObjectName("alphaHardness");
     hardness_->setRange(0, 1);
     hardness_->setDecimals(3);
     hardness_->setSingleStep(.05);
     hardness_->setKeyboardTracking(false);
-    h->addWidget(hardness_);
+    hardness_row_ = bts::grid_row(this, "Hardness", hardness_);
     layout->addWidget(hardness_row_);
     invert_ = new QCheckBox("Invert", this);
     invert_->setObjectName("alphaInvert");
     layout->addWidget(invert_);
     stroke_ = new QLabel(this);
     stroke_->setObjectName("alphaStrokePreview");
-    stroke_->setMinimumHeight(40);
+    // From label_left to the field's right edge like Save brush preset and Import alpha
+    // (PropertyGrid sets the width); 40 px tall, on the 4 px grid. The stroke is rendered at
+    // this box's pixel size and again whenever its width changes: never stretched (C-P2-49).
+    stroke_->setProperty("propertyContent", true);
+    stroke_->setFixedSize(bts::theme::grid::kContentWidth, kStrokeHeight);
+    stroke_->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     layout->addWidget(stroke_);
+    new ResizeHook(stroke_, [this] {
+      if (last_brush_ &&
+          (!stroke_key_ || std::get<1>(*stroke_key_)[5] != stroke_pixel_width()))
+      {
+        stroke_key_.reset();
+        pending_ = last_brush_;
+        update();
+      }
+    });
     layout->addWidget(new QLabel("Stamp blending: Normal", this));
     const auto changed = [this] {
       if (parameters_changed)
@@ -202,6 +220,7 @@ class AlphaPanel final : public QWidget {
     uniform_row_->setVisible(alpha.kind == AlphaKind::Uniform);
     hardness_row_->setVisible(alpha.kind == AlphaKind::Shape);
     invert_->setVisible(alpha.kind == AlphaKind::Plus || alpha.kind == AlphaKind::Uniform);
+    last_brush_ = brush;
     const auto thumb_key = sample_key(alpha, brush.hardness);
     const auto stroke_key = stroke_sample_key(brush);
     if (thumbnail_key_ && *thumbnail_key_ == thumb_key && stroke_key_ &&
@@ -224,7 +243,12 @@ class AlphaPanel final : public QWidget {
  private:
   // AlphaBitmap is immutable; compare its retained owner rather than its pixels.
   using SampleKey = std::tuple<std::array<double, 7>, std::shared_ptr<const AlphaBitmap>>;
-  using StrokeKey = std::tuple<SampleKey, std::array<double, 5>>;
+  using StrokeKey = std::tuple<SampleKey, std::array<double, 6>>;
+  static constexpr int kStrokeHeight = 40;
+  int stroke_pixel_width() const
+  {
+    return qRound(stroke_->width() * stroke_->devicePixelRatioF());
+  }
   static SampleKey sample_key(const BrushAlpha &alpha, float hardness)
   {
     return {{double(alpha.kind),
@@ -236,18 +260,19 @@ class AlphaPanel final : public QWidget {
              alpha.dynamic.phase},
             alpha.bitmap};
   }
-  static StrokeKey stroke_sample_key(const BrushSettings &brush)
+  StrokeKey stroke_sample_key(const BrushSettings &brush) const
   {
     return {sample_key(brush.alpha, brush.hardness),
             {brush.spacing,
              brush.flow,
              brush.stroke_opacity,
              double(brush.alpha.dynamic.cycle),
-             double(brush.alpha.dynamic.random_start)}};
+             double(brush.alpha.dynamic.random_start),
+             double(stroke_pixel_width())}};
   }
   std::optional<SampleKey> thumbnail_key_;
   std::optional<StrokeKey> stroke_key_;
-  std::optional<BrushSettings> pending_;
+  std::optional<BrushSettings> pending_, last_brush_;
   void render_pending()
   {
     if (!pending_)
@@ -264,27 +289,54 @@ class AlphaPanel final : public QWidget {
     }
     if (!stroke_key_ || *stroke_key_ != stroke_key) {
       performance::Scope timing("alpha_stroke_swatch_ui");
-      QImage stroke(200, 40, QImage::Format_RGB32);
-      const double step = std::max(1.f, 24 * brush.spacing / 100);
+      // The box's own pixel size: the dab radius is 30 % of the height (12 px at 40) and the
+      // dabs run from one radius in to one radius short of the right edge, so a wider box
+      // gets a longer stroke, not a stretched one.
+      const double ratio = stroke_->devicePixelRatioF();
+      const int pw = stroke_pixel_width();
+      const int ph = qRound(stroke_->height() * ratio);
+      if (pw <= 0 || ph <= 0) {
+        stroke_key_.reset();
+        return;
+      }
+      QImage stroke(pw, ph, QImage::Format_RGB32);
+      stroke.setDevicePixelRatio(ratio);
+      const double radius = ph * .3;
+      const double step = std::max(1., 2 * radius * brush.spacing / 100);
       DynamicStrokeSampler dynamic(0x4254537072657669ULL);
       std::vector<std::pair<double, BrushAlpha>> dabs;
-      for (double center = 12; center < 190; center += step) {
+      // The first and the last dab are pinned so the ink sits the same distance from both
+      // edges (C-P3-43); the dab shape's own soft edge is about one pixel, so the centres
+      // sit a radius minus one pixel inside the box. The spacing is stretched to fit.
+      const double first = radius - ratio;
+      const double last = pw - radius + ratio;
+      const double span = std::max(0., last - first);
+      const int count = std::max(1, int(std::floor(span / step + 1e-9)) + 1);
+      const double pinned_step = count > 1 ? span / (count - 1) : 0.;
+      for (int i = 0; i < count; ++i) {
         auto resolved = alpha;
         if (alpha.kind == AlphaKind::DynamicOutline)
           resolved.dynamic.phase = dynamic.phase(alpha.dynamic);
-        dabs.emplace_back(center, std::move(resolved));
+        dabs.emplace_back(count > 1 ? first + i * pinned_step : (first + last) / 2,
+                          std::move(resolved));
       }
-      for (int y = 0; y < 40; ++y)
-        for (int x = 0; x < 200; ++x) {
+      const QColor canvas{QString::fromLatin1(bts::theme::Canvas)};
+      for (int y = 0; y < ph; ++y)
+        for (int x = 0; x < pw; ++x) {
           float coverage = 0;
           for (const auto &[center, resolved] : dabs) {
-            const float stamp = resolved.sample(
-                                    (x + .5 - center) / 12, (19.5 - y) / 12, brush.hardness) *
+            const float stamp = resolved.sample((x + .5 - center) / radius,
+                                                (ph / 2. - .5 - y) / radius,
+                                                brush.hardness) *
                                 brush.flow / 100;
             coverage = stamp + coverage * (1 - stamp);
           }
-          const int value = qRound(255 * (.12 + .88 * coverage * brush.stroke_opacity / 100));
-          stroke.setPixel(x, y, qRgb(value, value, value));
+          // Ink over the canvas colour, not over a neutral grey.
+          const double t = std::clamp(double(coverage) * brush.stroke_opacity / 100, 0., 1.);
+          stroke.setPixel(x, y,
+                          qRgb(qRound(canvas.red() + (255 - canvas.red()) * t),
+                               qRound(canvas.green() + (255 - canvas.green()) * t),
+                               qRound(canvas.blue() + (255 - canvas.blue()) * t)));
         }
       stroke_->setPixmap(QPixmap::fromImage(stroke));
       stroke_key_ = stroke_key;

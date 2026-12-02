@@ -303,7 +303,7 @@ NewProjectDialog::NewProjectDialog(QWidget *parent) : QDialog(parent)
   settings->addRow(tangent_per_fragment_);
   layout->addLayout(settings);
 
-  import_cameras_ = new QCheckBox("Import Cameras", this);
+  import_cameras_ = new QCheckBox("Import cameras", this);
   import_cameras_->setObjectName("newImportCameras");
   import_cameras_->setChecked(true);
   settings->addRow(import_cameras_);

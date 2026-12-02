@@ -933,7 +933,7 @@ target_include_directories(bts-flatten-layer-tests PRIVATE ${BTS_HOST_SOURCE_DIR
 target_compile_features(bts-flatten-layer-tests PRIVATE cxx_std_20)
 target_link_libraries(bts-flatten-layer-tests PRIVATE bts-export-config Qt6::Core)
 
-add_executable(bts-file-dialog-tests ${BTS_HOST_SOURCE_DIR}/../tests/file_dialog_test.cc ${BTS_FILE_BROWSER_WIDGET_SOURCES})
+add_executable(bts-file-dialog-tests ${BTS_HOST_SOURCE_DIR}/../tests/file_dialog_test.cc ${BTS_FILE_BROWSER_WIDGET_SOURCES} ${BTS_HOST_SOURCE_DIR}/ui/widgets/Glyph.cc)
 target_include_directories(bts-file-dialog-tests PRIVATE ${BTS_HOST_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/source/blender/imbuf)
 target_compile_features(bts-file-dialog-tests PRIVATE cxx_std_20)
 target_compile_options(bts-file-dialog-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")
@@ -1182,7 +1182,7 @@ target_compile_options(bts-levels-ui-tests PRIVATE -UNDEBUG)
 target_link_libraries(bts-levels-ui-tests PRIVATE bts-export-config Qt6::Widgets)
 add_dependencies(bts-cpu-tests bts-levels-ui-tests)
 
-add_executable(bts-baking-ui-tests ${BTS_HOST_SOURCE_DIR}/../tests/baking_ui_test.cc ${BTS_HOST_SOURCE_DIR}/baking/SkewPanel.cc ${BTS_FILE_BROWSER_WIDGET_SOURCES})
+add_executable(bts-baking-ui-tests ${BTS_HOST_SOURCE_DIR}/../tests/baking_ui_test.cc ${BTS_HOST_SOURCE_DIR}/baking/SkewPanel.cc ${BTS_FILE_BROWSER_WIDGET_SOURCES} ${BTS_HOST_SOURCE_DIR}/ui/widgets/Glyph.cc)
 target_include_directories(bts-baking-ui-tests PRIVATE ${BTS_HOST_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/source/blender/imbuf)
 target_compile_features(bts-baking-ui-tests PRIVATE cxx_std_20)
 target_compile_options(bts-baking-ui-tests PRIVATE -UNDEBUG)
@@ -1787,7 +1787,7 @@ install(FILES
   ${BTS_HOST_SOURCE_DIR}/../../assets/meshes/CC-BY-4.0.txt
   DESTINATION assets/meshes)
 
-add_executable(bts-theme-tests ${BTS_HOST_SOURCE_DIR}/../tests/theme_test.cc ${BTS_HOST_SOURCE_DIR}/ui/theme/Theme.cc)
+add_executable(bts-theme-tests ${BTS_HOST_SOURCE_DIR}/../tests/theme_test.cc ${BTS_HOST_SOURCE_DIR}/ui/theme/Theme.cc ${BTS_HOST_SOURCE_DIR}/ui/panels/MeshMapsPanel.cc ${BTS_HOST_SOURCE_DIR}/ui/panels/DisplacementPanel.cc ${BTS_HOST_SOURCE_DIR}/ui/widgets/OverlayScroll.cc ${BTS_HOST_SOURCE_DIR}/ui/widgets/Glyph.cc)
 target_include_directories(bts-theme-tests PRIVATE ${BTS_HOST_SOURCE_DIR})
 target_compile_features(bts-theme-tests PRIVATE cxx_std_20)
 target_compile_options(bts-theme-tests PRIVATE "$<IF:$<CXX_COMPILER_ID:MSVC>,/UNDEBUG,-UNDEBUG>")

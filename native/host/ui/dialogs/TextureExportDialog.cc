@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "DialogFade.hh"
+#include "Disclosure.hh"
 #include "Theme.hh"
 #include "TextureExtent.hh"
 #include "UsdTextureBindings.hh"
@@ -51,6 +53,12 @@ class ExportDialog : public QDialog {
   {
     if (!may_close || may_close())
       QDialog::reject();
+  }
+  void done(int result) override
+  {
+    if (auto *fade = DialogFade::of(this); fade && fade->intercept(result))
+      return;
+    QDialog::done(result);
   }
 };
 }  // namespace
@@ -322,25 +330,16 @@ bool choose_texture_export(QWidget *parent,
       "PNG Base Color: sRGB. EXR Base Color: scene-linear working space.\nOther channels: raw data. PNG clamps values to 0–1; EXR retains signed Bump and Displacement.\nHeight maps: grayscale Bump and grayscale Displacement, one channel each. Bump does not move the surface.\nNormal maps are not exported.\nMixed_AO: complete baked/authored result. Transparent padding adds alpha.",
       settings);
   color->setWordWrap(true);
-  color->setVisible(false);
+  color->setProperty("help", true);
   auto *encoding_details = new QToolButton(settings);
   encoding_details->setObjectName("exportEncodingDetails");
   encoding_details->setText("Details");
   encoding_details->setToolTip("Show how each channel is encoded.");
-  encoding_details->setCheckable(true);
   encoding_details->setChecked(false);
-  encoding_details->setAutoRaise(true);
-  encoding_details->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-  encoding_details->setArrowType(Qt::RightArrow);
-  QObject::connect(encoding_details,
-                   &QToolButton::toggled,
-                   color,
-                   [encoding_details, color](bool open) {
-                     encoding_details->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
-                     color->setVisible(open);
-                   });
+  // Folds like the other disclosures (220 ms, Reduce motion honoured).
+  auto *encoding_clip = make_disclosure(encoding_details, color, settings);
   right->addRow("Encoding", encoding_details);
-  right->addRow(color);
+  right->addRow(encoding_clip);
   auto *templates = new QWidget(tabs);
   auto *template_layout = new QVBoxLayout(templates);
   auto *template_body = new QHBoxLayout;
@@ -656,6 +655,7 @@ bool choose_texture_export(QWidget *parent,
   save->setObjectName("saveExportSettings");
   auto *run = new QPushButton("Export", &dialog);
   run->setObjectName("runTextureExport");
+  run->setProperty("primary", true);
   for (auto *button : {cancel, save, run})
     footer->addWidget(button);
   const auto choice = [&] {
@@ -1116,6 +1116,7 @@ bool choose_texture_export(QWidget *parent,
       dialog.setProperty("exportFinished", true);
     }
   });
+  DialogFade::attach(&dialog, true);
   dialog.exec();
   return document.export_configuration() != original;
 }

@@ -108,6 +108,7 @@ auto *reset_button = tool(right, Glyph::Reset, "Reset reference layout", true);
 reset_button->setDefaultAction(reset_action);
 reset_button->setToolTip("Reset reference layout");
 right_layout->addWidget(reset_button);
+new RailToolTips(right, true);
 root_layout->addWidget(right);
 
 asset_thumbnail_ready(this, [this] { refresh_alpha_shelf(); });

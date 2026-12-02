@@ -40,32 +40,22 @@ for path in sources:
 import xml.etree.ElementTree as ET
 xml = ET.parse(root / 'assets/theme/Turquoise_Dark.xml')
 ui = xml.find('.//ThemeUserInterface')
+# Since 2026-12-01 the neutral surfaces, lines and text follow clean-design's
+# dark theme (standards/design/clean-design/assets/tokens.json); Turquoise Dark
+# still supplies the accent, the axes and the viewport, which is content.
 source_roles = {
-    'Canvas': (xml.find('.//ThemeOutliner/space/ThemeSpaceGeneric'), 'back'),
-    'Surface': (xml.find('.//ThemeProperties/space/ThemeSpaceGeneric'), 'back'),
-    'Panel': (ui, 'panel_back'),
     'Viewport': (xml.find('.//ThemeGradientColors'), 'high_gradient'),
     'ViewportEdge': (xml.find('.//ThemeGradientColors'), 'gradient'),
-    'Tool': (ui.find('./wcol_tool/ThemeWidgetColors'), 'inner'),
-    'MenuButton': (ui.find('./wcol_menu/ThemeWidgetColors'), 'inner'),
-    'Header': (xml.find('.//ThemeProperties/space/ThemeSpaceGeneric'), 'header'),
-    'Menu': (ui.find('./wcol_menu_back/ThemeWidgetColors'), 'inner'),
-    'ToolbarItem': (ui.find('./wcol_toolbar_item/ThemeWidgetColors'), 'inner'),
-    'Raised': (ui.find('./wcol_regular/ThemeWidgetColors'), 'inner'),
-    'Border': (ui.find('./wcol_regular/ThemeWidgetColors'), 'outline'),
-    'Input': (ui.find('./wcol_text/ThemeWidgetColors'), 'inner'),
-    'Number': (ui.find('./wcol_num/ThemeWidgetColors'), 'inner'),
     'Accent': (ui.find('./wcol_tool/ThemeWidgetColors'), 'inner_sel'),
-    'Text': (ui, 'panel_text'),
-    'ListAlternate': (ui.find('./wcol_list_item/ThemeWidgetColors'), 'inner'),
-    'Curve': (ui.find('./wcol_curve/ThemeWidgetColors'), 'inner'),
-    'ListSelection': (xml.find('.//ThemeOutliner'), 'selected_highlight'),
-    'ScrollHandle': (ui.find('./wcol_scroll/ThemeWidgetColors'), 'item'),
-    'ScrollHover': (ui.find('./wcol_scroll/ThemeWidgetColors'), 'inner_sel'),
-    'Tab': (ui.find('./wcol_tab/ThemeWidgetColors'), 'inner'),
-    'TabText': (ui.find('./wcol_tab/ThemeWidgetColors'), 'text'),
     'AxisX': (ui, 'axis_x'), 'AxisY': (ui, 'axis_y'), 'AxisZ': (ui, 'axis_z'),
 }
+clean_dark = {
+    'Recessed': '#1B1D1F', 'Canvas': '#1F2124', 'Surface': '#26282C', 'Paper': '#2A2D31',
+    'Input': '#303338', 'Border': '#3A3D42', 'LineStrong': '#4A4E54', 'Text': '#F3F4F6',
+    'Muted': '#AEB2B9', 'Tertiary': '#979CA3', 'Placeholder': '#6E737B',
+}
+for token, value in clean_dark.items():
+    assert colors[token].lower() == value.lower(), token
 for token, (node, attribute) in source_roles.items():
     assert colors[token].lower() == node.get(attribute)[:7].lower(), token
-print(f'Turquoise Dark source mapping passed: {len(source_roles)} exact role colors.')
+print(f'Theme source mapping passed: {len(source_roles)} Turquoise Dark and {len(clean_dark)} clean-design colors.')

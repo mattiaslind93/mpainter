@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "NumericLocale.hh"
 #include "UnitsPanel.hh"
+#include "Disclosure.hh"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -25,13 +26,11 @@ UnitsPanel::UnitsPanel(QLineEdit *path,
   disclosure->setObjectName("physicalUnitsDisclosure");
   disclosure->setText("Physical size");
   disclosure->setCheckable(true);
-  disclosure->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   layout->addWidget(disclosure);
   details_ = new QWidget(this);
   details_->setObjectName("physicalUnitsDetails");
   auto *form = new QFormLayout(details_);
-  form->setContentsMargins(12, 0, 0, 0);
-  layout->addWidget(details_);
+  form->setContentsMargins(12, theme::Space, 0, 0);
   internal_ = new QCheckBox("Use mesh file's internal unit scale", details_);
   internal_->setObjectName("useInternalUnitScale");
   form->addRow(internal_);
@@ -42,11 +41,13 @@ UnitsPanel::UnitsPanel(QLineEdit *path,
   custom_row_ = new QWidget(details_);
   auto *row = new QHBoxLayout(custom_row_);
   row->setContentsMargins(0, 0, 0, 0);
-  custom_ = new bts::NumericSpinBox(custom_row_);
+  auto *custom = new bts::NumericSpinBox(custom_row_);
+  custom_ = custom;
   custom_->setObjectName("customUnitScale");
   custom_->setDecimals(12);
   custom_->setRange(1e-12, 1e12);
   custom_->setSingleStep(.1);
+  custom->set_trim_zeros(true);  // 1.0, not 1.000000000000 (C-P3-6)
   unit_ = new QComboBox(custom_row_);
   unit_->setObjectName("customUnitName");
   unit_->addItem("Millimeters", .1);
@@ -63,18 +64,15 @@ UnitsPanel::UnitsPanel(QLineEdit *path,
                              details_);
   automatic_->setObjectName("autoPhysicalMaterials");
   form->addRow(automatic_);
-  connect(disclosure, &QToolButton::toggled, this, [this, disclosure](bool open) {
-    details_->setVisible(open);
-    disclosure->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
-  });
   connect(internal_, &QCheckBox::toggled, this, [this](bool value) {
     custom_row_->setEnabled(!value);
   });
   connect(path_, &QLineEdit::textChanged, this, [this] { describe_source(); });
   set_options(settings);
   disclosure->setChecked(!settings.internal || settings.auto_physical);
-  details_->setVisible(disclosure->isChecked());
-  disclosure->setArrowType(disclosure->isChecked() ? Qt::DownArrow : Qt::RightArrow);
+  // A disclosure heading, not a selected button: it folds over 220 ms like the
+  // Properties sections (C-P3-12).
+  layout->addWidget(make_disclosure(disclosure, details_, this));
   describe_source();
 }
 UnitSettings UnitsPanel::options() const

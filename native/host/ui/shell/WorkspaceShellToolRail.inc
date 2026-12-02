@@ -4,7 +4,7 @@
 // not a standalone file.
 auto *left = new QWidget(root);
 left->setObjectName("toolRail");
-left->setFixedWidth(rail_width);
+left->setFixedWidth(left_rail_width);
 auto *left_layout = column(left);
 left_layout->setContentsMargins(bts::theme::Space,
                                 bts::theme::Space,
@@ -154,7 +154,7 @@ for (const auto &[glyph, name] : {std::pair{Glyph::Brush, "Paint"},
 left_layout->addStretch();
 // The brush colours stay in view whichever panel is open. WorkspaceShellMaterial.inc connects
 // them to the Base Color and Secondary pickers, which Properties keeps hidden while painting.
-tool_rail_color_pair_ = new ColorPairWidget(rail_width - 2 * bts::theme::Space, left);
+tool_rail_color_pair_ = new ColorPairWidget(left_rail_width - 2 * bts::theme::Space, left);
 tool_rail_color_pair_->setObjectName("toolRailColorPair");
 left_layout->addWidget(tool_rail_color_pair_);
 auto *workspace_button = tool(left, Glyph::Settings, "Workspace layout", true);
@@ -162,6 +162,7 @@ workspace_button->setObjectName("workspaceMenu");
 workspace_button->setMenu(workspace_menu);
 workspace_button->setPopupMode(QToolButton::InstantPopup);
 left_layout->addWidget(workspace_button);
+new RailToolTips(left, false);
 root_layout->addWidget(left);
 
 workspace_splitter_ = splitter(Qt::Horizontal, root, "workspaceSplitter");

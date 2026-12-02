@@ -11,10 +11,15 @@ sixteen panels in one flat column under a single heading. None of that was a
 bad decision; it was many small decisions made separately. This document is the
 place those decisions now get made once.
 
-**The colors do not change.** The palette comes from Blender's Turquoise Dark
-theme and it stays. What changes is that every color now has a stated role and
-a stated place, so that nobody has to guess which of nineteen dark grays is the
-right one.
+**One accent, calm neutrals.** Since 2026-12-01 the neutral surfaces, lines
+and text follow the dark theme of the clean-design language
+(`standards/design/clean-design/assets/tokens.json`): faintly cool greys that
+sit close together. Turquoise `#22947D` from Blender's Turquoise Dark stays the
+one accent, and the 3D viewport keeps its Turquoise Dark colours because it is
+content, not chrome. Every color has a stated role and a stated place, so that
+nobody has to guess which dark gray is the right one. `Theme.hh` lists each
+token with its contrast ratio; the tables below name roles and may lag a
+value.
 
 **Authority.** `native/host/ui/theme/Theme.hh` holds the tokens; this document explains
 them. Where the two disagree, the code is what ships, so fix the code. Never
@@ -94,7 +99,7 @@ Pixel sizes, because the application sets pixel sizes.
 |---|---|---|---|---|---|
 | Body | 11 | Regular | Sentence | `Text` | Labels, field contents, list rows, menu items. The default. |
 | Body strong | 11 | SemiBold | Sentence | `Heading` | The one value in a row that matters most; the active item in a list. |
-| Section title | 11 | SemiBold | UPPER, +0.5 px tracking | `SectionTitle` | Every section heading in a panel: MESH MAPS, CHANNELS, SYMMETRY. |
+| Section title | 11 | SemiBold | Sentence | `AccentText` | Every section heading in a panel: Mesh maps, Channels, Symmetry. A hairline in `Border` sits under it. |
 | Caption | 10 | Regular | Sentence | `Muted` | Axis labels, units, tile counts, helper text under a control. |
 | Dialog title | 13 | SemiBold | Sentence | `Heading` | Dialog and window titles only. |
 | Splash | 34 / 14 | DemiBold / Regular | Sentence | `Heading` / `Text` | The splash screen alone. Not a scale anyone else may use. |
@@ -107,7 +112,8 @@ become Body or Caption.
 - Numeric values that sit in a column use `font-variant-numeric: tabular-nums`
   (Qt: `QFont::setFeature("tnum")`), so digits do not jitter while dragging.
 - Never set a size on a widget directly. Take it from the type tokens.
-- Uppercase is only for section titles. It is not an emphasis tool.
+- No uppercase, not even for section titles. Weight and the accent text
+  colour carry a heading.
 - A label ends without a colon. The alignment already says it is a label.
 
 ---
@@ -188,7 +194,8 @@ If a user might try to click it, it is not `Disabled`.
 | `Selection` | `#22947D` | Selected text and selected items. Alias of `Accent`. |
 | `ListActive` | `#186858` | The active row in a list — the one with focus. |
 | `ListSelection` | `#33524B` | Selected but not active rows. |
-| `OnAccent` | `#FFFFFF` | Text and icons drawn on top of `Accent`. |
+| `PrimaryFill` | `#1E8570` | Fill of a filled primary button only (Create project, Bake selected, Apply, Save). White on it is 4.52:1; white on `Accent` is 3.75:1. Outlines, checks and headings keep `Accent`/`AccentText` (Mattias, 2026-12-01). |
+| `OnAccent` | `#FFFFFF` | Text and icons drawn on top of `PrimaryFill` or `Accent`. |
 
 Accent is a budget, not a decoration. If more than one region of the screen is
 carrying accent at the same time, one of them is wrong.
@@ -324,6 +331,26 @@ legitimate values. Anything else is a mistake.
   at the same x. Across sections the width may differ; within one it may not.
 - Numeric fields are right-aligned; text fields are left-aligned.
 - A row of controls shares one baseline and one height.
+- The Properties grid is responsive. At the minimum panel width (296 px, the
+  Properties viewport at the default inspector) it is label 12, field 100-247,
+  button 252-279, with 16 px clear to the right. Wider, `theme::grid::responsive()`
+  shares the extra width out in 4 px steps: side padding first (+4 px per 32 px,
+  up to +12 px, on the left and on the right alike (label_left 12, 16, 20, 24), so the right clearance is
+  the left padding plus 4 at every width), then the label column (up to +16 px),
+  then the field (up to 480 px); only beyond that does spare width stay to the
+  right. The field never shrinks while dragging. Every column is a multiple of 4
+  and is shared by all rows, section headings, the brush preview and the hint
+  text. `PropertyGrid` (a Resize filter on the scroll viewport) applies it;
+  there is no polling.
+- Layers and Texture Sets use the same two lines, `label_left` and `line_right`
+  of `responsive()` for the pane's width. Selection bars run edge to edge; what a
+  row shows sits on the lines: Layers rows through `layer_row_insets()` (a resize
+  hook on the list viewport, zero inset at 296 px), Texture Sets rows and heading
+  through `WorkspaceShell::apply_texture_set_columns()`, the Texture Sets settings
+  through their two layout margins. Label+combo rows share one field column.
+  Combos and buttons outside the Properties grid are the flat 28 px field
+  (`theme::grid::flat_field()`, rule `[flatField="true"]`): Input fill, 1 px Border,
+  radius 6. A list row that holds a 28 px control is 36 px (`kListRowH`).
 
 ### 5.4 Label placement
 
@@ -398,11 +425,17 @@ included. A 20 × 20 row button is acceptable because the whole row is a target.
 
 ### 6.5 Radius
 
-One value: **3 px**, as `theme::Radius` / `theme::RadiusPx`, on buttons, tool
-buttons, fields, combo boxes, group boxes, progress bars and painted cells.
+Four values, from clean-design:
+
+| Token | Value | Where |
+|---|---|---|
+| `Radius` / `RadiusPx`, `RadiusRow` | 6 px | Buttons, tool buttons, fields, combo and spin boxes, tabs, list rows and selections, painted cells |
+| `RadiusPaper` | 8 px | Panels, cards, paper |
+| `RadiusPopover` | 10 px | Menus, popovers, tooltips (painted on a translucent window) |
+| `RadiusCheckPx` | 4 px | Checkboxes |
 
 Circles — slider handles, the Fill invert button — are half their own fixed
-size and are not this token. Nothing else is rounded at any other value.
+size and are not these tokens.
 
 ---
 
@@ -517,17 +550,33 @@ that did not fit.
 
 ## 8. Motion
 
-Almost none.
+Little, and only where it explains a change (clean-design `references/motion.md`).
 
 | What | Duration | Curve |
 |---|---|---|
 | Hover and press feedback | 0 — immediate | — |
-| Panel or section collapse | 120 ms | ease-out |
+| Tab, panel and mode switches | 0 — immediate | — |
+| Section and disclosure fold (Properties sections, Physical size, Details) | 220 ms | critically damped spring (`BezierSpline` 0.325, 0.5, 0.15, 1); heading stays still |
+| Menus and combo lists in | 110 ms | OutCubic; out at once |
+| App dialogs in / out | 150 ms / 120 ms | OutCubic / InCubic; Escape reverses from the current alpha |
 | Progress and loading | continuous | linear |
 
-Nothing else animates. A paint application is judged on whether the brush keeps
-up with the hand; interface animation competes for the same frame budget.
-Honour `prefers-reduced-motion` where the platform exposes it.
+Only window opacity and the folding section's height move; nothing animates
+over or inside the viewport, and every animation stops when it is done. Every
+animation reads `theme::reduce_motion()` when it starts and switches at once
+when it is on. That follows macOS Reduce motion; `MPAINTER_REDUCE_MOTION=1`
+forces it on and `0` forces it off. A paint application is judged on whether
+the brush keeps up with the hand; interface animation must not compete for the
+same frame budget.
+
+Popups (menus, combo lists, the toolbar overflow) share one fade in
+`PopoverPolish` (`Theme.cc`). The window is at opacity 0 from Polish and from
+every Hide, the fade is armed on Show and starts one event-loop turn later, so
+the first mapped frame is invisible and the geometry is final; a Hide stops it
+and resets to 0, so open, close, open starts clean. Qt's own combo, menu and
+tooltip effects are off in `theme::apply()`, because they ran a second
+animation on top. A popup outside the three kinds opts in with
+`setProperty("popover", true)`.
 
 ---
 

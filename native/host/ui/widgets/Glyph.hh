@@ -34,6 +34,13 @@ enum class Glyph {
   LazyMouse,
   More,
   Swap,
+  // File dialog navigation, in place of Qt's stock green arrows.
+  Back,
+  Forward,
+  Up,
+  NewFolder,
+  // A triangle with an exclamation mark, drawn in the Warning colour.
+  Warning,
 };
 
 // Draws the glyph as a 16 x 16 line icon in the theme's text colour, with a

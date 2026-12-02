@@ -103,7 +103,7 @@ search->setObjectName("shelfSearch");
 search->setPlaceholderText("Search assets…");
 search->setToolTip("Combine n:name s:library u:usage p:path; append = for exact matches");
 search->setStyleSheet(bts::theme::qss(
-    "QLineEdit#shelfSearch { margin: 4px 6px 2px 6px; padding: 2px 6px; min-height: 22px; background: @Separator@; border: 1px solid @Hover@; border-radius: @Radius@; } QLineEdit#shelfSearch:focus { border-color: @Accent@; }"));
+    "QLineEdit#shelfSearch { margin: 4px 6px 2px 6px; padding: 2px 6px; min-height: 22px; background: @Input@; border: 1px solid @Border@; border-radius: @Radius@; } QLineEdit#shelfSearch:focus { border-color: @Accent@; }"));
 connect(search, &QLineEdit::textChanged, this, [this](const QString &text) {
   alpha_search_ = text;
   refresh_alpha_shelf();
@@ -118,6 +118,14 @@ connect(download_materials, &QPushButton::clicked, this, [] {
   QDesktopServices::openUrl(QUrl("https://polyhaven.com/textures"));
 });
 shelf_layout->addWidget(download_materials);
+// How many library materials there are belongs with the library, not with the
+// layer stack (C-P2-10). refresh_alpha_shelf() fills it in.
+auto *material_count = new QLabel(shelf_);
+material_count->setObjectName("layerMaterialLibraryCount");
+material_count->setProperty("help", true);
+material_count->setContentsMargins(bts::theme::SpaceLoose, 0, bts::theme::SpaceLoose, 0);
+material_count->hide();
+shelf_layout->addWidget(material_count);
 
 auto *shelf_body = new QWidget(shelf_);
 auto *shelf_body_row = row(shelf_body, 0);
@@ -169,7 +177,7 @@ assets->setDragEnabled(true);
 assets->setDragDropMode(QAbstractItemView::DragOnly);
 assets->setDefaultDropAction(Qt::CopyAction);
 assets->setIconSize(QSize(84, 84));
-assets->setGridSize(QSize(90, 104));
+assets->setGridSize(QSize(90, 104 + assets->fontMetrics().height()));
 assets->setSpacing(bts::theme::SpaceTight);
 shelf_body_layout->addWidget(assets, 1);
 {
