@@ -258,6 +258,10 @@ connect(image_layer, &QToolButton::clicked, this, [this] {
     callbacks_.layer_texture_file_requested();
 });
 layers_layout->addWidget(layer_actions);
+// Wider tab, more side padding on the controls (not on the list: its selection
+// bars span the pane). The Blend materials bar joins later.
+layers_padding_ = new bts::SidePadding(layers);
+layers_padding_->add(layer_actions_column);
 auto *empty = new QFrame(layers);
 empty->setObjectName("emptyLayersView");
 auto *empty_layout = new QVBoxLayout(empty);

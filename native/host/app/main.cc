@@ -179,6 +179,7 @@
 #include <QPainterPath>
 #include "WorkspaceShell.hh"
 #include "MaterialLayeringUi.hh"
+#include "PropertyGrid.hh"
 #include "MaterialLayerParameterImportJob.hh"
 #include "MaterialLayerParameterCatalog.hh"
 #include "../tests/MaterialLayeringUiArtist.hh"

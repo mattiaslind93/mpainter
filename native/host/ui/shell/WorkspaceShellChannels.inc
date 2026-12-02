@@ -344,6 +344,11 @@ for (auto *choice : scope_root->findChildren<QComboBox *>()) {
   choice->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   choice->setMinimumContentsLength(6);
 }
+// Wider tab, more side padding on the settings; the channel rows sit inside the
+// padded column, so their right-aligned format combos follow its edge.
+auto *settings_padding = new bts::SidePadding(settings_scroll->viewport());
+settings_padding->add(tile_layout);
+settings_padding->add(settings_layout);
 texture_page->addWidget(settings_scroll);
 texture_page->setStretchFactor(0, 0);
 texture_page->setStretchFactor(1, 1);
