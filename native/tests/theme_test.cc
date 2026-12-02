@@ -26,6 +26,8 @@
 #include <vector>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QLineEdit>
 #include <QAbstractItemView>
 #include <QDialog>
 #include <QEvent>
@@ -692,6 +694,62 @@ static void popover_fade(QApplication &app)
   assert(std::llabs(opens.first_ramp - opens.second_ramp) <= 40);
 }
 
+// flat_field() with the real theme: every kind of control in a Layers-top-like row and a
+// Texture-Sets-like row is 28 px high. The theme's min-height rules used to replace
+// the minimum of setFixedHeight() when the widget was polished, which left combos and
+// buttons at their 22 px size hint (C-P2-33, C-P2-34).
+static void flat_field_heights(QApplication &app)
+{
+  namespace g = bts::theme::grid;
+  QWidget page;
+  auto *column = new QVBoxLayout(&page);
+  std::vector<QWidget *> fields;
+  const auto add_row = [&](std::initializer_list<QWidget *> widgets) {
+    auto *line = new QHBoxLayout;
+    for (auto *widget : widgets) {
+      g::flat_field(widget);
+      line->addWidget(widget);
+      fields.push_back(widget);
+    }
+    column->addLayout(line);
+  };
+  auto *channel = new QComboBox(&page);
+  channel->addItem("Base Color");
+  add_row({channel});
+  auto *stack = new QComboBox(&page);
+  stack->addItem("Main");
+  auto *blend = new QToolButton(&page);
+  blend->setText("Blend materials…");
+  add_row({stack, blend});
+  auto *size = new QComboBox(&page);
+  size->addItem("1024");
+  auto *link = new QToolButton(&page);
+  link->setText("Linked");
+  auto *height = new QComboBox(&page);
+  height->addItem("1024");
+  add_row({size, link, height});
+  auto *scale = new QDoubleSpinBox(&page);
+  auto *count = new QSpinBox(&page);
+  auto *name = new QLineEdit(&page);
+  add_row({scale, count, name});
+  auto *minus = new QToolButton(&page);
+  minus->setText("−");
+  auto *shader = new QPushButton("Main shader", &page);
+  add_row({minus, shader});
+  page.resize(400, 400);
+  page.show();
+  app.processEvents();
+  for (auto *widget : fields)
+    assert(widget->height() == g::kControlH);
+  // A second pass after a style change (polish again) keeps the height.
+  for (auto *widget : fields) {
+    widget->style()->unpolish(widget);
+    widget->style()->polish(widget);
+  }
+  app.processEvents();
+  for (auto *widget : fields)
+    assert(widget->height() == g::kControlH);
+}
 int main(int argc, char **argv)
 {
   QApplication app(argc, argv);
@@ -703,6 +761,7 @@ int main(int argc, char **argv)
   responsive_rows(app);
   side_padding_rows(app);
   layer_row_columns();
+  flat_field_heights(app);
   popover_fade(app);
   assert(!app.styleSheet().contains('@'));
   assert(app.palette().color(QPalette::Accent) == QColor(bts::theme::Accent));

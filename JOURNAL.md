@@ -2,6 +2,13 @@
 
 What shipped, newest first. One dated entry per session that changed something real. Each line: what changed for the user, then the commit hash.
 
+## 2026-12-02 UI round 3, fix round 12: control heights, Texture Sets right edge, clipping at 296 (feat/ui-round2-clean-dark)
+
+- Combos, line edits, spin boxes and buttons in the Layers top block and the Texture Sets tab are 28 px. Root cause: a stylesheet rule with min-height or max-height makes QStyleSheetStyle::setGeometry() call setMinimumHeight/setMaximumHeight at polish, so the theme's `min-height: 20px` replaced the minimum that `setFixedHeight(28)` had set and a Fixed-policy combo fell back to its 22 px size hint. The `[flatField]` rule now says min-height and max-height 26 px (+ 1 px border each side) and covers all five control types. Displacement fields, channel names, Settings and Main shader use `flat_field()`. 1188a03
+- Texture Sets settings end on line_right at every width: the content has a maximum width of line_right instead of a right margin derived from the viewport (QScrollArea sizes a height-for-width content with or without the scrollbar's room). Not verified in the running app. 6a55b18
+- At 296 px: Light direction (world) and Warp Position/Tangent/Split rows wrap instead of clipping, Warp fields keep the width of their number, ColorSelection's clear button shows its "×", Filter's Levels/Radius lose the native step buttons, Levels' component combo is 6 px narrower. Not verified in the running app.
+- theme_test checks that flat fields of every type are 28 px, also after a second polish.
+
 ## 2026-12-02 UI round 3, fix round 9: Layers and Texture Sets on the columns (feat/ui-round2-clean-dark)
 
 - Layers rows keep the selection bar edge to edge, but the eye, thumbnail, name and the blend and opacity block follow label_left and line_right at every width; Base Color, Main and Blend materials are the flat 28 px field on the same lines, and Parameters / Export / Import sit on them. 58d561b, eadf8bf
